@@ -30,7 +30,7 @@ const LandingNavbar = ({ downloadScope = null }) => {
 
   const handleIndicatorsClick = () => {
     window.open(
-      "http://prod.explorer.s3-website.ap-south-1.amazonaws.com/#overview",
+      "https://docs.core-stack.org/community/know-your-landscape/#overview",
       '_blank',
       'noopener,noreferrer'
     );
