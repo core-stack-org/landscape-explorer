@@ -195,9 +195,9 @@ const RWBDashboard =()=>{
   `}
   onClick={() => {
     if (!organization) return;
-    window.open("/dashboard/waterbody", "_blank");
-
-    // navigate("/dashboard/waterbody");
+    const orgId = encodeURIComponent(String(organization.value ?? ""));
+    const orgName = encodeURIComponent(organization.label ?? "");
+    window.open(`/dashboard/waterbody?orgId=${orgId}&orgName=${orgName}`, "_blank");
   }}
 >
   Org Dashboard
