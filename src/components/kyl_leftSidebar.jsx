@@ -1,7 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import KYLIndicatorFilter from './kyl_indicatorFilter';
 import KYLPatternDisplay from './kyl_patternDisplay';
-import { ChevronRight, ArrowLeft, AlertCircle, WifiOff, FileX, Loader2 } from 'lucide-react';
+import { ChevronRight, ArrowLeft, AlertCircle, WifiOff, FileX, Loader2, X } from 'lucide-react';
 
 import { getFiltersByCategory, CATEGORIES_BY_SECTION } from '../components/utils/filtersIndex.js';
 
@@ -102,6 +103,82 @@ const KYLLeftSidebar = ({
 }) => {
   const [activeTab, setActiveTab] = useState('Filters');
   const [selectedSubcategory, setSelectedSubcategory] = useState(null);
+  const [activeInfo, setActiveInfo] = useState(null); // { filter, anchorEl }
+  const [popoverPos, setPopoverPos] = useState(null); // { top, left, arrowTop }
+  const sidebarRef = useRef(null);
+  const scrollContainerRef = useRef(null);
+  const popoverRef = useRef(null);
+
+  const closeInfo = useCallback(() => {
+    setActiveInfo(null);
+    setPopoverPos(null);
+  }, []);
+
+  const updatePopoverPosition = useCallback((anchorEl) => {
+    if (!anchorEl || !sidebarRef.current) return;
+    const anchorRect = anchorEl.getBoundingClientRect();
+    const sidebarRect = sidebarRef.current.getBoundingClientRect();
+
+    // Close if scrolled outside the visible sidebar bounds
+    if (anchorRect.bottom < sidebarRect.top || anchorRect.top > sidebarRect.bottom) {
+      closeInfo();
+      return;
+    }
+
+    const popoverWidth = 340;
+    const estimatedHeight = popoverRef.current?.offsetHeight || 220;
+    const left = Math.min(sidebarRect.right + 12, window.innerWidth - popoverWidth - 16);
+    const idealTop = anchorRect.top + anchorRect.height / 2 - 29;
+    const top = Math.max(16, Math.min(idealTop, window.innerHeight - estimatedHeight - 16));
+    const arrowTop = Math.max(18, Math.min(anchorRect.top + anchorRect.height / 2 - top - 7, estimatedHeight - 28));
+
+    setPopoverPos({ top, left, arrowTop });
+  }, [closeInfo]);
+
+  const handleToggleInfo = useCallback((filter, anchorEl) => {
+    setActiveInfo((prev) => {
+      if (prev?.filter?.name === filter.name) {
+        setPopoverPos(null);
+        return null;
+      }
+      return { filter, anchorEl };
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!activeInfo?.anchorEl) return;
+    updatePopoverPosition(activeInfo.anchorEl);
+    const rafId = requestAnimationFrame(() => updatePopoverPosition(activeInfo.anchorEl));
+
+    const handleScrollOrResize = () => updatePopoverPosition(activeInfo.anchorEl);
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') closeInfo();
+    };
+    const handleClickOutside = (e) => {
+      if (popoverRef.current?.contains(e.target)) return;
+      if (e.target.closest?.('[data-filter-info-btn="true"]')) return;
+      closeInfo();
+    };
+
+    const scrollEl = scrollContainerRef.current;
+    scrollEl?.addEventListener('scroll', handleScrollOrResize, { passive: true });
+    window.addEventListener('resize', handleScrollOrResize);
+    window.addEventListener('keydown', handleKeyDown);
+    document.addEventListener('mousedown', handleClickOutside);
+
+    return () => {
+      cancelAnimationFrame(rafId);
+      scrollEl?.removeEventListener('scroll', handleScrollOrResize);
+      window.removeEventListener('resize', handleScrollOrResize);
+      window.removeEventListener('keydown', handleKeyDown);
+      document.removeEventListener('mousedown', handleClickOutside);
+    };
+  }, [activeInfo, updatePopoverPosition, closeInfo]);
+
+  // Close popover when switching categories or tabs
+  useEffect(() => {
+    closeInfo();
+  }, [indicatorType, activeTab, closeInfo]);
 
   useEffect(() => {
     setActiveTab('Filters');
@@ -144,7 +221,7 @@ const KYLLeftSidebar = ({
   const villageReasonKey = resolveVillageReasonKey(villageFiltersDisabledReason);
 
   return (
-    <div className="w-[320px] shrink-0 bg-white rounded-xl border border-gray-100 shadow-sm flex flex-col h-full overflow-hidden">
+    <div ref={sidebarRef} className="w-[320px] shrink-0 bg-white rounded-xl border border-gray-100 shadow-sm flex flex-col h-full overflow-hidden">
 
       {isLayerSelecting && (
         <div
@@ -203,7 +280,7 @@ const KYLLeftSidebar = ({
 
       <div className="w-full h-px bg-gray-100 mt-2 shrink-0" />
 
-      <div className="flex-1 overflow-y-auto overflow-x-hidden min-h-0 p-3 custom-scrollbar">
+      <div ref={scrollContainerRef} className="flex-1 overflow-y-auto overflow-x-hidden min-h-0 p-3 custom-scrollbar">
 
         {showCategoryList && (
           <div className="space-y-6">
@@ -299,6 +376,8 @@ const KYLLeftSidebar = ({
                 toggleStates={toggleStates}
                 handleLayerSelection={handleLayerSelection}
                 showConnectivityRef={showConnectivityRef}
+                isInfoOpen={activeInfo?.filter?.name === filter.name}
+                onToggleInfo={handleToggleInfo}
               />
             ))}
           </div>
@@ -335,6 +414,53 @@ const KYLLeftSidebar = ({
           </div>
         )}
       </div>
+
+      {activeInfo?.filter && popoverPos && createPortal(
+        <div
+          ref={popoverRef}
+          role="dialog"
+          aria-label={`About ${activeInfo.filter.label}`}
+          style={{ top: popoverPos.top, left: popoverPos.left }}
+          className="fixed z-[1000] w-[340px] max-w-[calc(100vw-32px)] bg-white border border-[#DDD6FE] rounded-[14px] px-[18px] py-4 shadow-[0_14px_36px_rgba(17,24,39,0.24)]"
+        >
+          <div
+            aria-hidden="true"
+            style={{ top: popoverPos.arrowTop }}
+            className="absolute -left-[8px] w-[14px] h-[14px] bg-white border-l border-b border-[#DDD6FE] rotate-45"
+          />
+
+          <div className="flex items-start justify-between gap-2.5 mb-2">
+            <div>
+              <div className="text-[10px] font-bold uppercase tracking-[0.06em] text-indigo-600 mb-[3px]">
+                About this filter
+              </div>
+              <div className="text-sm font-bold text-[#1E1B4B] leading-[1.3]">
+                {activeInfo.filter.label}
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={closeInfo}
+              aria-label="Close filter description"
+              className="w-6 h-6 rounded-full bg-gray-100 hover:bg-gray-200 text-gray-500 hover:text-gray-900 grid place-items-center shrink-0 transition-colors cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+
+          <p className="text-[12.5px] text-gray-600 leading-[1.55]">
+            {activeInfo.filter.description}
+          </p>
+
+          <div className="mt-3 pt-2.5 border-t border-gray-100 flex items-center justify-between gap-2 text-[11px] text-gray-500">
+            <span className="truncate">{activeInfo.filter.category?.replace(/_/g, ' ')}</span>
+            <span className="bg-indigo-50 text-indigo-700 font-semibold px-2 py-0.5 rounded-full shrink-0">
+              {activeInfo.filter.namespace} Indicator
+            </span>
+          </div>
+        </div>,
+        document.body
+      )}
     </div>
   );
 };

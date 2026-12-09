@@ -14,20 +14,22 @@
       {
         "label": "Hills and Valleys",
         "value": 2
-      },
+  },
       {
         "label": "Broad Slopes and Hilly",
         "value": 0
-      },
+  },
       {
         "label": "Broad Slopes and Plains",
         "value": 3
-      },
+  },
       {
         "label": "Mostly Plains",
         "value": 1
-      }
-    ]
+  }
+    ],
+    "description": "Represents the predominant terrain type within a micro-watershed, classifying it into 4 terrain clusters (Mostly plains, Broad plains and slopes, Broad sloppy and hilly, or Mostly hills and valleys) based on the distribution of 5 terrain categories.",
+    "visualization": "The Visualize option displays a raster map classified into 11 terrain categories, showing the spatial distribution of terrain types."
   },
   {
     "name": "relief",
@@ -47,29 +49,31 @@
         "upper": 6,
         "fill": "rgba(217, 240, 211, 0.8)",
         "stroke": "rgba(224, 224, 224, 1)"
-      },
+  },
       {
         "label": "Moderate Relief (between 6m and 110m)",
         "lower": 6,
         "upper": 110,
         "fill": "rgba(166, 217, 106, 0.8)",
         "stroke": "rgba(189, 189, 189, 1)"
-      },
+  },
       {
         "label": "High Relief (between 110m and 900m)",
         "lower": 110,
         "upper": 900,
         "fill": "rgba(253, 174, 97, 0.8)",
         "stroke": "rgba(117, 117, 117, 1)"
-      },
+  },
       {
         "label": "Extremely High Relief (More than 900m)",
         "lower": 900,
         "upper": 999999,
         "fill": "rgba(215, 48, 39, 0.8)",
         "stroke": "rgba(66, 66, 66, 1)"
-      }
-    ]
+  }
+    ],
+    "description": "Represents the difference between the highest and lowest elevation points within a micro-watershed.",
+    "visualization": "The Visualize option displays micro-watersheds grouped into different relief categories, helping users understand variations in terrain elevation."
   },
   {
     "name": "relative_mean_elevation",
@@ -87,18 +91,20 @@
         "label": "Lower Relative Mean Elevation (<-100)",
         "lower": -999999,
         "upper": -100
-      },
+  },
       {
         "label": "Moderate Relative Mean Elevation (-100 to +100)",
         "lower": -100,
         "upper": 100
-      },
+  },
       {
         "label": "High Relative Mean Elevation (>+100)",
         "lower": 100,
         "upper": 999999
-      }
-    ]
+  }
+    ],
+    "description": "Represents the difference in metres between the mean elevation of a micro-watershed and the mean elevation of its corresponding tehsil.",
+    "visualization": "The Visualize option displays a raster map of absolute elevation with contour lines, helping users understand elevation variations across the landscape."
   },
   {
     "name": "lulc_crop_percent",
@@ -116,18 +122,20 @@
         "label": "Less than 30%",
         "lower": 0,
         "upper": 30
-      },
+  },
       {
         "label": "Between 30-60%",
         "lower": 30,
         "upper": 60
-      },
+  },
       {
         "label": "More than 60%",
         "lower": 60,
         "upper": 999999
-      }
-    ]
+  }
+    ],
+    "description": "Represents the percentage of the total micro-watershed area covered by agricultural crops.",
+    "visualization": "The LULC with 7 main classes is shown to understand land use composition over the Tehsil."
   },
   {
     "name": "lulc_forest_percent",
@@ -145,18 +153,20 @@
         "label": "Less than 25%",
         "lower": 0,
         "upper": 25
-      },
+  },
       {
         "label": "Between 25-50%",
         "lower": 25,
         "upper": 50
-      },
+  },
       {
         "label": "More than 50%",
         "lower": 50,
         "upper": 999999
-      }
-    ]
+  }
+    ],
+    "description": "Represents the multi-year mean (2017–2024) percentage of the total micro-watershed area covered by tree cover.",
+    "visualization": "The LULC with 7 main classes is shown to understand land use composition over the Tehsil."
   },
   {
     "name": "lulc_shrub_percent",
@@ -174,18 +184,20 @@
         "label": "Less than 5%",
         "lower": 0,
         "upper": 5
-      },
+  },
       {
         "label": "Between 5-15%",
         "lower": 5,
         "upper": 15
-      },
+  },
       {
         "label": "More than 15%",
         "lower": 15,
         "upper": 999999
-      }
-    ]
+  }
+    ],
+    "description": "Represents the multi-year mean (2017–2024) percentage of the total micro-watershed area covered by shrubs or shrubland vegetation.",
+    "visualization": "The LULC with 7 main classes is shown to understand land use composition over the Tehsil."
   },
   {
     "name": "avg_precipitation",
@@ -205,36 +217,38 @@
         "upper": 740,
         "fill": "rgba(176, 224, 230, 0.8)",
         "stroke": "rgba(176, 224, 230, 1)"
-      },
+  },
       {
         "label": "Semi-arid: 740mm-960 mm",
         "lower": 740,
         "upper": 960,
         "fill": "rgba(135, 206, 250, 0.8)",
         "stroke": "rgba(135, 206, 250, 1)"
-      },
+  },
       {
         "label": "Moderate: 960mm-1200 mm",
         "lower": 960,
         "upper": 1200,
         "fill": "rgba(43, 147, 250, 0.8)",
         "stroke": "rgba(43, 147, 250, 1)"
-      },
+  },
       {
         "label": "High: 1200mm-1620 mm",
         "lower": 1200,
         "upper": 1620,
         "fill": "rgba(3, 107, 210, 0.8)",
         "stroke": "rgba(3, 107, 210, 1)"
-      },
+  },
       {
         "label": "Very high: >1620 mm",
         "lower": 1620,
         "upper": 9999999999,
         "fill": "rgba(0, 64, 128, 0.8)",
         "stroke": "rgba(0, 64, 128, 1)"
-      }
-    ]
+  }
+    ],
+    "description": "Represents the average annual rainfall (in mm) received within a micro-watershed over the period 2017 to 2024. It helps assess the rainfall availability and understand the rainfall distribution across different micro-watersheds.",
+    "visualization": "The Visualize option displays the spatial distribution of average rainfall across micro-watersheds, allowing users to compare rainfall levels across the selected region."
   },
   {
     "name": "avg_runoff",
@@ -254,22 +268,24 @@
         "upper": 100,
         "fill": "rgba(128, 229, 230, 0.8)",
         "stroke": "rgba(128, 229, 230, 1)"
-      },
+  },
       {
         "label": "Between 100mm to 300mm",
         "lower": 100,
         "upper": 300,
         "fill": "rgba(0, 206, 209, 0.8)",
         "stroke": "rgba(0, 206, 209, 1)"
-      },
+  },
       {
         "label": "More than 300mm",
         "lower": 300,
         "upper": 9999999999,
         "fill": "rgba(0, 138, 140, 0.8)",
         "stroke": "rgba(0, 138, 140, 1)"
-      }
-    ]
+  }
+    ],
+    "description": "Represents the average annual surface runoff (in mm) flowing over the land surface within a micro-watershed during the period 2017 to 2024. It helps assess surface runoff conditions and understand how water moves across different micro-watersheds.",
+    "visualization": "The Visualize option displays the spatial distribution of average runoff across micro-watersheds, allowing users to compare runoff levels across the selected region."
   },
   {
     "name": "drought_category",
@@ -289,21 +305,21 @@
         "upper": 0,
         "fill": "rgba(244, 208, 63, 0.8)",
         "stroke": "rgba(244, 208, 63, 1)"
-      },
+  },
       {
         "label": "At least one drought year",
         "lower": 1,
         "upper": 9999,
         "fill": "rgba(235, 152, 78, 0.8)",
         "stroke": "rgba(235, 152, 78, 1)"
-      },
+  },
       {
         "label": "At least two drought years",
         "lower": 2,
         "upper": 9999,
         "fill": "rgba(231, 76, 60, 0.8)",
         "stroke": "rgba(231, 76, 60, 1)"
-      }
+  }
     ],
     "visualizeBins": [
       {
@@ -311,20 +327,22 @@
         "upper": 0,
         "fill": "rgba(244, 208, 63, 0.8)",
         "stroke": "rgba(244, 208, 63, 1)"
-      },
+  },
       {
         "lower": 2,
         "upper": 9999,
         "fill": "rgba(231, 76, 60, 0.8)",
         "stroke": "rgba(231, 76, 60, 1)"
-      },
+  },
       {
         "lower": 1,
         "upper": 9999,
         "fill": "rgba(235, 152, 78, 0.8)",
         "stroke": "rgba(235, 152, 78, 1)"
-      }
-    ]
+  }
+    ],
+    "description": "Represents the number of Kharif (monsoon) years in which 5 or more weeks of moderate or severe drought (excluding mild drought) were observed within a micro-watershed between 2017 and 2024. It helps identify micro-watersheds that have experienced recurring drought conditions.",
+    "visualization": "The Visualize option displays micro-watersheds grouped according to the number of drought years, helping users identify areas with frequent drought occurrences."
   },
   {
     "name": "avg_number_dry_spell",
@@ -344,22 +362,24 @@
         "upper": 1,
         "fill": "rgba(210, 180, 140, 0.8)",
         "stroke": "rgba(210, 180, 140, 1)"
-      },
+  },
       {
         "label": "At least one week of dry spell",
         "lower": 1,
         "upper": 999999999,
         "fill": "rgba(139, 69, 19, 0.8)",
         "stroke": "rgba(139, 69, 19, 1)"
-      },
+  },
       {
         "label": "At least two weeks of dry spells",
         "lower": 2,
         "upper": 9999999999,
         "fill": "rgba(90, 46, 15, 0.8)",
         "stroke": "rgba(90, 46, 15, 1)"
-      }
-    ]
+  }
+    ],
+    "description": "Represents the average annual count of 4-week dry-spell events (each event = 4 consecutive weeks with >50% rainfall deficit) within a micro-watershed over the period 2017 to 2024. It helps identify areas that frequently experience prolonged periods of insufficient rainfall.",
+    "visualization": "The Visualize option displays micro-watersheds grouped according to their average annual count of dry-spell events, helping users identify areas prone to recurring dry spells."
   },
   {
     "name": "avg_rabi_surface_water_mws",
@@ -379,22 +399,24 @@
         "upper": 30,
         "fill": "rgba(116, 204, 244, 0.8)",
         "stroke": "rgba(116, 204, 244, 1)"
-      },
+  },
       {
         "label": "Between 30% to 70%",
         "lower": 30,
         "upper": 70,
         "fill": "rgba(28, 163, 236, 0.8)",
         "stroke": "rgba(28, 163, 236, 1)"
-      },
+  },
       {
         "label": "More than 70%",
         "lower": 70,
         "upper": 999999,
         "fill": "rgba(15, 94, 156, 0.8)",
         "stroke": "rgba(15, 94, 156, 1)"
-      }
-    ]
+  }
+    ],
+    "description": "Represents the average percentage of that year's total observed surface-water area in a micro-watershed that remains available during the Rabi season over the period 2017 to 2024. It helps assess seasonal surface water retention and identify micro-watersheds with varying levels of water availability during Rabi.",
+    "visualization": "The Visualize option displays the spatial distribution of average surface water availability during the Rabi season across micro-watersheds"
   },
   {
     "name": "avg_zaid_surface_water_mws",
@@ -414,22 +436,24 @@
         "upper": 25,
         "fill": "rgba(116, 204, 244, 0.8)",
         "stroke": "rgba(116, 204, 244, 1)"
-      },
+  },
       {
         "label": "Between 25%-50%",
         "lower": 25,
         "upper": 50,
         "fill": "rgba(28, 163, 236, 0.8)",
         "stroke": "rgba(28, 163, 236, 1)"
-      },
+  },
       {
         "label": "More than 50%",
         "lower": 50,
         "upper": 99999,
         "fill": "rgba(15, 94, 156, 0.8)",
         "stroke": "rgba(15, 94, 156, 1)"
-      }
-    ]
+  }
+    ],
+    "description": "Represents the average percentage of that year's total observed surface-water area in a micro-watershed that remains available during the Zaid season over the period 2017 to 2024. It helps assess seasonal surface water retention and identify micro-watersheds with varying levels of water availability during Zaid.",
+    "visualization": "The Visualize option displays the spatial distribution of average surface water availability during the Zaid season across micro-watersheds, allowing users to compare seasonal water availability across the selected region."
   },
   {
     "name": "aquifer_class",
@@ -446,11 +470,11 @@
       {
         "label": "Hard rock",
         "value": 0
-      },
+  },
       {
         "label": "Alluvial",
         "value": 1
-      }
+  }
     ],
     "visualizeBins": [
       {
@@ -458,86 +482,88 @@
         "upper": 0,
         "fill": "rgba(255, 253, 181, 0.8)",
         "stroke": "rgba(255, 253, 181, 1)"
-      },
+  },
       {
         "lower": 1,
         "upper": 1,
         "fill": "rgba(243, 164, 37, 0.8)",
         "stroke": "rgba(243, 164, 37, 1)"
-      },
+  },
       {
         "lower": 2,
         "upper": 2,
         "fill": "rgba(153, 236, 241, 0.8)",
         "stroke": "rgba(153, 236, 241, 1)"
-      },
+  },
       {
         "lower": 3,
         "upper": 3,
         "fill": "rgba(165, 248, 197, 0.8)",
         "stroke": "rgba(165, 248, 197, 1)"
-      },
+  },
       {
         "lower": 4,
         "upper": 4,
         "fill": "rgba(245, 124, 153, 0.8)",
         "stroke": "rgba(245, 124, 153, 1)"
-      },
+  },
       {
         "lower": 5,
         "upper": 5,
         "fill": "rgba(232, 213, 46, 0.8)",
         "stroke": "rgba(232, 213, 46, 1)"
-      },
+  },
       {
         "lower": 6,
         "upper": 6,
         "fill": "rgba(60, 146, 242, 0.8)",
         "stroke": "rgba(60, 146, 242, 1)"
-      },
+  },
       {
         "lower": 7,
         "upper": 7,
         "fill": "rgba(213, 219, 33, 0.8)",
         "stroke": "rgba(213, 219, 33, 1)"
-      },
+  },
       {
         "lower": 8,
         "upper": 8,
         "fill": "rgba(207, 127, 244, 0.8)",
         "stroke": "rgba(207, 127, 244, 1)"
-      },
+  },
       {
         "lower": 9,
         "upper": 9,
         "fill": "rgba(244, 219, 255, 0.8)",
         "stroke": "rgba(244, 219, 255, 1)"
-      },
+  },
       {
         "lower": 10,
         "upper": 10,
         "fill": "rgba(80, 192, 43, 0.8)",
         "stroke": "rgba(80, 192, 43, 1)"
-      },
+  },
       {
         "lower": 11,
         "upper": 11,
         "fill": "rgba(255, 225, 181, 0.8)",
         "stroke": "rgba(255, 225, 181, 1)"
-      },
+  },
       {
         "lower": 12,
         "upper": 12,
         "fill": "rgba(228, 207, 241, 0.8)",
         "stroke": "rgba(228, 207, 241, 1)"
-      },
+  },
       {
         "lower": 13,
         "upper": 13,
         "fill": "rgba(87, 210, 255, 0.8)",
         "stroke": "rgba(87, 210, 255, 1)"
-      }
-    ]
+  }
+    ],
+    "description": "Represents the type of aquifer present within a micro-watershed (Hard Rock or Alluvial, sourced from CGWB / India-WRIS), indicating the geological formation that stores and transmits groundwater. It helps users understand the groundwater storage characteristics of different micro-watersheds.",
+    "visualization": "The Visualize option displays micro-watersheds classified according to their aquifer types, helping users understand the spatial distribution of different aquifer formations."
   },
   {
     "name": "soge_class",
@@ -556,32 +582,34 @@
         "value": 0,
         "fill": "rgba(255, 255, 255, 1)",
         "stroke": "rgba(255, 255, 255, 1)"
-      },
+  },
       {
         "label": "Semi-Critical",
         "value": 1,
         "fill": "rgba(116, 204, 244, 0.8)",
         "stroke": "rgba(116, 204, 244, 1)"
-      },
+  },
       {
         "label": "Critical",
         "value": 2,
         "fill": "rgba(69, 117, 180, 0.8)",
         "stroke": "rgba(69, 117, 180, 1)"
-      },
+  },
       {
         "label": "Over-exploited",
         "value": 3,
         "fill": "rgba(49, 54, 149, 0.8)",
         "stroke": "rgba(49, 54, 149, 1)"
-      },
+  },
       {
         "label": "Not Assessed",
         "value": 4,
         "fill": "rgba(169, 169, 169, 0.8)",
         "stroke": "rgba(169, 169, 169, 1)"
-      }
-    ]
+  }
+    ],
+    "description": "Shows the status of groundwater use in each area, based on how much groundwater is extracted compared to annual extractable groundwater: Safe, Semi-critical, Critical, Over-exploited, or Not Assessed.",
+    "visualization": "The Visualize option displays micro-watersheds classified according to their SOGE classes, helping users understand the spatial distribution."
   },
   {
     "name": "trend_g",
@@ -600,20 +628,22 @@
         "value": "1",
         "fill": "rgba(34, 197, 94, 0.8)",
         "stroke": "rgba(34, 197, 94, 1)"
-      },
+  },
       {
         "label": "Negative Trend",
         "value": "-1",
         "fill": "rgba(239, 68, 68, 0.8)",
         "stroke": "rgba(239, 68, 68, 1)"
-      },
+  },
       {
         "label": "No Trend",
         "value": "0",
         "fill": "rgba(156, 163, 175, 0.8)",
         "stroke": "rgba(156, 163, 175, 1)"
-      }
-    ]
+  }
+    ],
+    "description": "Shows the modelled groundwater-storage (water balance) trend over time based on rainfall, runoff, and evapotranspiration (Mann–Kendall test): increasing, decreasing, or showing no significant trend.",
+    "visualization": "The Visualize option displays micro-watersheds classified according to their trend, helping users understand the spatial distribution."
   },
   {
     "name": "avg_double_cropped",
@@ -631,18 +661,20 @@
         "label": "Less than 30%",
         "lower": 0,
         "upper": 30
-      },
+  },
       {
         "label": "Between 30% to 60%",
         "lower": 30,
         "upper": 60
-      },
+  },
       {
         "label": "More than 60%",
         "lower": 60,
         "upper": 999999
-      }
-    ]
+  }
+    ],
+    "description": "Represents the average percentage of a micro-watershed's agricultural area where two crops are cultivated within a year. It helps identify areas with double-cropping practices and understand agricultural land-use intensity.",
+    "visualization": "The Visualize option displays the spatial distribution of double-cropped areas across micro-watersheds, allowing users to compare cropping patterns across the selected region."
   },
   {
     "name": "degradation_land_area",
@@ -662,22 +694,24 @@
         "upper": 30,
         "fill": "rgba(115, 187, 83, 0.8)",
         "stroke": "rgba(115, 187, 83, 1)"
-      },
+  },
       {
         "label": "Between 30 hectares to 90 hectares",
         "lower": 30,
         "upper": 90,
         "fill": "rgba(238, 224, 93, 0.8)",
         "stroke": "rgba(238, 224, 93, 1)"
-      },
+  },
       {
         "label": "More than 90 hectares",
         "lower": 90,
         "upper": 999999,
         "fill": "rgba(255, 0, 0, 0.8)",
         "stroke": "rgba(255, 0, 0, 1)"
-      }
-    ]
+  }
+    ],
+    "description": "Represents areas where cropping was earlier practiced but which have now converted to built-up, barren, or shrub land.",
+    "visualization": "Displays the spatial distribution of cropping area degradation across micro-watersheds, helping identify areas where cropping area has declined."
   },
   {
     "name": "river_available",
@@ -696,14 +730,16 @@
         "value": true,
         "fill": "rgba(43, 147, 250, 0.8)",
         "stroke": "rgba(43, 147, 250, 1)"
-      },
+  },
       {
         "label": "Absent",
         "value": false,
         "fill": "rgba(43, 147, 250, 0.8)",
         "stroke": "rgba(43, 147, 250, 1)"
-      }
-    ]
+  }
+    ],
+    "description": "Represents whether a river is present or absent in the micro-watershed.",
+    "visualization": "Shows the static vector river network/lines sourced from India-WRIS on the map."
   },
   {
     "name": "canal_available",
@@ -722,14 +758,16 @@
         "value": true,
         "fill": "rgba(43, 147, 250, 0.8)",
         "stroke": "rgba(43, 147, 250, 1)"
-      },
+  },
       {
         "label": "Absent",
         "value": false,
         "fill": "rgba(43, 147, 250, 0.8)",
         "stroke": "rgba(43, 147, 250, 1)"
-      }
-    ]
+  }
+    ],
+    "description": "Represents whether a canal is present or absent in the micro-watershed.",
+    "visualization": "Shows the static vector canal network/lines sourced from India-WRIS on the map."
   },
   {
     "name": "soil_ph",
@@ -749,21 +787,21 @@
         "upper": 6.5,
         "fill": "rgba(200, 230, 201, 0.8)",
         "stroke": "rgba(200, 230, 201, 1)"
-      },
+  },
       {
         "label": "Near Neutral (6.5-7.5)",
         "lower": 6.5,
         "upper": 7.5,
         "fill": "rgba(102, 187, 106, 0.8)",
         "stroke": "rgba(102, 187, 106, 1)"
-      },
+  },
       {
         "label": "Alkaline (>7.5)",
         "lower": 7.5,
         "upper": 9999999999,
         "fill": "rgba(46, 125, 50, 0.8)",
         "stroke": "rgba(46, 125, 50, 1)"
-      }
+  }
     ],
     "visualizeBins": [
       {
@@ -771,20 +809,22 @@
         "upper": 6.5,
         "fill": "rgba(220, 20, 60, 0.8)",
         "stroke": "rgba(139, 0, 0, 1)"
-      },
+  },
       {
         "lower": 6.5,
         "upper": 7.5,
         "fill": "rgba(255, 215, 0, 0.8)",
         "stroke": "rgba(218, 165, 32, 1)"
-      },
+  },
       {
         "lower": 7.5,
         "upper": 9999999999,
         "fill": "rgba(144, 238, 144, 0.8)",
         "stroke": "rgba(34, 139, 34, 1)"
-      }
-    ]
+  }
+    ],
+    "description": "Represents the topsoil pH within a micro-watershed, classified as Acidic (<6.5), Near Neutral (6.5–7.5), or Alkaline (>7.5). It helps assess soil chemical suitability for crops and nutrient availability.",
+    "visualization": "The Visualize option displays micro-watersheds color-coded by topsoil pH classes (Acidic, Near Neutral, and Alkaline)."
   },
   {
     "name": "increase_in_tree_cover",
@@ -804,22 +844,24 @@
         "upper": 50,
         "fill": "rgba(255, 0, 0, 0.8)",
         "stroke": "rgba(255, 0, 0, 1)"
-      },
+  },
       {
         "label": "Between 50 to 100 hectares",
         "lower": 50,
         "upper": 100,
         "fill": "rgba(238, 224, 93, 0.8)",
         "stroke": "rgba(238, 224, 93, 1)"
-      },
+  },
       {
         "label": "More than 100 hectares",
         "lower": 100,
         "upper": 999999,
         "fill": "rgba(115, 187, 83, 0.8)",
         "stroke": "rgba(115, 187, 83, 1)"
-      }
-    ]
+  }
+    ],
+    "description": "Represents the increase in the area covered by trees within a micro-watershed over time. It helps identify areas experiencing improvement in tree cover.",
+    "visualization": "Displays the spatial distribution of tree cover increase across micro-watersheds, helping identify areas where tree cover has expanded."
   },
   {
     "name": "increase_canopy_density_height",
@@ -839,22 +881,24 @@
         "upper": 20,
         "fill": "rgba(255, 0, 0, 0.8)",
         "stroke": "rgba(255, 0, 0, 1)"
-      },
+  },
       {
         "label": "Considerable : Between 20-40%",
         "lower": 20,
         "upper": 40,
         "fill": "rgba(238, 224, 93, 0.8)",
         "stroke": "rgba(238, 224, 93, 1)"
-      },
+  },
       {
         "label": "Huge : >40%",
         "lower": 40,
         "upper": 9999999,
         "fill": "rgba(115, 187, 83, 0.8)",
         "stroke": "rgba(115, 187, 83, 1)"
-      }
-    ]
+  }
+    ],
+    "description": "Represents the percentage of tree-covered area within a micro-watershed showing improvement in canopy density or tree height over time (Minimal: <20%, Considerable: 20–40%, Huge: >40%). It helps identify areas experiencing structural recovery and forest regeneration.",
+    "visualization": "The Visualize option displays micro-watersheds color-coded by the percentage of area showing canopy density and height improvement."
   },
   {
     "name": "decrease_in_tree_cover",
@@ -874,22 +918,24 @@
         "upper": 50,
         "fill": "rgba(115, 187, 83, 0.8)",
         "stroke": "rgba(115, 187, 83, 1)"
-      },
+  },
       {
         "label": "Between 50 to 100 hectares",
         "lower": 50,
         "upper": 100,
         "fill": "rgba(238, 224, 93, 0.8)",
         "stroke": "rgba(238, 224, 93, 1)"
-      },
+  },
       {
         "label": "More than 100 hectares",
         "lower": 100,
         "upper": 999999,
         "fill": "rgba(255, 0, 0, 0.8)",
         "stroke": "rgba(255, 0, 0, 1)"
-      }
-    ]
+  }
+    ],
+    "description": "Represents the decrease in the area covered by trees within a micro-watershed over time. It helps identify areas experiencing loss of tree cover.",
+    "visualization": "Displays the spatial distribution of tree cover reduction across micro-watersheds, helping identify areas where tree cover has declined."
   },
   {
     "name": "reduction_canopy_density_height",
@@ -909,22 +955,24 @@
         "upper": 5,
         "fill": "rgba(115, 187, 83, 0.8)",
         "stroke": "rgba(115, 187, 83, 1)"
-      },
+  },
       {
         "label": "Between 5-15%: Considerable",
         "lower": 5,
         "upper": 15,
         "fill": "rgba(238, 224, 93, 0.8)",
         "stroke": "rgba(238, 224, 93, 1)"
-      },
+  },
       {
         "label": ">15%: Huge",
         "lower": 15,
         "upper": 9999999,
         "fill": "rgba(255, 0, 0, 0.8)",
         "stroke": "rgba(255, 0, 0, 1)"
-      }
-    ]
+  }
+    ],
+    "description": "Represents the percentage of tree-covered area within a micro-watershed experiencing degradation or reduction in canopy density or tree height over time (Minimal: <5%, Considerable: 5–15%, Huge: >15%). It helps identify areas facing forest degradation even without complete tree loss.",
+    "visualization": "The Visualize option displays micro-watersheds color-coded by the percentage of area experiencing canopy density and height reduction."
   },
   {
     "name": "trees_in_forest_fringe_loss",
@@ -944,22 +992,24 @@
         "upper": 15,
         "fill": "rgba(144, 238, 144, 0.8)",
         "stroke": "rgba(144, 238, 144, 1)"
-      },
+  },
       {
         "label": "Moderate: Between 15 to 40 hectares",
         "lower": 15,
         "upper": 40,
         "fill": "rgba(255, 215, 0, 0.8)",
         "stroke": "rgba(255, 215, 0, 1)"
-      },
+  },
       {
         "label": "High: More than 40 hectares",
         "lower": 41,
         "upper": 9999999,
         "fill": "rgba(220, 20, 60, 0.8)",
         "stroke": "rgba(220, 20, 60, 1)"
-      }
-    ]
+  }
+    ],
+    "description": "Represents the area (in hectares) of tree cover loss or degradation occurring within a 50 m transitional fringe around stable forest patches inside a micro-watershed (Low: <15 ha, Moderate: 15–40 ha, High: >40 ha). It helps monitor edge pressures on forests and livestock-dependent livelihoods.",
+    "visualization": "The Visualize option displays micro-watersheds color-coded by tree cover loss along forest fringes."
   },
   {
     "name": "fire_count_per_year",
@@ -979,29 +1029,31 @@
         "upper": 0,
         "fill": "rgba(144, 238, 144, 0.8)",
         "stroke": "rgba(60, 179, 113, 1)"
-      },
+  },
       {
         "label": "High (More than 5 fire days per year)",
         "lower": 5,
         "upper": 9999999,
         "fill": "rgba(220, 20, 60, 0.8)",
         "stroke": "rgba(139, 0, 0, 1)"
-      },
+  },
       {
         "label": "Moderate (Between 2 to 5 fire days per year)",
         "lower": 2,
         "upper": 5,
         "fill": "rgba(255, 140, 0, 0.8)",
         "stroke": "rgba(230, 81, 0, 1)"
-      },
+  },
       {
         "label": "Low (Less than 2 fire days per year)",
         "lower": 0,
         "upper": 2,
         "fill": "rgba(255, 215, 0, 0.8)",
         "stroke": "rgba(218, 165, 32, 1)"
-      }
-    ]
+  }
+    ],
+    "description": "Represents the average annual number of satellite-detected fire days within a micro-watershed (No Observed Fire, Low: <2, Moderate: 2–5, High: >5 fire days per year). It helps identify areas prone to recurring forest fires and ecosystem disturbance.",
+    "visualization": "The Visualize option displays micro-watersheds color-coded by their annual fire count class."
   },
   {
     "name": "area_wide_scale_restoration",
@@ -1019,18 +1071,20 @@
         "label": "Less than 200 hectares",
         "lower": 0,
         "upper": 200
-      },
+  },
       {
         "label": "Between 200 to 600 hectares",
         "lower": 200,
         "upper": 600
-      },
+  },
       {
         "label": "More than 600 hectares",
         "lower": 600,
         "upper": 999999
-      }
-    ]
+  }
+    ],
+    "description": "Represents the area within a micro-watershed identified as having potential for large-scale ecological restoration. It helps identify regions where restoration activities can be planned to improve the landscape.",
+    "visualization": "Displays the spatial distribution of areas identified as having potential for wide-scale restoration across micro-watersheds."
   },
   {
     "name": "area_protection",
@@ -1048,18 +1102,20 @@
         "label": "Less than 400 hectares",
         "lower": 0,
         "upper": 400
-      },
+  },
       {
         "label": "Between 400 to 800 hectares",
         "lower": 400,
         "upper": 800
-      },
+  },
       {
         "label": "More than 800 hectares",
         "lower": 800,
         "upper": 9999999
-      }
-    ]
+  }
+    ],
+    "description": "Represents the area within a micro-watershed identified as having potential for ecological protection. It helps identify regions that need conservation measures to prevent environmental degradation and preserve existing natural resources.",
+    "visualization": "Displays the spatial distribution of areas identified as having potential for protection across micro-watersheds."
   },
   {
     "name": "trees_in_grassland_loss",
@@ -1079,24 +1135,26 @@
         "upper": 5,
         "fill": "rgba(144, 238, 144, 0.8)",
         "stroke": "rgba(144, 238, 144, 1)"
-      },
+  },
       {
         "label": "Moderate (5-15 ha)",
         "lower": 5,
         "upper": 15,
         "fill": "rgba(255, 215, 0, 0.8)",
         "stroke": "rgba(255, 215, 0, 1)"
-      },
+  },
       {
         "label": "High (>15 ha)",
         "lower": 15,
         "upper": 9999999,
         "fill": "rgba(220, 20, 60, 0.8)",
         "stroke": "rgba(220, 20, 60, 1)"
-      }
-    ]
+  }
+    ],
+    "description": "Represents the area (in hectares) of scattered or mixed tree cover within shrubland/grassland ecosystems that transitioned to barren land, cropland, or built-up areas (Low: <=5 ha, Moderate: 5–15 ha, High: >15 ha). It helps detect subtle tree degradation in non-dense forest landscapes.",
+    "visualization": "The Visualize option displays micro-watersheds color-coded by tree cover loss in shrub/grassland areas."
   },
-  
+
   {
     "name": "green_credit",
     "label": "Green Credits",
@@ -1114,14 +1172,16 @@
         "value": 1,
         "fill": "rgba(20, 209, 29, 0.6)",
         "stroke": "rgba(20, 209, 29, 1)"
-      },
+  },
       {
         "label": "No known green credits projects",
         "value": 0,
         "fill": "rgba(20, 209, 29, 0.6)",
         "stroke": "rgba(20, 209, 29, 1)"
-      }
-    ]
+  }
+    ],
+    "description": "Binary presence/absence indicator showing whether registered land parcels available for afforestation or restoration under the MoEFCC Green Credit Registry are present within a micro-watershed.",
+    "visualization": "Displays the spatial distribution of Green Credits across micro-watersheds, helping users identify areas associated with the Green Credit Programme."
   },
   {
     "name": "reduction_in_shrubland_cover",
@@ -1141,22 +1201,24 @@
         "upper": 40,
         "fill": "rgba(144, 238, 144, 0.8)",
         "stroke": "rgba(144, 238, 144, 1)"
-      },
+  },
       {
         "label": "Moderate (40-120 ha)",
         "lower": 40,
         "upper": 120,
         "fill": "rgba(255, 215, 0, 0.8)",
         "stroke": "rgba(255, 215, 0, 1)"
-      },
+  },
       {
         "label": "High (>120 ha)",
         "lower": 120,
         "upper": 9999999999,
         "fill": "rgba(220, 20, 60, 0.8)",
         "stroke": "rgba(220, 20, 60, 1)"
-      }
-    ]
+  }
+    ],
+    "description": "Represents the area (in hectares) of shrub and scrub-dominated land converted to other land uses (such as agriculture, built-up, or barren land) between the first and last three-year IndiaSAT LULC composites (Low: <40 ha, Moderate: 40–120 ha, High: >120 ha).",
+    "visualization": "The Visualize option displays micro-watersheds color-coded by the extent of shrubland diversion."
   },
   {
     "name": "shrub_trend",
@@ -1175,20 +1237,22 @@
         "value": 1,
         "fill": "rgba(34, 197, 94, 0.8)",
         "stroke": "rgba(34, 197, 94, 1)"
-      },
+  },
       {
         "label": "Decreasing",
         "value": -1,
         "fill": "rgba(239, 68, 68, 0.8)",
         "stroke": "rgba(239, 68, 68, 1)"
-      },
+  },
       {
         "label": "No Trend",
         "value": 0,
         "fill": "rgba(156, 163, 175, 0.8)",
         "stroke": "rgba(156, 163, 175, 1)"
-      }
-    ]
+  }
+    ],
+    "description": "Represents the multi-year vegetation greenness trend across shrubland areas within a micro-watershed (Increasing, Decreasing, or No Trend), helping track ecological health and degradation in transitional landscapes.",
+    "visualization": "The Visualize option displays micro-watersheds color-coded by their shrubland greenness trend."
   },
   {
     "name": "lcw_conflict",
@@ -1206,13 +1270,15 @@
         "label": "Areas with one or more conflicts",
         "lower": 1,
         "upper": 9999
-      },
+  },
       {
         "label": "Areas with no known conflicts",
         "lower": -9999,
         "upper": 0
-      }
-    ]
+  }
+    ],
+    "description": "Binary presence/absence indicator showing whether land conflict cases have been reported within or associated with a micro-watershed (Land Conflict Watch, 2025). It helps identify areas experiencing land-related disputes and conflicts.",
+    "visualization": "Displays the spatial distribution of reported land conflicts across micro-watersheds, helping users identify areas affected by land-related disputes."
   },
   {
     "name": "factory_csr",
@@ -1230,13 +1296,15 @@
         "label": "Areas with industries",
         "lower": 1,
         "upper": 9999
-      },
+  },
       {
         "label": "Areas with no known industries",
         "lower": -9999,
         "upper": 0
-      }
-    ]
+  }
+    ],
+    "description": "Binary presence/absence indicator showing whether industrial units are present within or associated with a micro-watershed (ASI, 2018). It helps identify areas with industrial activity.",
+    "visualization": "Displays the spatial distribution of industries across micro-watersheds, helping users identify areas with industrial presence."
   },
   {
     "name": "mining",
@@ -1253,12 +1321,14 @@
       {
         "label": "Areas with mining sites",
         "value" : 1
-      },
+  },
       {
         "label": "Areas with no known mining sites",
         "value" : 0
-      }
-    ]
+  }
+    ],
+    "description": "Binary presence/absence indicator showing whether mining activities are present within or associated with a micro-watershed (environmental clearance data, Pande et al., 2019). It helps identify areas affected by mining-related activities.",
+    "visualization": "Displays the spatial distribution of mining activities across micro-watersheds, helping users identify areas with mining activity."
   },
   {
     "name": "waterbody_type",
@@ -1275,12 +1345,14 @@
       {
         "label": "On river",
         "value": 1
-      },
+  },
       {
         "label": "Off river",
         "value": 0
-      }
-    ]
+  }
+    ],
+    "description": "Represents whether waterbodies within the selected region are On-river or Off-river. It helps users understand the types and distribution of waterbodies across the landscape.",
+    "visualization": "Displays the spatial distribution of waterbodies classified by their respective types, helping users identify different waterbody types across the selected region."
   },
   {
     "name": "waterbody_size",
@@ -1298,23 +1370,25 @@
         "label": "WB < 1 ha",
         "lower": 0,
         "upper": 1
-      },
+  },
       {
         "label": "1 ha < WB < 5 ha",
         "lower": 1,
         "upper": 5
-      },
+  },
       {
         "label": "5 ha < WB < 10 ha",
         "lower": 5,
         "upper": 10
-      },
+  },
       {
         "label": "WB > 10 ha",
         "lower": 10,
         "upper": 999999
-      }
-    ]
+  }
+    ],
+    "description": "Represents the size or surface area of individual waterbodies within the selected region. It helps users understand the variation in waterbody sizes and identify small, medium and large waterbodies.",
+    "visualization": "Displays individual waterbodies based on their respective sizes, helping users compare the spatial distribution and size variations of waterbodies across the selected region."
   },
   {
     "name": "surface_water_trend",
@@ -1331,16 +1405,18 @@
       {
         "label": "Positive Trend",
         "value": 1
-      },
+  },
       {
         "label": "Negative Trend",
         "value": -1
-      },
+  },
       {
         "label": "Steady",
         "value": 0
-      }
-    ]
+  }
+    ],
+    "description": "Represents the changes in the surface water area of waterbodies over time. It helps identify waterbodies that are experiencing an increase, decrease or stability in their surface water area.",
+    "visualization": "Displays the spatial distribution of waterbodies based on their surface water trends, helping users identify waterbodies with increasing or decreasing water availability."
   },
   {
     "name": "drainage_line",
@@ -1357,12 +1433,14 @@
       {
         "label": "On drainage line",
         "value": 1
-      },
+  },
       {
         "label": "Off drainage line",
         "value": 0
-      }
-    ]
+  }
+    ],
+    "description": "Indicates whether a waterbody lies on or off a natural drainage line (derived from SRTM DEM).",
+    "visualization": "Displays waterbodies classified by whether they lie on or off a natural drainage line across the selected region."
   },
   {
     "name": "total_population",
@@ -1382,29 +1460,31 @@
         "upper": 800,
         "fill": "rgba(192, 128, 129, 0.8)",
         "stroke": "rgba(192, 128, 129, 1)"
-      },
+  },
       {
         "label": "Between 800 to 2400",
         "lower": 800,
         "upper": 2400,
         "fill": "rgba(128, 0, 32, 0.8)",
         "stroke": "rgba(128, 0, 32, 1)"
-      },
+  },
       {
         "label": "Between 2400 - 8900",
         "lower": 2400,
         "upper": 8900,
         "fill": "rgba(91, 14, 45, 0.8)",
         "stroke": "rgba(91, 14, 45, 1)"
-      },
+  },
       {
         "label": "More than 8900",
         "lower": 8900,
         "upper": 9999999999,
         "fill": "rgba(61, 0, 15, 0.8)",
         "stroke": "rgba(61, 0, 15, 1)"
-      }
-    ]
+  }
+    ],
+    "description": "Represents the total number of people residing in a village, including all age groups and genders. It helps users understand the population size of individual villages. (Source: Census 2011).",
+    "visualization": "Displays the population distribution across villages, helping users compare population sizes and identify highly and less populated villages."
   },
   {
     "name": "percent_st_population",
@@ -1424,22 +1504,24 @@
         "upper": 18,
         "fill": "rgba(238, 234, 197, 0.8)",
         "stroke": "rgba(238, 234, 197, 1)"
-      },
+  },
       {
         "label": "Between 18% to 33%",
         "lower": 18,
         "upper": 33,
         "fill": "rgba(247, 219, 165, 0.8)",
         "stroke": "rgba(247, 219, 165, 1)"
-      },
+  },
       {
         "label": "More than 33%",
         "lower": 33,
         "upper": 999999999,
         "fill": "rgba(236, 181, 115, 0.8)",
         "stroke": "rgba(236, 181, 115, 1)"
-      }
-    ]
+  }
+    ],
+    "description": "Represents the percentage of a village's total population belonging to Scheduled Tribes (ST). It helps users understand the proportion of the ST population across villages. (Source: Census 2011).",
+    "visualization": "Displays the percentage distribution of the ST population across villages, helping users compare villages based on their ST population share."
   },
   {
     "name": "percent_sc_population",
@@ -1459,29 +1541,31 @@
         "upper": 5,
         "fill": "rgba(230, 230, 250, 0.8)",
         "stroke": "rgba(230, 230, 250, 1)"
-      },
+  },
       {
         "label": "Between 5% to 17%",
         "lower": 5,
         "upper": 17,
         "fill": "rgba(218, 112, 214, 0.8)",
         "stroke": "rgba(218, 112, 214, 1)"
-      },
+  },
       {
         "label": "Between 17% to 37%",
         "lower": 17,
         "upper": 37,
         "fill": "rgba(120, 81, 169, 0.8)",
         "stroke": "rgba(120, 81, 169, 1)"
-      },
+  },
       {
         "label": "More than 37%",
         "lower": 37,
         "upper": 100,
         "fill": "rgba(75, 0, 130, 0.8)",
         "stroke": "rgba(75, 0, 130, 1)"
-      }
-    ]
+  }
+    ],
+    "description": "Represents the percentage of a village's total population belonging to Scheduled Castes (SC). It helps users understand the proportion of the SC population across villages. (Source: Census 2011).",
+    "visualization": "Displays the percentage distribution of the SC population across villages, helping users compare villages based on their SC population share."
   },
   {
     "name": "literacy_level",
@@ -1501,29 +1585,31 @@
         "upper": 46,
         "fill": "rgba(152, 251, 152, 0.8)",
         "stroke": "rgba(152, 251, 152, 1)"
-      },
+  },
       {
         "label": "Between 46% to 59%",
         "lower": 46,
         "upper": 59,
         "fill": "rgba(50, 205, 50, 0.8)",
         "stroke": "rgba(50, 205, 50, 1)"
-      },
+  },
       {
         "label": "Between 59% to 70%",
         "lower": 59,
         "upper": 70,
         "fill": "rgba(34, 139, 34, 0.8)",
         "stroke": "rgba(34, 139, 34, 1)"
-      },
+  },
       {
         "label": "More than 70%",
         "lower": 70,
         "upper": 999999999,
         "fill": "rgba(0, 100, 0, 0.8)",
         "stroke": "rgba(0, 100, 0, 1)"
-      }
-    ]
+  }
+    ],
+    "description": "Represents the percentage of the village population that is literate. It helps users understand the literacy levels across villages and identify areas with relatively higher or lower literacy rates. (Source: Census 2011).",
+    "visualization": "Displays the percentage distribution of literacy levels across villages, helping users compare villages based on their literacy rates."
   },
   {
     "name": "essential_education_infra",
@@ -1543,15 +1629,17 @@
         "upper": 2,
         "fill": "rgba(255, 249, 196, 0.8)",
         "stroke": "rgba(255, 249, 196, 1)"
-      },
+  },
       {
         "label": "More than 2 kms",
         "lower": 2,
         "upper": 9999999999,
         "fill": "rgba(255, 193, 7, 0.8)",
         "stroke": "rgba(255, 193, 7, 1)"
-      }
-    ]
+  }
+    ],
+    "description": "Represents the great-circle (straight-line) distance in km from the village to the farthest of Primary, Upper Primary, and Secondary schools. It helps users understand access to basic schooling facilities.",
+    "visualization": "Displays the distribution of primary education institutions across villages, helping users identify areas with better or limited access to primary education."
   },
   {
     "name": "higher_education_infra",
@@ -1571,15 +1659,17 @@
         "upper": 3,
         "fill": "rgba(232, 238, 186, 0.8)",
         "stroke": "rgba(232, 238, 186, 1)"
-      },
+  },
       {
         "label": "More than 3 kms",
         "lower": 3,
         "upper": 9999999999,
         "fill": "rgba(137, 151, 10, 0.8)",
         "stroke": "rgba(137, 151, 10, 1)"
-      }
-    ]
+  }
+    ],
+    "description": "Represents the great-circle (straight-line) distance in km from the village to the nearest Higher Secondary School, College, or University. It helps users understand access to higher education facilities.",
+    "visualization": "Displays the distribution of higher education institutions across villages, helping users identify areas with better or limited access to higher education."
   },
   {
     "name": "road_connectivity_cat_cluster",
@@ -1596,15 +1686,15 @@
       {
         "label": "Poor",
         "value": "LOW"
-      },
+  },
       {
         "label": "Moderate",
         "value": "MEDIUM"
-      },
+  },
       {
         "label": "Strong",
         "value": "HIGH"
-      }
+  }
     ],
     "visualizeBins": [
       {
@@ -1612,20 +1702,22 @@
         "upper": 0.33,
         "fill": "rgba(220, 20, 60, 0.8)",
         "stroke": "rgba(139, 0, 0, 1)"
-      },
+  },
       {
         "lower": 0.330001,
         "upper": 0.66,
         "fill": "rgba(255, 215, 0, 0.8)",
         "stroke": "rgba(218, 165, 32, 1)"
-      },
+  },
       {
         "lower": 0.660001,
         "upper": 1,
         "fill": "rgba(144, 238, 144, 0.8)",
         "stroke": "rgba(34, 139, 34, 1)"
-      }
-    ]
+  }
+    ],
+    "description": "Relative cluster (Poor / Moderate / Strong, Mission Antyodaya 2020) representing road connectivity along with public transport and railway station availability for a village. It helps users understand how well villages are connected through road infrastructure and identify areas with limited road access.",
+    "visualization": "Displays the road connectivity status across villages, helping users compare the availability of road infrastructure."
   },
   {
     "name": "energy_access_cat_cluster",
@@ -1642,15 +1734,15 @@
       {
         "label": "Poor",
         "value": "LOW"
-      },
+  },
       {
         "label": "Moderate",
         "value": "MEDIUM"
-      },
+  },
       {
         "label": "Strong",
         "value": "HIGH"
-      }
+  }
     ],
     "visualizeBins": [
       {
@@ -1658,20 +1750,22 @@
         "upper": 0.33,
         "fill": "rgba(220, 20, 60, 0.8)",
         "stroke": "rgba(139, 0, 0, 1)"
-      },
+  },
       {
         "lower": 0.330001,
         "upper": 0.66,
         "fill": "rgba(255, 215, 0, 0.8)",
         "stroke": "rgba(218, 165, 32, 1)"
-      },
+  },
       {
         "lower": 0.660001,
         "upper": 1,
         "fill": "rgba(144, 238, 144, 0.8)",
         "stroke": "rgba(34, 139, 34, 1)"
-      }
-    ]
+  }
+    ],
+    "description": "Relative cluster (Poor / Moderate / Strong, Mission Antyodaya 2020) representing household and MSME electricity supply along with clean energy (LPG/Biogas) availability in a village. It helps users understand access to electricity and identify villages with limited or no electricity supply.",
+    "visualization": "Displays the electricity supply status across villages, helping users compare electricity availability."
   },
   {
     "name": "housing_quality_cat_cluster",
@@ -1688,15 +1782,15 @@
       {
         "label": "Poor",
         "value": "LOW"
-      },
+  },
       {
         "label": "Moderate",
         "value": "MEDIUM"
-      },
+  },
       {
         "label": "Strong",
         "value": "HIGH"
-      }
+  }
     ],
     "visualizeBins": [
       {
@@ -1704,20 +1798,22 @@
         "upper": 0.33,
         "fill": "rgba(220, 20, 60, 0.8)",
         "stroke": "rgba(139, 0, 0, 1)"
-      },
+  },
       {
         "lower": 0.330001,
         "upper": 0.66,
         "fill": "rgba(255, 215, 0, 0.8)",
         "stroke": "rgba(218, 165, 32, 1)"
-      },
+  },
       {
         "lower": 0.660001,
         "upper": 1,
         "fill": "rgba(144, 238, 144, 0.8)",
         "stroke": "rgba(34, 139, 34, 1)"
-      }
-    ]
+  }
+    ],
+    "description": "Relative cluster (Poor / Moderate / Strong, Mission Antyodaya 2020) representing the quality of housing conditions along with PMAY/state housing schemes and Ujjwala (PMUY) coverage in a village. It helps users understand the overall housing infrastructure and identify villages with relatively better or poorer housing conditions.",
+    "visualization": "Displays housing quality across villages, helping users compare housing conditions in different villages."
   },
   {
     "name": "maternal_child_health_cat_cluster",
@@ -1734,15 +1830,15 @@
       {
         "label": "Poor",
         "value": "LOW"
-      },
+  },
       {
         "label": "Moderate",
         "value": "MEDIUM"
-      },
+  },
       {
         "label": "Strong",
         "value": "HIGH"
-      }
+  }
     ],
     "visualizeBins": [
       {
@@ -1750,20 +1846,22 @@
         "upper": 0.33,
         "fill": "rgba(220, 20, 60, 0.8)",
         "stroke": "rgba(139, 0, 0, 1)"
-      },
+  },
       {
         "lower": 0.330001,
         "upper": 0.66,
         "fill": "rgba(255, 215, 0, 0.8)",
         "stroke": "rgba(218, 165, 32, 1)"
-      },
+  },
       {
         "lower": 0.660001,
         "upper": 1,
         "fill": "rgba(144, 238, 144, 0.8)",
         "stroke": "rgba(34, 139, 34, 1)"
-      }
-    ]
+  }
+    ],
+    "description": "Represents the availability and accessibility of healthcare services for pregnant women, mothers and children within a village. It helps identify villages with better or limited access to maternal and child healthcare facilities.",
+    "visualization": "Displays the availability of maternal and child healthcare services across villages, helping users compare healthcare access."
   },
   {
     "name": "water_sanitation_cat_cluster",
@@ -1780,15 +1878,15 @@
       {
         "label": "Poor",
         "value": "LOW"
-      },
+  },
       {
         "label": "Moderate",
         "value": "MEDIUM"
-      },
+  },
       {
         "label": "Strong",
         "value": "HIGH"
-      }
+  }
     ],
     "visualizeBins": [
       {
@@ -1796,20 +1894,22 @@
         "upper": 0.33,
         "fill": "rgba(220, 20, 60, 0.8)",
         "stroke": "rgba(139, 0, 0, 1)"
-      },
+  },
       {
         "lower": 0.330001,
         "upper": 0.66,
         "fill": "rgba(255, 215, 0, 0.8)",
         "stroke": "rgba(218, 165, 32, 1)"
-      },
+  },
       {
         "lower": 0.660001,
         "upper": 1,
         "fill": "rgba(144, 238, 144, 0.8)",
         "stroke": "rgba(34, 139, 34, 1)"
-      }
-    ]
+  }
+    ],
+    "description": "Relative cluster (Poor / Moderate / Strong, Mission Antyodaya 2020) representing the availability of water supply, sanitation facilities, drainage, and community waste disposal/biogas within a village. It helps assess access to basic water and sanitation infrastructure and identify villages with limited facilities.",
+    "visualization": "Displays the availability of water and sanitation infrastructure across villages, helping users compare infrastructure access."
   },
   {
     "name": "essential_health_services",
@@ -1829,22 +1929,24 @@
         "upper": 2,
         "fill": "rgba(255, 205, 210, 0.8)",
         "stroke": "rgba(255, 205, 210, 1)"
-      },
+  },
       {
         "label": "Between 2 to 5 kms",
         "lower": 2,
         "upper": 5,
         "fill": "rgba(239, 83, 80, 0.8)",
         "stroke": "rgba(239, 83, 80, 1)"
-      },
+  },
       {
         "label": "More than 5 kms",
         "lower": 5,
         "upper": 9999999999,
         "fill": "rgba(183, 28, 28, 0.8)",
         "stroke": "rgba(183, 28, 28, 1)"
-      }
-    ]
+  }
+    ],
+    "description": "Represents the great-circle (straight-line) distance in km from the village to the farthest of Health Sub-Centre and PHC.",
+    "visualization": "Displays the availability of PHCs and Health Sub-centers infrastructure across villages, helping users compare infrastructure access."
   },
   {
     "name": "advanced_health_services",
@@ -1864,22 +1966,24 @@
         "upper": 10,
         "fill": "rgba(255, 205, 210, 0.8)",
         "stroke": "rgba(255, 205, 210, 1)"
-      },
+  },
       {
         "label": "10-25 kms",
         "lower": 10,
         "upper": 25,
         "fill": "rgba(239, 83, 80, 0.8)",
         "stroke": "rgba(239, 83, 80, 1)"
-      },
+  },
       {
         "label": ">25 kms",
         "lower": 25,
         "upper": 9999999999,
         "fill": "rgba(183, 28, 28, 0.8)",
         "stroke": "rgba(183, 28, 28, 1)"
-      }
-    ]
+  }
+    ],
+    "description": "Represents the great-circle (straight-line) distance in km from the village to the nearest CHC, District Hospital, or Specialist/Tertiary Hospital. It helps identify villages with better or limited access to advanced medical care.",
+    "visualization": "Displays the availability of advanced health services across villages, helping users compare access to advanced healthcare facilities."
   },
   {
     "name": "financial_inclusion_cat_cluster",
@@ -1896,15 +2000,15 @@
       {
         "label": "Poor",
         "value": "LOW"
-      },
+  },
       {
         "label": "Moderate",
         "value": "MEDIUM"
-      },
+  },
       {
         "label": "High",
         "value": "HIGH"
-      }
+  }
     ],
     "visualizeBins": [
       {
@@ -1912,20 +2016,22 @@
         "upper": 0.33,
         "fill": "rgba(220, 20, 60, 0.8)",
         "stroke": "rgba(139, 0, 0, 1)"
-      },
+  },
       {
         "lower": 0.330001,
         "upper": 0.66,
         "fill": "rgba(255, 215, 0, 0.8)",
         "stroke": "rgba(218, 165, 32, 1)"
-      },
+  },
       {
         "lower": 0.660001,
         "upper": 1,
         "fill": "rgba(144, 238, 144, 0.8)",
         "stroke": "rgba(34, 139, 34, 1)"
-      }
-    ]
+  }
+    ],
+    "description": "Represents the availability and accessibility of formal banking services for people living in a village. It helps identify villages with better or limited access to formal financial services.",
+    "visualization": "Displays the availability of formal banking channels across villages, helping users compare access to banking facilities."
   },
   {
     "name": "social_protection_cat_cluster",
@@ -1942,15 +2048,15 @@
       {
         "label": "Poor",
         "value": "LOW"
-      },
+  },
       {
         "label": "Moderate",
         "value": "MEDIUM"
-      },
+  },
       {
         "label": "Strong",
         "value": "HIGH"
-      }
+  }
     ],
     "visualizeBins": [
       {
@@ -1958,20 +2064,22 @@
         "upper": 0.33,
         "fill": "rgba(220, 20, 60, 0.8)",
         "stroke": "rgba(139, 0, 0, 1)"
-      },
+  },
       {
         "lower": 0.330001,
         "upper": 0.66,
         "fill": "rgba(255, 215, 0, 0.8)",
         "stroke": "rgba(218, 165, 32, 1)"
-      },
+  },
       {
         "lower": 0.660001,
         "upper": 1,
         "fill": "rgba(144, 238, 144, 0.8)",
         "stroke": "rgba(34, 139, 34, 1)"
-      }
-    ]
+  }
+    ],
+    "description": "Represents the coverage of social welfare schemes in a village, including the Public Distribution System (PDS), National Food Security Act (NFSA) and National Social Assistance Programme (NSAP). It helps assess the reach of food security and social assistance benefits among village residents.",
+    "visualization": "Displays the coverage of these social welfare schemes across villages, helping users compare the reach of welfare benefits."
   },
   {
     "name": "public_distribution_system",
@@ -1991,15 +2099,17 @@
         "upper": 2,
         "fill": "rgba(232, 238, 186, 0.8)",
         "stroke": "rgba(232, 238, 186, 1)"
-      },
+  },
       {
         "label": "More than 2 kms",
         "lower": 2,
         "upper": 9999999999,
         "fill": "rgba(137, 151, 10, 0.8)",
         "stroke": "rgba(137, 151, 10, 1)"
-      }
-    ]
+  }
+    ],
+    "description": "Represents the great-circle (straight-line) distance in km from the village to the nearest PDS / Fair Price Shop. It helps identify villages with better or limited access to public distribution services.",
+    "visualization": "Displays PDS access across villages, helping users understand the availability and distribution of public distribution facilities."
   },
   {
     "name": "institutionalization_cat_cluster",
@@ -2016,15 +2126,15 @@
       {
         "label": "Poor",
         "value": "LOW"
-      },
+  },
       {
         "label": "Moderate",
         "value": "MEDIUM"
-      },
+  },
       {
         "label": "Strong",
         "value": "HIGH"
-      }
+  }
     ],
     "visualizeBins": [
       {
@@ -2032,20 +2142,22 @@
         "upper": 0.33,
         "fill": "rgba(220, 20, 60, 0.8)",
         "stroke": "rgba(139, 0, 0, 1)"
-      },
+  },
       {
         "lower": 0.330001,
         "upper": 0.66,
         "fill": "rgba(255, 215, 0, 0.8)",
         "stroke": "rgba(218, 165, 32, 1)"
-      },
+  },
       {
         "lower": 0.660001,
         "upper": 1,
         "fill": "rgba(144, 238, 144, 0.8)",
         "stroke": "rgba(34, 139, 34, 1)"
-      }
-    ]
+  }
+    ],
+    "description": "Represents the presence of Self-Help Groups (SHGs), Farmer Producer Organisations (FPOs) and cooperatives within a village. It helps users understand the availability of community-based and farmer-led institutions that support collective activities and rural development.",
+    "visualization": "Displays the presence and distribution of SHGs, FPOs and cooperatives across villages."
   },
   {
     "name": "livelihoods_employment_cat_cluster",
@@ -2062,15 +2174,15 @@
       {
         "label": "Low",
         "value": "LOW"
-      },
+  },
       {
         "label": "Moderate",
         "value": "MEDIUM"
-      },
+  },
       {
         "label": "High",
         "value": "HIGH"
-      }
+  }
     ],
     "visualizeBins": [
       {
@@ -2078,20 +2190,22 @@
         "upper": 0.33,
         "fill": "rgba(220, 20, 60, 0.8)",
         "stroke": "rgba(139, 0, 0, 1)"
-      },
+  },
       {
         "lower": 0.330001,
         "upper": 0.66,
         "fill": "rgba(255, 215, 0, 0.8)",
         "stroke": "rgba(218, 165, 32, 1)"
-      },
+  },
       {
         "lower": 0.660001,
         "upper": 1,
         "fill": "rgba(144, 238, 144, 0.8)",
         "stroke": "rgba(34, 139, 34, 1)"
-      }
-    ]
+  }
+    ],
+    "description": "Relative cluster (Low / Moderate / High, Mission Antyodaya 2020) measuring the relative share of households engaged majorly in farm activities within a village. It helps users understand the role of agriculture in supporting rural livelihoods.",
+    "visualization": "Displays farm employment across villages, helping users compare the availability of agriculture-related livelihood opportunities."
   },
   {
     "name": "livelihoods_forest_resources_cat_cluster",
@@ -2108,11 +2222,11 @@
       {
         "label": "Low",
         "value": "LOW"
-      },
+  },
       {
         "label": "High",
         "value": "HIGH"
-      }
+  }
     ],
     "visualizeBins": [
       {
@@ -2120,14 +2234,16 @@
         "upper": 0.5,
         "fill": "rgba(220, 20, 60, 0.8)",
         "stroke": "rgba(139, 0, 0, 1)"
-      },
+  },
       {
         "lower": 0.5,
         "upper": 1,
         "fill": "rgba(144, 238, 144, 0.8)",
         "stroke": "rgba(34, 139, 34, 1)"
-      }
-    ]
+  }
+    ],
+    "description": "Represents the availability of livelihood opportunities that depend on forest resources and forest-related activities. It helps identify villages where communities rely on forests for their livelihoods.",
+    "visualization": "Displays the distribution of forest-based livelihood opportunities across villages."
   },
   {
     "name": "livelihoods_alternative_farming_cat_cluster",
@@ -2144,11 +2260,11 @@
       {
         "label": "Low",
         "value": "LOW"
-      },
+  },
       {
         "label": "High",
         "value": "HIGH"
-      }
+  }
     ],
     "visualizeBins": [
       {
@@ -2156,14 +2272,16 @@
         "upper": 0.5,
         "fill": "rgba(220, 20, 60, 0.8)",
         "stroke": "rgba(139, 0, 0, 1)"
-      },
+  },
       {
         "lower": 0.5,
         "upper": 1,
         "fill": "rgba(144, 238, 144, 0.8)",
         "stroke": "rgba(34, 139, 34, 1)"
-      }
-    ]
+  }
+    ],
+    "description": "Represents the availability of alternative farming practices and livelihood options beyond conventional agriculture. It helps users understand the adoption and availability of diversified farming activities across villages.",
+    "visualization": "Displays the distribution of alternate farming opportunities across villages."
   },
   {
     "name": "livelihoods_fisheries_cat_cluster",
@@ -2180,15 +2298,15 @@
       {
         "label": "Low",
         "value": "LOW"
-      },
+  },
       {
         "label": "Moderate",
         "value": "MEDIUM"
-      },
+  },
       {
         "label": "High",
         "value": "HIGH"
-      }
+  }
     ],
     "visualizeBins": [
       {
@@ -2196,20 +2314,22 @@
         "upper": 0.33,
         "fill": "rgba(220, 20, 60, 0.8)",
         "stroke": "rgba(139, 0, 0, 1)"
-      },
+  },
       {
         "lower": 0.330001,
         "upper": 0.66,
         "fill": "rgba(255, 215, 0, 0.8)",
         "stroke": "rgba(218, 165, 32, 1)"
-      },
+  },
       {
         "lower": 0.660001,
         "upper": 1,
         "fill": "rgba(144, 238, 144, 0.8)",
         "stroke": "rgba(34, 139, 34, 1)"
-      }
-    ]
+  }
+    ],
+    "description": "Represents the presence of fisheries-related activities within a village. It helps identify villages where fishing and related activities contribute to local livelihoods.",
+    "visualization": "Displays the presence and distribution of fisheries across villages."
   },
   {
     "name": "livelihoods_cottage_traditional_industry_cat_cluster",
@@ -2226,11 +2346,11 @@
       {
         "label": "Low",
         "value": "LOW"
-      },
+  },
       {
         "label": "High",
         "value": "HIGH"
-      }
+  }
     ],
     "visualizeBins": [
       {
@@ -2238,14 +2358,16 @@
         "upper": 0.5,
         "fill": "rgba(220, 20, 60, 0.8)",
         "stroke": "rgba(139, 0, 0, 1)"
-      },
+  },
       {
         "lower": 0.5,
         "upper": 1,
         "fill": "rgba(144, 238, 144, 0.8)",
         "stroke": "rgba(34, 139, 34, 1)"
-      }
-    ]
+  }
+    ],
+    "description": "Represents the presence of small-scale, household-based and traditional industries within a village. It helps users understand alternative livelihood and income-generating opportunities beyond agriculture.",
+    "visualization": "Displays the presence and distribution of cottage industries across villages."
   },
   {
     "name": "livestock_veterinary_cat_cluster",
@@ -2262,15 +2384,15 @@
       {
         "label": "Low",
         "value": "LOW"
-      },
+  },
       {
         "label": "Moderate",
         "value": "MEDIUM"
-      },
+  },
       {
         "label": "High",
         "value": "HIGH"
-      }
+  }
     ],
     "visualizeBins": [
       {
@@ -2278,20 +2400,22 @@
         "upper": 0.33,
         "fill": "rgba(220, 20, 60, 0.8)",
         "stroke": "rgba(139, 0, 0, 1)"
-      },
+  },
       {
         "lower": 0.330001,
         "upper": 0.66,
         "fill": "rgba(255, 215, 0, 0.8)",
         "stroke": "rgba(218, 165, 32, 1)"
-      },
+  },
       {
         "lower": 0.660001,
         "upper": 1,
         "fill": "rgba(144, 238, 144, 0.8)",
         "stroke": "rgba(34, 139, 34, 1)"
-      }
-    ]
+  }
+    ],
+    "description": "Relative cluster (Poor / Moderate / Strong, Mission Antyodaya 2020) representing the availability of veterinary services, livestock development projects, and milk routes within a village. It helps identify villages with access to animal healthcare, veterinary assistance and livestock-related support.",
+    "visualization": "Displays the availability of veterinary services and support across villages, helping users compare access to livestock healthcare facilities."
   },
   {
     "name": "livestock_management_centers",
@@ -2311,22 +2435,24 @@
         "upper": 10,
         "fill": "rgba(255, 170, 85, 0.8)",
         "stroke": "rgba(255, 170, 85, 1)"
-      },
+  },
       {
         "label": "10-30 kms",
         "lower": 10,
         "upper": 30,
         "fill": "rgba(170, 85, 0, 0.8)",
         "stroke": "rgba(170, 85, 0, 1)"
-      },
+  },
       {
         "label": ">30 kms",
         "lower": 30,
         "upper": 9999999999,
         "fill": "rgba(85, 43, 0, 0.8)",
         "stroke": "rgba(85, 43, 0, 1)"
-      }
-    ]
+  }
+    ],
+    "description": "Represents the great-circle (straight-line) distance in km from the village to the nearest dairy and animal husbandry facility. It helps users understand how easily villagers can access livestock and dairy support/markets.",
+    "visualization": "Displays the distribution of market access points across villages, helping users identify areas with better or limited market connectivity."
   },
   {
     "name": "livelihoods_common_resources_cat_cluster",
@@ -2343,11 +2469,11 @@
       {
         "label": "Low",
         "value": "LOW"
-      },
+  },
       {
         "label": "High",
         "value": "HIGH"
-      }
+  }
     ],
     "visualizeBins": [
       {
@@ -2355,14 +2481,16 @@
         "upper": 0.5,
         "fill": "rgba(220, 20, 60, 0.8)",
         "stroke": "rgba(139, 0, 0, 1)"
-      },
+  },
       {
         "lower": 0.5,
         "upper": 1,
         "fill": "rgba(144, 238, 144, 0.8)",
         "stroke": "rgba(34, 139, 34, 1)"
-      }
-    ]
+  }
+    ],
+    "description": "Represents the availability of common grazing lands and pasture areas accessible to village communities for livestock grazing. It helps identify villages with access to shared grazing resources.",
+    "visualization": "Displays the availability of common pasture access across villages."
   },
   {
     "name": "small_animals_total",
@@ -2382,22 +2510,24 @@
         "upper": 200,
         "fill": "rgba(220, 20, 60, 0.8)",
         "stroke": "rgba(139, 0, 0, 1)"
-      },
+  },
       {
         "label": "Moderate Bovine Population (201–500)",
         "lower": 201,
         "upper": 500,
         "fill": "rgba(255, 215, 0, 0.8)",
         "stroke": "rgba(218, 165, 32, 1)"
-      },
+  },
       {
         "label": "High Bovine Population (>500)",
         "lower": 501,
         "upper": 9999999999,
         "fill": "rgba(144, 238, 144, 0.8)",
         "stroke": "rgba(34, 139, 34, 1)"
-      }
-    ]
+  }
+    ],
+    "description": "Represents the total number of cattle and buffaloes in a village. It helps users understand the bovine livestock population and compare livestock distribution across villages. (Source: 20th Livestock Census, 2019).",
+    "visualization": "Displays the distribution of cattle and buffalo populations across villages, helping identify villages with higher or lower bovine populations."
   },
   {
     "name": "large_animals_total",
@@ -2417,21 +2547,21 @@
         "upper": 80,
         "fill": "rgba(220, 20, 60, 0.8)",
         "stroke": "rgba(139, 0, 0, 1)"
-      },
+  },
       {
         "label": "Moderate Small Animal Population (81–250)",
         "lower": 81,
         "upper": 250,
         "fill": "rgba(255, 215, 0, 0.8)",
         "stroke": "rgba(218, 165, 32, 1)"
-      },
+  },
       {
         "label": "High Small Animal Population (>250)",
         "lower": 251,
         "upper": 9999999999,
         "fill": "rgba(144, 238, 144, 0.8)",
         "stroke": "rgba(34, 139, 34, 1)"
-      }
+  }
     ]
   },
   {
@@ -2449,15 +2579,15 @@
       {
         "label": "Low",
         "value": "LOW"
-      },
+  },
       {
         "label": "Moderate",
         "value": "MEDIUM"
-      },
+  },
       {
         "label": "High",
         "value": "HIGH"
-      }
+  }
     ],
     "visualizeBins": [
       {
@@ -2465,20 +2595,22 @@
         "upper": 0.33,
         "fill": "rgba(220, 20, 60, 0.8)",
         "stroke": "rgba(139, 0, 0, 1)"
-      },
+  },
       {
         "lower": 0.330001,
         "upper": 0.66,
         "fill": "rgba(255, 215, 0, 0.8)",
         "stroke": "rgba(218, 165, 32, 1)"
-      },
+  },
       {
         "lower": 0.660001,
         "upper": 1,
         "fill": "rgba(144, 238, 144, 0.8)",
         "stroke": "rgba(34, 139, 34, 1)"
-      }
-    ]
+  }
+    ],
+    "description": "Represents the availability of watershed development infrastructure and modern irrigation facilities within a village. It helps users understand the availability of infrastructure that supports water conservation, water management and efficient irrigation practices.",
+    "visualization": "Displays the availability of watershed infrastructure and modern irrigation facilities across villages, helping users compare access to these facilities."
   },
   {
     "name": "total_assets",
@@ -2498,22 +2630,24 @@
         "upper": 100,
         "fill": "rgba(135, 206, 235, 0.8)",
         "stroke": "rgba(135, 206, 235, 1)"
-      },
+  },
       {
         "label": "Between 100 to 300",
         "lower": 100,
         "upper": 300,
         "fill": "rgba(65, 105, 225, 0.8)",
         "stroke": "rgba(65, 105, 225, 1)"
-      },
+  },
       {
         "label": "More than 300",
         "lower": 300,
         "upper": 999999999,
         "fill": "rgba(0, 0, 128, 0.8)",
         "stroke": "rgba(0, 0, 128, 1)"
-      }
-    ]
+  }
+    ],
+    "description": "Represents the total number of works undertaken under the Mahatma Gandhi National Rural Employment Guarantee Act (MGNREGA) in a village between 2016 and 2024. It helps users understand the extent of employment-generating activities and development works carried out under the scheme.",
+    "visualization": "Displays the distribution of total NREGA works across villages, helping users compare the number of works undertaken in different villages."
   },
   {
     "name": "agricultural_support_infrastructure",
@@ -2533,22 +2667,24 @@
         "upper": 10,
         "fill": "rgba(200, 230, 201, 0.8)",
         "stroke": "rgba(200, 230, 201, 1)"
-      },
+  },
       {
         "label": "10-50 kms",
         "lower": 10,
         "upper": 50,
         "fill": "rgba(102, 187, 106, 0.8)",
         "stroke": "rgba(102, 187, 106, 1)"
-      },
+  },
       {
         "label": ">50 kms",
         "lower": 50,
         "upper": 9999999999,
         "fill": "rgba(46, 125, 50, 0.8)",
         "stroke": "rgba(46, 125, 50, 1)"
-      }
-    ]
+  }
+    ],
+    "description": "Represents the great-circle (straight-line) distance in km from the village to the nearest agricultural support infrastructure. It helps users understand farmers' access to resources and guidance required for agricultural activities.",
+    "visualization": "Displays the availability of agricultural inputs and advisory services across villages, helping users compare access to agricultural support."
   },
   {
     "name": "post_harvest_infra",
@@ -2568,22 +2704,24 @@
         "upper": 5,
         "fill": "rgba(200, 230, 201, 0.8)",
         "stroke": "rgba(200, 230, 201, 1)"
-      },
+  },
       {
         "label": "5-20 kms",
         "lower": 5,
         "upper": 20,
         "fill": "rgba(102, 187, 106, 0.8)",
         "stroke": "rgba(102, 187, 106, 1)"
-      },
+  },
       {
         "label": ">20 kms",
         "lower": 20,
         "upper": 9999999999,
         "fill": "rgba(46, 125, 50, 0.8)",
         "stroke": "rgba(46, 125, 50, 1)"
-      }
-    ]
+  }
+    ],
+    "description": "Represents the great-circle (straight-line) distance in km from the village to the nearest Storage/Warehousing, Distribution Utility, Agri Processing, or Industrial Manufacturing facility.",
+    "visualization": "Displays the distribution of post-harvest processing centers across villages, helping users identify areas with access to processing facilities."
   },
   {
     "name": "agri_market_access",
@@ -2603,22 +2741,24 @@
         "upper": 3,
         "fill": "rgba(255, 255, 102, 0.8)",
         "stroke": "rgba(255, 255, 102, 1)"
-      },
+  },
       {
         "label": "3-10 kms",
         "lower": 3,
         "upper": 10,
         "fill": "rgba(159, 159, 0, 0.8)",
         "stroke": "rgba(159, 159, 0, 1)"
-      },
+  },
       {
         "label": ">10 kms",
         "lower": 10,
         "upper": 9999999999,
         "fill": "rgba(98, 98, 0, 0.8)",
         "stroke": "rgba(98, 98, 0, 1)"
-      }
-    ]
+  }
+    ],
+    "description": "Represents the great-circle (straight-line) distance in km from the village to the nearest APMC or agricultural market. It helps identify villages with better or limited access to market facilities.",
+    "visualization": "Displays market accessibility across villages, helping users compare access to markets in different areas."
   },
   {
     "name": "farmer_cooperatives_access",
@@ -2638,22 +2778,24 @@
         "upper": 10,
         "fill": "rgba(204, 238, 255, 0.8)",
         "stroke": "rgba(204, 238, 255, 1)"
-      },
+  },
       {
         "label": "10-30 kms",
         "lower": 10,
         "upper": 30,
         "fill": "rgba(0, 142, 212, 0.8)",
         "stroke": "rgba(0, 142, 212, 1)"
-      },
+  },
       {
         "label": ">30 kms",
         "lower": 30,
         "upper": 9999999999,
         "fill": "rgba(0, 77, 116, 0.8)",
         "stroke": "rgba(0, 77, 116, 1)"
-      }
-    ]
+  }
+    ],
+    "description": "Represents the great-circle (straight-line) distance in km from the village to the nearest cooperative or society. It helps users understand opportunities for farmers to participate in collective activities and benefit from cooperative support.",
+    "visualization": "Displays access to farmer cooperatives across villages, helping users compare cooperative availability."
   },
   {
     "name": "agriculture_organic_farming_cat_cluster",
@@ -2670,15 +2812,15 @@
       {
         "label": "Low",
         "value": "LOW"
-      },
+  },
       {
         "label": "Moderate",
         "value": "MEDIUM"
-      },
+  },
       {
         "label": "High",
         "value": "HIGH"
-      }
+  }
     ],
     "visualizeBins": [
       {
@@ -2686,20 +2828,22 @@
         "upper": 0.33,
         "fill": "rgba(220, 20, 60, 0.8)",
         "stroke": "rgba(139, 0, 0, 1)"
-      },
+  },
       {
         "lower": 0.330001,
         "upper": 0.66,
         "fill": "rgba(255, 215, 0, 0.8)",
         "stroke": "rgba(218, 165, 32, 1)"
-      },
+  },
       {
         "lower": 0.660001,
         "upper": 1,
         "fill": "rgba(144, 238, 144, 0.8)",
         "stroke": "rgba(34, 139, 34, 1)"
-      }
-    ]
+  }
+    ],
+    "description": "Relative cluster (Low / Moderate / High, Mission Antyodaya 2020) reflecting the level of organic farming adoption in a village. It helps identify villages practicing or transitioning toward agroecological and chemical-free farming.",
+    "visualization": "The Visualize option displays villages color-coded by their organic farming adoption cluster (Low, Moderate, or High)."
   },
   {
     "name": "nitrogen_levels",
@@ -2719,22 +2863,24 @@
         "upper": 280,
         "fill": "rgba(200, 230, 201, 0.8)",
         "stroke": "rgba(200, 230, 201, 1)"
-      },
+  },
       {
         "label": "Medium (280-560 kg/ha)",
         "lower": 280,
         "upper": 560,
         "fill": "rgba(102, 187, 106, 0.8)",
         "stroke": "rgba(102, 187, 106, 1)"
-      },
+  },
       {
         "label": "High (>560 kg/ha)",
         "lower": 560,
         "upper": 9999999999,
         "fill": "rgba(46, 125, 50, 0.8)",
         "stroke": "rgba(46, 125, 50, 1)"
-      }
-    ]
+  }
+    ],
+    "description": "Represents the mean predicted available soil nitrogen (in kg/ha) within a micro-watershed, classified as Low (<280 kg/ha), Medium (280–560 kg/ha), or High (>560 kg/ha). It helps assess soil fertility and identify areas needing nitrogen management.",
+    "visualization": "The Visualize option displays a soil health raster showing the spatial distribution of predicted nitrogen levels across the selected region."
   },
   {
     "name": "phosphoros_levels",
@@ -2754,22 +2900,24 @@
         "upper": 10,
         "fill": "rgba(200, 230, 201, 0.8)",
         "stroke": "rgba(200, 230, 201, 1)"
-      },
+  },
       {
         "label": "Medium (10-25 kg/ha)",
         "lower": 10,
         "upper": 25,
         "fill": "rgba(102, 187, 106, 0.8)",
         "stroke": "rgba(102, 187, 106, 1)"
-      },
+  },
       {
         "label": "High (>25 kg/ha)",
         "lower": 25,
         "upper": 9999999999,
         "fill": "rgba(46, 125, 50, 0.8)",
         "stroke": "rgba(46, 125, 50, 1)"
-      }
-    ]
+  }
+    ],
+    "description": "Represents the mean predicted available soil phosphorus (in kg/ha) within a micro-watershed, classified as Low (<10 kg/ha), Medium (10–25 kg/ha), or High (>25 kg/ha). It helps evaluate soil nutrient availability for crop growth.",
+    "visualization": "The Visualize option displays a soil health raster showing the spatial distribution of predicted phosphorus levels across the selected region."
   },
   {
     "name": "potassium_levels",
@@ -2789,22 +2937,24 @@
         "upper": 120,
         "fill": "rgba(200, 230, 201, 0.8)",
         "stroke": "rgba(200, 230, 201, 1)"
-      },
+  },
       {
         "label": "Medium (120-280 kg/ha)",
         "lower": 120,
         "upper": 280,
         "fill": "rgba(102, 187, 106, 0.8)",
         "stroke": "rgba(102, 187, 106, 1)"
-      },
+  },
       {
         "label": "High (>280 kg/ha)",
         "lower": 280,
         "upper": 9999999999,
         "fill": "rgba(46, 125, 50, 0.8)",
         "stroke": "rgba(46, 125, 50, 1)"
-      }
-    ]
+  }
+    ],
+    "description": "Represents the mean predicted available soil potassium (in kg/ha) within a micro-watershed, classified as Low (<120 kg/ha), Medium (120–280 kg/ha), or High (>280 kg/ha). It helps assess soil nutrient balance and crop resilience.",
+    "visualization": "The Visualize option displays a soil health raster showing the spatial distribution of predicted potassium levels across the selected region."
   },
   {
     "name": "organic_carbon",
@@ -2824,22 +2974,24 @@
         "upper": 0.5,
         "fill": "rgba(200, 230, 201, 0.8)",
         "stroke": "rgba(200, 230, 201, 1)"
-      },
+  },
       {
         "label": "Medium (0.5-0.75%)",
         "lower": 0.5,
         "upper": 0.75,
         "fill": "rgba(102, 187, 106, 0.8)",
         "stroke": "rgba(102, 187, 106, 1)"
-      },
+  },
       {
         "label": "High (>0.75%)",
         "lower": 0.75,
         "upper": 9999999999,
         "fill": "rgba(46, 125, 50, 0.8)",
         "stroke": "rgba(46, 125, 50, 1)"
-      }
-    ]
+  }
+    ],
+    "description": "Represents the mean predicted soil organic carbon concentration (in %) within a micro-watershed, classified as Low (<0.5%), Medium (0.5–0.75%), or High (>0.75%). It helps assess overall soil health, moisture retention, and organic matter status.",
+    "visualization": "The Visualize option displays a soil health raster showing the spatial distribution of predicted soil organic carbon concentration across the selected region."
   },
   {
     "name": "organic_carbon_tree_cover",
@@ -2859,28 +3011,28 @@
         "upper": 1,
         "fill": "rgba(200, 230, 201, 0.8)",
         "stroke": "rgba(200, 230, 201, 1)"
-      },
+  },
       {
         "label": "1-2% (Open Forests)",
         "lower": 1,
         "upper": 2,
         "fill": "rgba(102, 187, 106, 0.8)",
         "stroke": "rgba(102, 187, 106, 1)"
-      },
+  },
       {
         "label": "2-3% (Moderately Dense Forest)",
         "lower": 2,
         "upper": 3,
         "fill": "rgba(46, 125, 50, 0.8)",
         "stroke": "rgba(46, 125, 50, 1)"
-      },
+  },
       {
         "label": ">3% (Very Dense Forest)",
         "lower": 3,
         "upper": 9999999999,
         "fill": "rgba(46, 125, 50, 0.8)",
         "stroke": "rgba(46, 125, 50, 1)"
-      }
+  }
     ]
   },
   {
@@ -2898,57 +3050,59 @@
       {
         "label": "Excessively Drained",
         "value": 0
-      },
+  },
       {
         "label": "Well Drained",
         "value": 1
-      },
+  },
       {
         "label": "Imperfectly Drained",
         "value": 3
-      },
+  },
       {
         "label": "Poorly Drained",
         "value": 2
-      }
+  }
     ],
     "visualizeBins": [
       {
         "value": "Excessively drained",
         "fill": "rgba(255, 236, 179, 0.8)",
         "stroke": "rgba(245, 200, 90, 1)"
-      },
+  },
       {
         "value": "Somewhat excessively drained",
         "fill": "rgba(255, 236, 179, 0.8)",
         "stroke": "rgba(245, 200, 90, 1)"
-      },
+  },
       {
         "value": "Well drained",
         "fill": "rgba(129, 199, 132, 0.8)",
         "stroke": "rgba(56, 142, 60, 1)"
-      },
+  },
       {
         "value": "Moderately well drained",
         "fill": "rgba(129, 199, 132, 0.8)",
         "stroke": "rgba(56, 142, 60, 1)"
-      },
+  },
       {
         "value": "Imperfectly drained",
         "fill": "rgba(255, 183, 77, 0.8)",
         "stroke": "rgba(239, 108, 0, 1)"
-      },
+  },
       {
         "value": "Poorly drained",
         "fill": "rgba(100, 181, 246, 0.8)",
         "stroke": "rgba(30, 136, 229, 1)"
-      },
+  },
       {
         "value": "Very poorly drained",
         "fill": "rgba(63, 81, 181, 0.8)",
         "stroke": "rgba(40, 53, 147, 1)"
-      }
-    ]
+  }
+    ],
+    "description": "Represents the predominant natural soil drainage class within a micro-watershed (from Harmonized World Soil Database v1.2), describing the natural rate of water removal from soil: Excessively Drained, Well Drained, Imperfectly Drained, or Poorly Drained.",
+    "visualization": "The Visualize option displays micro-watersheds color-coded by their soil drainage classes."
   },
   {
     "name": "soil_texture",
@@ -2965,86 +3119,88 @@
       {
         "label": "Coarse / Sandy",
         "value": 0
-      },
+  },
       {
         "label": "Medium / Loamy",
         "value": 1
-      },
+  },
       {
         "label": "Moderately Fine / Clay Loam",
         "value": 2
-      },
+  },
       {
         "label": "Fine / Clayey",
         "value": 3
-      }
+  }
     ],
     "visualizeBins": [
       {
         "value": "Clay (heavy)",
         "fill": "rgba(139, 69, 19, 0.8)",
         "stroke": "rgba(100, 45, 10, 1)"
-      },
+  },
       {
         "value": "Silty clay",
         "fill": "rgba(139, 69, 19, 0.8)",
         "stroke": "rgba(100, 45, 10, 1)"
-      },
+  },
       {
         "value": "Clay",
         "fill": "rgba(139, 69, 19, 0.8)",
         "stroke": "rgba(100, 45, 10, 1)"
-      },
+  },
       {
         "value": "Sandy clay",
         "fill": "rgba(139, 69, 19, 0.8)",
         "stroke": "rgba(100, 45, 10, 1)"
-      },
+  },
       {
         "value": "Sandy clay loam",
         "fill": "rgba(181, 101, 29, 0.8)",
         "stroke": "rgba(140, 75, 20, 1)"
-      },
+  },
       {
         "value": "Silty clay loam",
         "fill": "rgba(181, 101, 29, 0.8)",
         "stroke": "rgba(140, 75, 20, 1)"
-      },
+  },
       {
         "value": "Clay loam",
         "fill": "rgba(181, 101, 29, 0.8)",
         "stroke": "rgba(140, 75, 20, 1)"
-      },
+  },
       {
         "value": "Silt",
         "fill": "rgba(210, 180, 140, 0.8)",
         "stroke": "rgba(170, 140, 100, 1)"
-      },
+  },
       {
         "value": "Silt loam",
         "fill": "rgba(210, 180, 140, 0.8)",
         "stroke": "rgba(170, 140, 100, 1)"
-      },
+  },
       {
         "value": "Loam",
         "fill": "rgba(210, 180, 140, 0.8)",
         "stroke": "rgba(170, 140, 100, 1)"
-      },
+  },
       {
         "value": "sandy loam",
         "fill": "rgba(245, 222, 179, 0.8)",
         "stroke": "rgba(210, 180, 120, 1)"
-      },
+  },
       {
         "value": "Loamy sand",
         "fill": "rgba(245, 222, 179, 0.8)",
         "stroke": "rgba(210, 180, 120, 1)"
-      },
+  },
       {
         "value": "sand",
         "fill": "rgba(245, 222, 179, 0.8)",
         "stroke": "rgba(210, 180, 120, 1)"
-      }
-    ]
+  }
+    ],
+    "description": "Represents the predominant topsoil (0–30 cm) texture class within a micro-watershed based on USDA sand, silt, and clay proportions (from Harmonized World Soil Database v1.2), grouped as Coarse / Sandy, Medium / Loamy, Moderately Fine / Clay Loam, or Fine / Clayey.",
+    "visualization": "The Visualize option displays micro-watersheds color-coded by their USDA topsoil texture classes."
   }
 ]
