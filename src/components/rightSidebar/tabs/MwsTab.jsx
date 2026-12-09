@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { ExternalLink, X } from 'lucide-react';
 import SearchableList from '../SearchableList';
 import { WhatThisPlaceIs, WaterSection, SoilSection, TreeCoverSection, FeaturesPressures,StressPatternsSection } from './mwsSections';
+import AnalyzePanel from '../analyze/AnalyzePanel';
+import { ViewPills } from '../analyze/analyzeUi';
 import {
   colorPrimaryHover, colorPrimaryLight, colorInk, colorMuted, colorBorder, colorBorderSoft,
   colorSurface, colorSelected, colorSelectedBorder, colorUnselected, colorUnselectedBorder,
@@ -58,14 +60,30 @@ export default function MwsTab({
   onViewSelection,
   onViewTable,
   buildVillageReportUrl,
+  view = 'overview',
+  onSelectView,
+  analyzeScope,
+  chatOpen,
+  onOpenChat,
 }) {
   const [showAllSelected, setShowAllSelected] = useState(false);
   const selectedCount = selectedMws.length;
   const collapse = selectedCount > COLLAPSE_SELECTED_ABOVE && !showAllSelected;
   const showOverview = selectedCount === 1;
 
+  if (view === 'analyze') {
+    return (
+      <div className="space-y-4">
+        <ViewPills view={view} onSelectView={onSelectView} />
+        <AnalyzePanel kind="mws" entityId={uid} scope={analyzeScope} chatOpen={chatOpen} onOpenChat={onOpenChat} />
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-4">
+      <ViewPills view={view} onSelectView={onSelectView} />
+
       {showOverview && (
         <>
           <WhatThisPlaceIs record={record} />

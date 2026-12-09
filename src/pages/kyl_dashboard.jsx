@@ -280,22 +280,21 @@ const KYLDashboardPage = () => {
       return;
     }
 
-      // If the currently highlighted MWS was removed,
-      // highlight another remaining MWS
-      if (highlightMWS === uid) {
-        const nextUid = updated[updated.length - 1];
-        setHighlightMWS(nextUid);
+    // If the currently highlighted MWS was removed,
+    // highlight another remaining MWS
+    if (highlightMWS === uid) {
+      const nextUid = updated[updated.length - 1];
+      setHighlightMWS(nextUid);
 
-        const nextFeature = mwsLayerRef.current
-          ?.getSource()
-          ?.getFeatures()
-          ?.find(
-            (feature) => feature.get("uid") === nextUid
-          );
+      const nextFeature = mwsLayerRef.current
+        ?.getSource()
+        ?.getFeatures()
+        ?.find(
+          (feature) => feature.get("uid") === nextUid
+        );
 
-        if (nextFeature) {
-          setSelectedMWSProfile(nextFeature.getProperties());
-        }
+      if (nextFeature) {
+        setSelectedMWSProfile(nextFeature.getProperties());
       }
     }
   };
