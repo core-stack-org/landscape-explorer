@@ -1,0 +1,2728 @@
+{
+    "Production_system": {
+        "Agriculture": {
+            "observed_stresses": {
+                "Water": [
+                    {
+                        "Name": "groundwater_stress",
+                        "Category": "Groundwater over-extraction",
+                        "Characteristics": "Extraction exceeds or approaches recharge. Expect well failure, deeper borewells and reduced rabi area; in hard rock the fall is fast.",
+                        "level": "mws",
+                        "Signals": [
+                            {
+                                "id": "s_soge_stage",
+                                "type": "not_equal",
+                                "Key": "soge_class",
+                                "value": "safe",
+                                "template": "SOGE not being safe is a clear and validated indicator of groundwater stress.",
+                                "description": "Block stage of groundwater extraction"
+                            },
+                            {
+                                "id": "s_gw_deficit",
+                                "type": "range",
+                                "Key": "mean_annual_delta_g_mm",
+                                "value": {
+                                    "lower": 0,
+                                    "upper": 50
+                                },
+                                "template": "Since SOGE data is available only at the block level, the water balance being negative indicates further stress at the micro-watershed level.",
+                                "description": "Groundwater balance in deficit (modelled)"
+                            },
+                            {
+                                "id": "ctx_headwater",
+                                "type": "equal",
+                                "Key": "upstream_mws_count",
+                                "value": 0,
+                                "template": "The micro-watershed is at the head, i.e. it does not get runoff from upstream micro-watersheds.",
+                                "description": "Headwater MWS (no upstream inflow)"
+                            },
+                            {
+                                "id": "ctx_hard_rock",
+                                "type": "equal",
+                                "Key": "aquifer_class",
+                                "value": "Hard Rock",
+                                "template": "The aquifer type is hard-rock, and these aquifers have low storage anyway.",
+                                "description": "Hard-rock aquifer"
+                            },
+                            {
+                                "id": "ctx_high_ci",
+                                "type": "logic",
+                                "logic": "AND",
+                                "Values": [
+                                    {
+                                        "type": "range",
+                                        "Key": "cropping_intensity_avg",
+                                        "value": {
+                                            "lower": 1.5,
+                                            "upper": 99999
+                                        }
+                                    },
+                                    {
+                                        "type": "equal",
+                                        "Key": "river_available",
+                                        "value": "False"
+                                    },
+                                    {
+                                        "type": "equal",
+                                        "Key": "canal_available",
+                                        "value": "False"
+                                    }
+                                ],
+                                "template": "The cropping intensity is high and likely fueled by groundwater in the absence of other irrigation sources.",
+                                "description": "High cropping intensity with no canal or river"
+                            }
+                        ],
+                        "Trigger": {
+                            "Trigger_Exp": "s_soge_stage OR s_gw_deficit AND (ctx_headwater OR ctx_hard_rock OR ctx_high_ci)",
+                            "type": "logic",
+                            "logic": "OR",
+                            "Trigger_Values": [
+                                {
+                                    "ref": "s_soge_stage"
+                                },
+                                {
+                                    "type": "logic",
+                                    "logic": "AND",
+                                    "Values": [
+                                        {
+                                            "ref": "s_gw_deficit"
+                                        },
+                                        {
+                                            "type": "logic",
+                                            "logic": "OR",
+                                            "Values": [
+                                                {
+                                                    "ref": "ctx_headwater"
+                                                },
+                                                {
+                                                    "ref": "ctx_hard_rock"
+                                                },
+                                                {
+                                                    "ref": "ctx_high_ci"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        "Intensity": {
+                            "Intensity_Exp": "s_soge_stage + s_gw_deficit AND ctx_headwater + s_gw_deficit AND ctx_hard_rock + s_gw_deficit AND ctx_high_ci [out of 4]",
+                            "type": "logic",
+                            "logic": "COUNT_TRUE",
+                            "Intensity_Values": [
+                                {
+                                    "type": "logic",
+                                    "logic": "OR",
+                                    "Values": [
+                                        {
+                                            "ref": "s_soge_stage"
+                                        },
+                                        {
+                                            "ref": "s_gw_deficit"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "type": "logic",
+                                    "logic": "OR",
+                                    "Values": [
+                                        {
+                                            "ref": "ctx_headwater"
+                                        },
+                                        {
+                                            "ref": "s_gw_deficit"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "type": "logic",
+                                    "logic": "OR",
+                                    "Values": [
+                                        {
+                                            "ref": "ctx_hard_rock"
+                                        },
+                                        {
+                                            "ref": "s_gw_deficit"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "ref": "ctx_high_ci"
+                                }
+                            ]
+                        },
+                        "Comment": "Groundwater is being pumped faster than it is recharged when the block's stage of extraction is above 70% (s_soge_stage) and this micro-watershed shows a local reason to depend on groundwater: a hard-rock aquifer (ctx_hard_rock), high cropping intensity with no canal or river (ctx_high_ci), or a headwater position with no inflow (ctx_headwater), or its own signs of falling groundwater (s_gw_deficit). The stress is more intense in hard-rock aquifers that store little water, where cropping intensity is high, and in headwater micro-watersheds. Further validation should be done through community interactions and documented on Commons Connect, checking whether wells have been deepened, how dense borewells are, and whether dug wells now dry up in summer."
+                    },
+                    {
+                        "Name": "high_drought_risk",
+                        "Category": "Recurrent kharif drought",
+                        "Characteristics": "Kharif crops repeatedly face moisture stress. Expect yield loss, re-sowing and reliance on crop insurance and relief.",
+                        "level": "mws",
+                        "Signals": [
+                            {
+                                "id": "s_drought_weeks",
+                                "type": "range",
+                                "Key": "max_drought_weeks",
+                                "value": {
+                                    "lower": 5,
+                                    "upper": 99999
+                                },
+                                "template": "Non-zero severe or moderate drought incidence, triggered through a combination of SPI (rainfall deviation from historical averages), MAI (leading indicator of crops being under stress, measured as AET/PET), and VCI (lagging indicator of crops actually being stressed when compared with historical averages), is a clear sign of drought risk.",
+                                "description": "Moderate+severe kharif drought weeks"
+                            },
+                            {
+                                "id": "s_dry_spells",
+                                "type": "range",
+                                "Key": "max_dry_spell_weeks",
+                                "value": {
+                                    "lower": 5,
+                                    "upper": 99999
+                                },
+                                "template": "There is evidence of large dry spell durations in the past.",
+                                "description": "Seasons with ≥ 3 dry-spell weeks"
+                            },
+                            {
+                                "id": "ctx_low_kharif_rain",
+                                "type": "logic",
+                                "logic": "OR",
+                                "Values": [
+                                    {
+                                        "type": "range",
+                                        "Key": "avg_precipitation",
+                                        "value": {
+                                            "lower": 0,
+                                            "upper": 950
+                                        }
+                                    },
+                                    {
+                                        "type": "range",
+                                        "Key": "kharif_annual_rainfall_ratio",
+                                        "value": {
+                                            "lower": 0,
+                                            "upper": 0.75
+                                        }
+                                    },
+                                    {
+                                        "type": "range",
+                                        "Key": "annual_rainfall_trend",
+                                        "value": {
+                                            "lower": -1,
+                                            "upper": 0
+                                        }
+                                    }
+                                ],
+                                "template": "Rainfall is low, has a decreasing trend, or is spread beyond the kharif season, indicating an arid climate or changing climatic conditions.",
+                                "description": "Rainfall-limited: low rain or little of it in kharif"
+                            },
+                            {
+                                "id": "ctx_monsoon_onset_var",
+                                "type": "range",
+                                "Key": "monsoon_onset_day_range",
+                                "value": {
+                                    "lower": 14,
+                                    "upper": 99999
+                                },
+                                "template": "There is significant deviation in monsoon onset dates, indicating risk for rainfed agriculture.",
+                                "description": "Monsoon onset date varies widely across years"
+                            },
+                            {
+                                "id": "ctx_low_ci",
+                                "type": "range",
+                                "Key": "cropping_intensity_avg",
+                                "value": {
+                                    "lower": 0,
+                                    "upper": 1.25
+                                },
+                                "template": "Cropping intensity is low, an observational indicator of natural reasons behind dependence on rainfall.",
+                                "description": "Low cropping intensity"
+                            }
+                        ],
+                        "Trigger": {
+                            "Trigger_Exp": "(s_drought_weeks OR s_dry_spells) AND (ctx_low_kharif_rain OR ctx_monsoon_onset_var OR ctx_low_ci)",
+                            "type": "logic",
+                            "logic": "AND",
+                            "Trigger_Values": [
+                                {
+                                    "type": "logic",
+                                    "logic": "OR",
+                                    "Values": [
+                                        {
+                                            "ref": "s_drought_weeks"
+                                        },
+                                        {
+                                            "ref": "s_dry_spells"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "type": "logic",
+                                    "logic": "OR",
+                                    "Values": [
+                                        {
+                                            "ref": "ctx_low_kharif_rain"
+                                        },
+                                        {
+                                            "ref": "ctx_monsoon_onset_var"
+                                        },
+                                        {
+                                            "ref": "ctx_low_ci"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        "Intensity": {
+                            "Intensity_Exp": "(s_drought_weeks OR s_dry_spells) + (ctx_low_kharif_rain OR s_dry_spells) + (ctx_monsoon_onset_var OR s_dry_spells) + ctx_low_ci [out of 4]",
+                            "type": "logic",
+                            "logic": "COUNT_TRUE",
+                            "Intensity_Values": [
+                                {
+                                    "type": "logic",
+                                    "logic": "OR",
+                                    "Values": [
+                                        {
+                                            "ref": "s_drought_weeks"
+                                        },
+                                        {
+                                            "ref": "s_dry_spells"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "type": "logic",
+                                    "logic": "OR",
+                                    "Values": [
+                                        {
+                                            "ref": "ctx_low_kharif_rain"
+                                        },
+                                        {
+                                            "ref": "s_dry_spells"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "type": "logic",
+                                    "logic": "OR",
+                                    "Values": [
+                                        {
+                                            "ref": "ctx_monsoon_onset_var"
+                                        },
+                                        {
+                                            "ref": "s_dry_spells"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "ref": "ctx_low_ci"
+                                }
+                            ]
+                        },
+                        "Comment": "Kharif crops in this micro-watershed have repeatedly faced moderate or severe drought, measured as drought weeks per season (s_drought_weeks) or frequent long dry spells within the monsoon (s_dry_spells). It is flagged where the rainfall setting is limiting (ctx_low_kharif_rain), monsoon onset varies widely across years (ctx_monsoon_onset_var), or cropping intensity is low (ctx_low_ci). Further validation should be done through community interactions and documented on Commons Connect, asking how often crops failed or had to be re-sown in recent years."
+                    },
+                    {
+                        "Name": "high_irrigation_difficulties",
+                        "Category": "Rabi irrigation water falling short",
+                        "Characteristics": "Irrigated second-season cropping is exposed: surface water shrinks by rabi and there is no reliable fallback.",
+                        "level": "mws",
+                        "Signals": [
+                            {
+                                "id": "s_rabi_water_drop",
+                                "type": "range",
+                                "Key": "mean_kharif_rabi_ratio",
+                                "value": {
+                                    "lower": 0,
+                                    "upper": 0.3
+                                },
+                                "template": "A significant amount of surface water drying up post monsoon likely indicates irrigation risk for cropping areas irrigated through pumping or lift irrigation from waterbodies, especially during the Rabi season.",
+                                "description": "Surface water shrinks from kharif to rabi"
+                            },
+                            {
+                                "id": "s_swb_shrinking",
+                                "type": "range",
+                                "Key": "trend_water_surface_area_value",
+                                "value": {
+                                    "lower": 0,
+                                    "upper": 1
+                                },
+                                "template": "The area is not seeing any significant creation of new waterbodies or increase in surface water area.",
+                                "description": "Water-body area shrinking"
+                            },
+                            {
+                                "id": "s_soge_stage",
+                                "type": "logic",
+                                "logic": "OR",
+                                "Values": [
+                                    {
+                                        "type": "not_equal",
+                                        "Key": "soge_class",
+                                        "value": "safe"
+                                    },
+                                    {
+                                        "type": "logic",
+                                        "logic": "AND",
+                                        "Values": [
+                                            {
+                                                "type": "range",
+                                                "Key": "mean_annual_delta_g_mm",
+                                                "value": {
+                                                    "lower": 0,
+                                                    "upper": 50
+                                                }
+                                            },
+                                            {
+                                                "type": "logic",
+                                                "logic": "OR",
+                                                "Values": [
+                                                    {
+                                                        "type": "equal",
+                                                        "Key": "upstream_mws_count",
+                                                        "value": 0
+                                                    },
+                                                    {
+                                                        "type": "equal",
+                                                        "Key": "aquifer_class",
+                                                        "value": "Hard Rock"
+                                                    }
+                                                ]
+                                            }
+                                        ]
+                                    }
+                                ],
+                                "template": "The area is already groundwater stressed, and therefore groundwater may not be a reliable source for irrigation.",
+                                "description": "Block stage of groundwater extraction / groundwater in deficit"
+                            },
+                            {
+                                "id": "ctx_no_canal_river",
+                                "type": "logic",
+                                "logic": "AND",
+                                "Values": [
+                                    {
+                                        "type": "equal",
+                                        "Key": "river_available",
+                                        "value": "False"
+                                    },
+                                    {
+                                        "type": "equal",
+                                        "Key": "canal_available",
+                                        "value": "False"
+                                    }
+                                ],
+                                "template": "Canals and rivers are not present in the area to offer any resilience.",
+                                "description": "No canal or river crosses the MWS"
+                            },
+                            {
+                                "id": "ctx_low_nrega_water",
+                                "type": "range",
+                                "Key": "nrega_irrigation_count",
+                                "value": {
+                                    "lower": 0,
+                                    "upper": 50
+                                },
+                                "template": "NREGA investment in irrigation works is also low.",
+                                "description": "Few NREGA water works"
+                            }
+                        ],
+                        "Trigger": {
+                            "Trigger_Exp": "s_rabi_water_drop AND (at least 2 of s_swb_shrinking, s_soge_stage, ctx_no_canal_river, ctx_low_nrega_water)",
+                            "type": "logic",
+                            "logic": "AND",
+                            "Trigger_Values": [
+                                {
+                                    "ref": "s_rabi_water_drop"
+                                },
+                                {
+                                    "type": "logic",
+                                    "logic": "COUNT",
+                                    "min_true": 2,
+                                    "Values": [
+                                        {
+                                            "ref": "s_swb_shrinking"
+                                        },
+                                        {
+                                            "ref": "s_soge_stage"
+                                        },
+                                        {
+                                            "ref": "ctx_no_canal_river"
+                                        },
+                                        {
+                                            "ref": "ctx_low_nrega_water"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        "Intensity": {
+                            "Intensity_Exp": "(s_rabi_water_drop AND s_swb_shrinking) + (s_rabi_water_drop AND s_soge_stage) + (s_rabi_water_drop AND ctx_no_canal_river) + (s_rabi_water_drop AND ctx_low_nrega_water) [out of 4]",
+                            "type": "logic",
+                            "logic": "COUNT_TRUE",
+                            "Intensity_Values": [
+                                {
+                                    "type": "logic",
+                                    "logic": "AND",
+                                    "Values": [
+                                        {
+                                            "ref": "s_rabi_water_drop"
+                                        },
+                                        {
+                                            "ref": "s_swb_shrinking"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "type": "logic",
+                                    "logic": "AND",
+                                    "Values": [
+                                        {
+                                            "ref": "s_rabi_water_drop"
+                                        },
+                                        {
+                                            "ref": "s_soge_stage"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "type": "logic",
+                                    "logic": "AND",
+                                    "Values": [
+                                        {
+                                            "ref": "s_rabi_water_drop"
+                                        },
+                                        {
+                                            "ref": "ctx_no_canal_river"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "type": "logic",
+                                    "logic": "AND",
+                                    "Values": [
+                                        {
+                                            "ref": "s_rabi_water_drop"
+                                        },
+                                        {
+                                            "ref": "ctx_low_nrega_water"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        "Comment": "The water held in tanks, ponds and streams shrinks between kharif and rabi (s_rabi_water_drop), and at least two factors make the shortfall hard to bridge: water bodies shrinking over the years (s_swb_shrinking), groundwater already heavily used or in deficit (s_soge_stage), no canal or river (ctx_no_canal_river), or few NREGA irrigation or soil and water conservation works (ctx_low_nrega_water). Further validation should be done through community interactions and documented on Commons Connect, asking whether water lasts through rabi, how often the second crop fails for lack of water, and when tanks were last desilted."
+                    },
+                    {
+                        "Name": "groundwater_irrigation_expansion",
+                        "Category": "Irrigation expanding on a depleting aquifer",
+                        "Characteristics": "Second-season cropping is growing while groundwater is drawn down, with no imported water. Gains are likely temporary.",
+                        "level": "mws",
+                        "Signals": [
+                            {
+                                "id": "s_dbl_rising",
+                                "type": "range",
+                                "Key": "TODO_double_crop_trend",
+                                "value": {
+                                    "lower": 0.01,
+                                    "upper": 99999
+                                },
+                                "template": "Double cropping rising",
+                                "description": "Double cropping rising"
+                            },
+                            {
+                                "id": "s_dg_recent_loss",
+                                "type": "range",
+                                "Key": "mean_annual_delta_g_mm",
+                                "value": {
+                                    "lower": -99999,
+                                    "upper": 0
+                                },
+                                "template": "Groundwater storage falling in the last 3 years",
+                                "description": "Groundwater storage falling in the last 3 years"
+                            },
+                            {
+                                "id": "ctx_no_canal",
+                                "type": "equal",
+                                "Key": "canal_available",
+                                "value": "False",
+                                "template": "No canal crosses the MWS",
+                                "description": "No canal crosses the MWS"
+                            },
+                            {
+                                "id": "ctx_hard_rock",
+                                "type": "equal",
+                                "Key": "aquifer_class",
+                                "value": "Hard Rock",
+                                "template": "Hard-rock aquifer",
+                                "description": "Hard-rock aquifer"
+                            }
+                        ],
+                        "Trigger": {
+                            "Trigger_Exp": "s_dbl_rising AND s_dg_recent_loss AND ctx_no_canal",
+                            "type": "logic",
+                            "logic": "AND",
+                            "Trigger_Values": [
+                                {
+                                    "ref": "s_dbl_rising"
+                                },
+                                {
+                                    "ref": "s_dg_recent_loss"
+                                },
+                                {
+                                    "ref": "ctx_no_canal"
+                                }
+                            ]
+                        },
+                        "Intensity": {
+                            "Intensity_Exp": "s_dbl_rising + s_dg_recent_loss + ctx_no_canal + ctx_hard_rock [out of 4]",
+                            "type": "logic",
+                            "logic": "COUNT_TRUE",
+                            "Intensity_Values": [
+                                {
+                                    "ref": "s_dbl_rising"
+                                },
+                                {
+                                    "ref": "s_dg_recent_loss"
+                                },
+                                {
+                                    "ref": "ctx_no_canal"
+                                },
+                                {
+                                    "ref": "ctx_hard_rock"
+                                }
+                            ]
+                        },
+                        "Comment": "Double-cropped area has been growing (s_dbl_rising) while groundwater storage fell in the last three years (s_dg_recent_loss), and no canal brings water from outside (ctx_no_canal). Together these suggest that new rabi and summer crops are being irrigated by drawing down the aquifer, which is unlikely to last. The stress is more intense in hard-rock aquifers (ctx_hard_rock). Further validation should be done through community interactions and documented on Commons Connect, asking whether the extra cropping uses new or deeper borewells and whether wells now fail earlier in the season."
+                    },
+                    {
+                        "Name": "groundwater_water_balance_deficit",
+                        "Category": "Water use exceeds rainfall",
+                        "Characteristics": "The landscape evaporates more water than it receives as rain. Without canal water this means mining storage.",
+                        "level": "mws",
+                        "Signals": [
+                            {
+                                "id": "s_et_excess",
+                                "type": "range",
+                                "Key": "TODO_et_minus_rain_mm",
+                                "value": {
+                                    "lower": 1,
+                                    "upper": 99999
+                                },
+                                "template": "Evapotranspiration exceeds rainfall",
+                                "description": "Evapotranspiration exceeds rainfall"
+                            },
+                            {
+                                "id": "ctx_no_canal",
+                                "type": "equal",
+                                "Key": "canal_available",
+                                "value": "False",
+                                "template": "No canal crosses the MWS",
+                                "description": "No canal crosses the MWS"
+                            }
+                        ],
+                        "Trigger": {
+                            "Trigger_Exp": "s_et_excess AND ctx_no_canal",
+                            "type": "logic",
+                            "logic": "AND",
+                            "Trigger_Values": [
+                                {
+                                    "ref": "s_et_excess"
+                                },
+                                {
+                                    "ref": "ctx_no_canal"
+                                }
+                            ]
+                        },
+                        "Intensity": {
+                            "Intensity_Exp": "s_et_excess + ctx_no_canal [out of 2]",
+                            "type": "logic",
+                            "logic": "COUNT_TRUE",
+                            "Intensity_Values": [
+                                {
+                                    "ref": "s_et_excess"
+                                },
+                                {
+                                    "ref": "ctx_no_canal"
+                                }
+                            ]
+                        },
+                        "Comment": "Over 2017–24 the crops and vegetation in this micro-watershed used more water than fell as rain (s_et_excess). Where no canal brings water in (ctx_no_canal), the difference must come from groundwater or other stored water, so the pattern points to depletion. Further validation should be done through community interactions and documented on Commons Connect, checking where irrigation water comes from and whether its availability has been falling."
+                    },
+                    {
+                        "Name": "groundwater_recharge_opportunity",
+                        "Category": "Groundwater recharge opportunity",
+                        "Characteristics": "Runoff leaves the watershed while aquifers are stressed: check dams, percolation tanks and recharge shafts can help, together with demand management.",
+                        "level": "mws",
+                        "Signals": [
+                            {
+                                "id": "s_runoff_available",
+                                "type": "range",
+                                "Key": "avg_runoff",
+                                "value": {
+                                    "lower": 100,
+                                    "upper": 99999
+                                },
+                                "template": "Runoff available for recharge",
+                                "description": "Runoff available for recharge"
+                            },
+                            {
+                                "id": "s_soge_stage",
+                                "type": "not_equal",
+                                "Key": "soge_class",
+                                "value": "safe",
+                                "template": "Block stage of groundwater extraction",
+                                "description": "Block stage of groundwater extraction"
+                            },
+                            {
+                                "id": "ctx_hard_rock",
+                                "type": "equal",
+                                "Key": "aquifer_class",
+                                "value": "Hard Rock",
+                                "template": "Hard-rock aquifer",
+                                "description": "Hard-rock aquifer"
+                            },
+                            {
+                                "id": "ctx_headwater",
+                                "type": "equal",
+                                "Key": "upstream_mws_count",
+                                "value": 0,
+                                "template": "Headwater MWS (no upstream inflow)",
+                                "description": "Headwater MWS (no upstream inflow)"
+                            }
+                        ],
+                        "Trigger": {
+                            "Trigger_Exp": "s_runoff_available AND s_soge_stage AND ctx_hard_rock",
+                            "type": "logic",
+                            "logic": "AND",
+                            "Trigger_Values": [
+                                {
+                                    "ref": "s_runoff_available"
+                                },
+                                {
+                                    "ref": "s_soge_stage"
+                                },
+                                {
+                                    "ref": "ctx_hard_rock"
+                                }
+                            ]
+                        },
+                        "Intensity": {
+                            "Intensity_Exp": "s_runoff_available + s_soge_stage + ctx_hard_rock + ctx_headwater [out of 4]",
+                            "type": "logic",
+                            "logic": "COUNT_TRUE",
+                            "Intensity_Values": [
+                                {
+                                    "ref": "s_runoff_available"
+                                },
+                                {
+                                    "ref": "s_soge_stage"
+                                },
+                                {
+                                    "ref": "ctx_hard_rock"
+                                },
+                                {
+                                    "ref": "ctx_headwater"
+                                }
+                            ]
+                        },
+                        "Comment": "A sizeable share of rainfall runs off (s_runoff_available) while groundwater is under pressure (s_soge_stage) in a hard-rock aquifer (ctx_hard_rock). Capturing that runoff in check dams, percolation tanks or recharge shafts could restore some storage, especially in headwater micro-watersheds whose recharge also feeds areas downstream (ctx_headwater). Further validation should be done through community interactions and documented on Commons Connect, identifying untreated drainage lines and existing structures that need repair."
+                    },
+                    {
+                        "Name": "drought_unstable_sowing",
+                        "Category": "Unstable kharif sowing",
+                        "Characteristics": "Farmers leave land unsown in bad years, a sign of high risk and thin buffers.",
+                        "level": "mws",
+                        "Signals": [
+                            {
+                                "id": "s_kharif_min",
+                                "type": "range",
+                                "Key": "TODO_kharif_min_to_max_ratio",
+                                "value": {
+                                    "lower": 0,
+                                    "upper": 0.6
+                                },
+                                "template": "Worst-year kharif area far below best",
+                                "description": "Worst-year kharif area far below best"
+                            },
+                            {
+                                "id": "s_kharif_cv",
+                                "type": "range",
+                                "Key": "TODO_kharif_area_cv",
+                                "value": {
+                                    "lower": 0.2,
+                                    "upper": 99999
+                                },
+                                "template": "Kharif area varies a lot",
+                                "description": "Kharif area varies a lot"
+                            },
+                            {
+                                "id": "ctx_low_kharif_rain",
+                                "type": "range",
+                                "Key": "avg_precipitation",
+                                "value": {
+                                    "lower": 0,
+                                    "upper": 950
+                                },
+                                "template": "Rainfall-limited: low rain or little of it in kharif",
+                                "description": "Rainfall-limited: low rain or little of it in kharif"
+                            },
+                            {
+                                "id": "ctx_runoff_loss",
+                                "type": "range",
+                                "Key": "avg_runoff",
+                                "value": {
+                                    "lower": 200,
+                                    "upper": 99999
+                                },
+                                "template": "Much of the rain runs off",
+                                "description": "Much of the rain runs off"
+                            }
+                        ],
+                        "Trigger": {
+                            "Trigger_Exp": "(s_kharif_min OR s_kharif_cv) AND (ctx_low_kharif_rain OR ctx_runoff_loss)",
+                            "type": "logic",
+                            "logic": "AND",
+                            "Trigger_Values": [
+                                {
+                                    "type": "logic",
+                                    "logic": "OR",
+                                    "Values": [
+                                        {
+                                            "ref": "s_kharif_min"
+                                        },
+                                        {
+                                            "ref": "s_kharif_cv"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "type": "logic",
+                                    "logic": "OR",
+                                    "Values": [
+                                        {
+                                            "ref": "ctx_low_kharif_rain"
+                                        },
+                                        {
+                                            "ref": "ctx_runoff_loss"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        "Intensity": {
+                            "Intensity_Exp": "s_kharif_min + s_kharif_cv + ctx_low_kharif_rain + ctx_runoff_loss [out of 4]",
+                            "type": "logic",
+                            "logic": "COUNT_TRUE",
+                            "Intensity_Values": [
+                                {
+                                    "ref": "s_kharif_min"
+                                },
+                                {
+                                    "ref": "s_kharif_cv"
+                                },
+                                {
+                                    "ref": "ctx_low_kharif_rain"
+                                },
+                                {
+                                    "ref": "ctx_runoff_loss"
+                                }
+                            ]
+                        },
+                        "Comment": "The area sown in kharif swings widely from year to year: in the worst year it fell well below the best year (s_kharif_min) and it varies strongly across years (s_kharif_cv). Land left unsown in bad years is a sign of high climate risk and thin buffers against it. It is flagged where the rainfall setting is limiting (ctx_low_kharif_rain) or much of the rain runs off (ctx_runoff_loss). Further validation should be done through community interactions and documented on Commons Connect, asking how much land is left fallow or re-sown in a poor monsoon and why."
+                    },
+                    {
+                        "Name": "irrigation_waterlogging",
+                        "Category": "Waterlogging and salinity risk in canal commands",
+                        "Characteristics": "Canal water plus poor drainage can lift the water table into the root zone; check field reports before acting.",
+                        "level": "mws",
+                        "Signals": [
+                            {
+                                "id": "sys_canal",
+                                "type": "equal",
+                                "Key": "canal_available",
+                                "value": "True",
+                                "template": "Canal-irrigated farming present",
+                                "description": "Canal-irrigated farming present"
+                            },
+                            {
+                                "id": "s_gw_surplus",
+                                "type": "range",
+                                "Key": "mean_annual_delta_g_mm",
+                                "value": {
+                                    "lower": 50,
+                                    "upper": 99999
+                                },
+                                "template": "Groundwater balance in surplus (modelled)",
+                                "description": "Groundwater balance in surplus (modelled)"
+                            },
+                            {
+                                "id": "ctx_flat",
+                                "type": "equal",
+                                "Key": "terrain_cluster",
+                                "value": "Mostly Plains",
+                                "template": "Mostly flat land",
+                                "description": "Mostly flat land"
+                            }
+                        ],
+                        "Trigger": {
+                            "Trigger_Exp": "sys_canal AND s_gw_surplus AND ctx_flat",
+                            "type": "logic",
+                            "logic": "AND",
+                            "Trigger_Values": [
+                                {
+                                    "ref": "sys_canal"
+                                },
+                                {
+                                    "ref": "s_gw_surplus"
+                                },
+                                {
+                                    "ref": "ctx_flat"
+                                }
+                            ]
+                        },
+                        "Intensity": {
+                            "Intensity_Exp": "sys_canal + s_gw_surplus + ctx_flat [out of 3]",
+                            "type": "logic",
+                            "logic": "COUNT_TRUE",
+                            "Intensity_Values": [
+                                {
+                                    "ref": "sys_canal"
+                                },
+                                {
+                                    "ref": "s_gw_surplus"
+                                },
+                                {
+                                    "ref": "ctx_flat"
+                                }
+                            ]
+                        },
+                        "Comment": "The modelled groundwater balance is in surplus (s_gw_surplus) on flat land (ctx_flat) in a canal command (sys_canal), where seepage and over-irrigation with poor drainage can lift groundwater into the root zone and bring salts to the surface. Further validation should be done through community interactions and documented on Commons Connect, asking whether fields stay waterlogged after the monsoon or show white salt crusts."
+                    }
+                ],
+                "Soil": [
+                    {
+                        "Name": "soil_health",
+                        "Category": "Low soil nutrients",
+                        "Characteristics": "Two or more major nutrients are low over most of the cropland; yields depend on fertiliser and organic matter.",
+                        "level": "mws",
+                        "Signals": [
+                            {
+                                "id": "s_n_very_low",
+                                "type": "range",
+                                "Key": "low_nitrogen_percent",
+                                "value": {
+                                    "lower": 0.5,
+                                    "upper": 99999
+                                },
+                                "template": "Low levels of nitrogen in more than half of the cropping area.",
+                                "description": "Very low nitrogen over most cropland"
+                            },
+                            {
+                                "id": "s_p_medium",
+                                "type": "range",
+                                "Key": "low_phosphorus_percent",
+                                "value": {
+                                    "lower": 0.5,
+                                    "upper": 99999
+                                },
+                                "template": "Low levels of phosphorus in more than half of the cropping area.",
+                                "description": "Phosphorus low or medium over most cropland"
+                            },
+                            {
+                                "id": "s_k_medium",
+                                "type": "range",
+                                "Key": "low_potassium_percent",
+                                "value": {
+                                    "lower": 0.5,
+                                    "upper": 99999
+                                },
+                                "template": "Low levels of potassium in more than half of the cropping area.",
+                                "description": "Potassium low or medium over most cropland"
+                            },
+                            {
+                                "id": "s_oc_low",
+                                "type": "range",
+                                "Key": "low_organic_carbon_percent",
+                                "value": {
+                                    "lower": 0.5,
+                                    "upper": 99999
+                                },
+                                "template": "Low soil organic carbon in more than half of the cropping area.",
+                                "description": "Low organic carbon over much of the MWS"
+                            }
+                        ],
+                        "Trigger": {
+                            "Trigger_Exp": "at least 2 of s_n_very_low, s_p_medium, s_k_medium, s_oc_low",
+                            "type": "logic",
+                            "logic": "COUNT",
+                            "min_true": 2,
+                            "Trigger_Values": [
+                                {
+                                    "ref": "s_n_very_low"
+                                },
+                                {
+                                    "ref": "s_p_medium"
+                                },
+                                {
+                                    "ref": "s_k_medium"
+                                },
+                                {
+                                    "ref": "s_oc_low"
+                                }
+                            ]
+                        },
+                        "Intensity": {
+                            "Intensity_Exp": "s_n_very_low + s_p_medium + s_k_medium + s_oc_low [out of 4]",
+                            "type": "logic",
+                            "logic": "COUNT_TRUE",
+                            "Intensity_Values": [
+                                {
+                                    "ref": "s_n_very_low"
+                                },
+                                {
+                                    "ref": "s_p_medium"
+                                },
+                                {
+                                    "ref": "s_k_medium"
+                                },
+                                {
+                                    "ref": "s_oc_low"
+                                }
+                            ]
+                        },
+                        "Comment": "Two or more major nutrients are low or only moderate over most of the cropland in this micro-watershed: nitrogen (s_n_very_low), phosphorus (s_p_medium), potassium (s_k_medium), or organic carbon (s_oc_low). Crops here depend on fertiliser and organic matter to reach normal yields. Further validation should be done through community interactions and documented on Commons Connect, asking about Soil Health Card results, fertiliser use and whether yields respond to manure."
+                    },
+                    {
+                        "Name": "soil_erosion",
+                        "Category": "Erosion risk on sloping farmland",
+                        "Characteristics": "Substantial cultivation on sloping land with high runoff: topsoil loss risk; priority for ridge-to-valley treatment and contour measures.",
+                        "level": "mws",
+                        "Signals": [
+                            {
+                                "id": "s_runoff_high",
+                                "type": "range",
+                                "Key": "avg_runoff",
+                                "value": {
+                                    "lower": 300,
+                                    "upper": 99999
+                                },
+                                "template": "High runoff",
+                                "description": "High runoff"
+                            },
+                            {
+                                "id": "s_cultivated",
+                                "type": "range",
+                                "Key": "lulc_crop_percent",
+                                "value": {
+                                    "lower": 30,
+                                    "upper": 100
+                                },
+                                "template": "Substantial cultivation",
+                                "description": "Substantial cultivation"
+                            },
+                            {
+                                "id": "ctx_sloping",
+                                "type": "not_equal",
+                                "Key": "terrain_cluster",
+                                "value": "Mostly Plains",
+                                "template": "Sloping land",
+                                "description": "Sloping land"
+                            }
+                        ],
+                        "Trigger": {
+                            "Trigger_Exp": "s_runoff_high AND s_cultivated AND ctx_sloping",
+                            "type": "logic",
+                            "logic": "AND",
+                            "Trigger_Values": [
+                                {
+                                    "ref": "s_runoff_high"
+                                },
+                                {
+                                    "ref": "s_cultivated"
+                                },
+                                {
+                                    "ref": "ctx_sloping"
+                                }
+                            ]
+                        },
+                        "Intensity": {
+                            "Intensity_Exp": "s_runoff_high + s_cultivated + ctx_sloping [out of 3]",
+                            "type": "logic",
+                            "logic": "COUNT_TRUE",
+                            "Intensity_Values": [
+                                {
+                                    "ref": "s_runoff_high"
+                                },
+                                {
+                                    "ref": "s_cultivated"
+                                },
+                                {
+                                    "ref": "ctx_sloping"
+                                }
+                            ]
+                        },
+                        "Comment": "Much of this micro-watershed is cultivated (s_cultivated) on sloping land (ctx_sloping), and a high share of rainfall runs off (s_runoff_high). Under these conditions topsoil washes away, fields lose fertility and water-holding capacity, and the silt fills tanks downstream. Further validation should be done through community interactions and documented on Commons Connect, asking whether fields show gullies, exposed stones or thinning soil after heavy rain."
+                    }
+                ],
+                "Yield": [
+                    {
+                        "Name": "decreasing_productivity",
+                        "Category": "Cropping intensity declining",
+                        "Characteristics": "Fewer crops per year or less land cropped; often the visible end of water or soil stress.",
+                        "level": "mws",
+                        "Signals": [
+                            {
+                                "id": "s_farm_to_scrub",
+                                "type": "range",
+                                "Key": "cropping_to_shrub_area",
+                                "value": {
+                                    "lower": 30,
+                                    "upper": 99999
+                                },
+                                "template": "Loss of cropping area to fallow land.",
+                                "description": "Farmland turned to scrub or barren"
+                            },
+                            {
+                                "id": "s_ci_decline",
+                                "type": "range",
+                                "Key": "cropping_intensity_trend_value",
+                                "value": {
+                                    "lower": 0,
+                                    "upper": 10
+                                },
+                                "template": "Reduction in cropping intensity over the years.",
+                                "description": "Cropping intensity declining"
+                            }
+                        ],
+                        "Trigger": {
+                            "Trigger_Exp": "s_farm_to_scrub OR s_ci_decline",
+                            "type": "logic",
+                            "logic": "OR",
+                            "Trigger_Values": [
+                                {
+                                    "ref": "s_farm_to_scrub"
+                                },
+                                {
+                                    "ref": "s_ci_decline"
+                                }
+                            ]
+                        },
+                        "Intensity": {
+                            "Intensity_Exp": "s_farm_to_scrub + s_ci_decline [out of 2]",
+                            "type": "logic",
+                            "logic": "COUNT_TRUE",
+                            "Intensity_Values": [
+                                {
+                                    "ref": "s_farm_to_scrub"
+                                },
+                                {
+                                    "ref": "s_ci_decline"
+                                }
+                            ]
+                        },
+                        "Comment": "Over 2017–24 this micro-watershed has been cropped less: a noticeable share of farmland turned into scrub or barren land (s_farm_to_scrub) or cropping intensity declined over the years (s_ci_decline). Further validation should be done through community interactions and documented on Commons Connect, asking whether fewer crops are grown than before and why."
+                    },
+                    {
+                        "Name": "productivity_farmland_abandonment",
+                        "Category": "Farmland going out of use",
+                        "Characteristics": "Cultivated land going out of use: erosion, salinity, water loss or abandonment.",
+                        "level": "mws",
+                        "Signals": [
+                            {
+                                "id": "s_farm_to_scrub",
+                                "type": "range",
+                                "Key": "cropping_to_shrub_area",
+                                "value": {
+                                    "lower": 30,
+                                    "upper": 99999
+                                },
+                                "template": "Farmland turned to scrub or barren",
+                                "description": "Farmland turned to scrub or barren"
+                            },
+                            {
+                                "id": "ctx_single_season",
+                                "type": "range",
+                                "Key": "cropping_intensity_avg",
+                                "value": {
+                                    "lower": 0,
+                                    "upper": 1.25
+                                },
+                                "template": "Single-season / under-sown cropping regime",
+                                "description": "Single-season / under-sown cropping regime"
+                            }
+                        ],
+                        "Trigger": {
+                            "Trigger_Exp": "s_farm_to_scrub AND ctx_single_season",
+                            "type": "logic",
+                            "logic": "AND",
+                            "Trigger_Values": [
+                                {
+                                    "ref": "s_farm_to_scrub"
+                                },
+                                {
+                                    "ref": "ctx_single_season"
+                                }
+                            ]
+                        },
+                        "Intensity": {
+                            "Intensity_Exp": "s_farm_to_scrub + ctx_single_season [out of 2]",
+                            "type": "logic",
+                            "logic": "COUNT_TRUE",
+                            "Intensity_Values": [
+                                {
+                                    "ref": "s_farm_to_scrub"
+                                },
+                                {
+                                    "ref": "ctx_single_season"
+                                }
+                            ]
+                        },
+                        "Comment": "Between 2017 and 2024 a noticeable share of farmland in this micro-watershed turned into scrub or barren land (s_farm_to_scrub). This can reflect soil degradation, loss of irrigation water, salinity, or households leaving farming. It is flagged where land is cropped only once a year or under-sown (ctx_single_season). Further validation should be done through community interactions and documented on Commons Connect, asking why fields went out of cultivation."
+                    },
+                    {
+                        "Name": "productivity_rice_fallow_opportunity",
+                        "Category": "Unused rabi on residual moisture (rice fallows)",
+                        "Characteristics": "After rainfed paddy, land stays fallow although soil moisture could support short-duration pulses or oilseeds.",
+                        "level": "mws",
+                        "Signals": [
+                            {
+                                "id": "s_low_ci",
+                                "type": "range",
+                                "Key": "cropping_intensity_avg",
+                                "value": {
+                                    "lower": 0.5,
+                                    "upper": 1.25
+                                },
+                                "template": "Low cropping intensity",
+                                "description": "Low cropping intensity"
+                            },
+                            {
+                                "id": "s_kharif_only",
+                                "type": "range",
+                                "Key": "avg_double_cropped",
+                                "value": {
+                                    "lower": 0,
+                                    "upper": 30
+                                },
+                                "template": "Much cropland is kharif-only",
+                                "description": "Much cropland is kharif-only"
+                            },
+                            {
+                                "id": "ctx_sub_humid_rain",
+                                "type": "range",
+                                "Key": "avg_precipitation",
+                                "value": {
+                                    "lower": 960,
+                                    "upper": 99999
+                                },
+                                "template": "Sub-humid rainfall regime supporting residual moisture",
+                                "description": "Sub-humid rainfall regime supporting residual moisture"
+                            }
+                        ],
+                        "Trigger": {
+                            "Trigger_Exp": "s_low_ci AND s_kharif_only AND ctx_sub_humid_rain",
+                            "type": "logic",
+                            "logic": "AND",
+                            "Trigger_Values": [
+                                {
+                                    "ref": "s_low_ci"
+                                },
+                                {
+                                    "ref": "s_kharif_only"
+                                },
+                                {
+                                    "ref": "ctx_sub_humid_rain"
+                                }
+                            ]
+                        },
+                        "Intensity": {
+                            "Intensity_Exp": "s_low_ci + s_kharif_only + ctx_sub_humid_rain [out of 3]",
+                            "type": "logic",
+                            "logic": "COUNT_TRUE",
+                            "Intensity_Values": [
+                                {
+                                    "ref": "s_low_ci"
+                                },
+                                {
+                                    "ref": "s_kharif_only"
+                                },
+                                {
+                                    "ref": "ctx_sub_humid_rain"
+                                }
+                            ]
+                        },
+                        "Comment": "Much of the rainfed paddy land here carries only one crop a year (s_kharif_only, s_low_ci), although the soil in this sub-humid rainfall regime (ctx_sub_humid_rain) usually holds enough moisture after the harvest for short-duration pulses or oilseeds such as lentil, black gram, lathyrus or mustard. Further validation should be done through community interactions and documented on Commons Connect, asking what happens on paddy fields after harvest and what stops a second crop (seed, grazing, moisture)."
+                    }
+                ],
+                "Waterbodies": [
+                    {
+                        "Name": "siltation",
+                        "Category": "Tanks and ponds shrinking or drying early",
+                        "Characteristics": "Water bodies hold less water, or dry before rabi: siltation, encroachment, broken supply channels or falling groundwater.",
+                        "level": "mws",
+                        "Signals": [
+                            {
+                                "id": "s_swb_rabi_persist_low",
+                                "type": "range",
+                                "Key": "mean_kharif_rabi_ratio",
+                                "value": {
+                                    "lower": 0,
+                                    "upper": 0.5
+                                },
+                                "template": "A significant amount of surface water is drying up post monsoon.",
+                                "description": "Water bodies dry before rabi"
+                            },
+                            {
+                                "id": "s_swb_rabi_trend",
+                                "type": "range",
+                                "Key": "trend_water_surface_area_value",
+                                "value": {
+                                    "lower": 0,
+                                    "upper": 1
+                                },
+                                "template": "There is a decreasing trend in surface water availability.",
+                                "description": "Rabi water-body area shrinking"
+                            }
+                        ],
+                        "Trigger": {
+                            "Trigger_Exp": "s_swb_rabi_persist_low OR s_swb_rabi_trend",
+                            "type": "logic",
+                            "logic": "OR",
+                            "Trigger_Values": [
+                                {
+                                    "ref": "s_swb_rabi_persist_low"
+                                },
+                                {
+                                    "ref": "s_swb_rabi_trend"
+                                }
+                            ]
+                        },
+                        "Intensity": {
+                            "Intensity_Exp": "s_swb_rabi_persist_low + s_swb_rabi_trend [out of 2]",
+                            "type": "logic",
+                            "logic": "COUNT_TRUE",
+                            "Intensity_Values": [
+                                {
+                                    "ref": "s_swb_rabi_persist_low"
+                                },
+                                {
+                                    "ref": "s_swb_rabi_trend"
+                                }
+                            ]
+                        },
+                        "Comment": "Water bodies in this micro-watershed are holding less water after the monsoon: little of the monsoon water spread survives into rabi (s_swb_rabi_persist_low), or the area still under water in rabi is shrinking over the years (s_swb_rabi_trend). This is a typical sign of silted or encroached tanks and ponds, broken supply channels, or falling groundwater that drains them faster. Further validation should be done through community interactions and documented on Commons Connect, asking whether tanks are shallower than before, dry earlier, or have encroached beds and channels."
+                    }
+                ],
+                "Flood": [
+                    {
+                        "Name": "flood_exposure",
+                        "Category": "Flood exposure",
+                        "Characteristics": "Seasonal water spread on flat land near rivers: likely flooding of kharif crops, settlements and grazing land.",
+                        "level": "mws",
+                        "Signals": [
+                            {
+                                "id": "s_kharif_water",
+                                "type": "range",
+                                "Key": "TODO_kharif_water_spread_pct",
+                                "value": {
+                                    "lower": 10,
+                                    "upper": 100
+                                },
+                                "template": "Water spread seen only in the monsoon",
+                                "description": "Water spread seen only in the monsoon"
+                            },
+                            {
+                                "id": "ctx_river",
+                                "type": "equal",
+                                "Key": "river_available",
+                                "value": "True",
+                                "template": "A river flows through the MWS",
+                                "description": "A river flows through the MWS"
+                            },
+                            {
+                                "id": "ctx_flat",
+                                "type": "equal",
+                                "Key": "terrain_cluster",
+                                "value": "Mostly Plains",
+                                "template": "Mostly flat land",
+                                "description": "Mostly flat land"
+                            }
+                        ],
+                        "Trigger": {
+                            "Trigger_Exp": "s_kharif_water AND ctx_flat AND ctx_river",
+                            "type": "logic",
+                            "logic": "AND",
+                            "Trigger_Values": [
+                                {
+                                    "ref": "s_kharif_water"
+                                },
+                                {
+                                    "ref": "ctx_flat"
+                                },
+                                {
+                                    "ref": "ctx_river"
+                                }
+                            ]
+                        },
+                        "Intensity": {
+                            "Intensity_Exp": "s_kharif_water + ctx_flat + ctx_river [out of 3]",
+                            "type": "logic",
+                            "logic": "COUNT_TRUE",
+                            "Intensity_Values": [
+                                {
+                                    "ref": "s_kharif_water"
+                                },
+                                {
+                                    "ref": "ctx_flat"
+                                },
+                                {
+                                    "ref": "ctx_river"
+                                }
+                            ]
+                        },
+                        "Comment": "Water spreads over land in this micro-watershed during the monsoon and recedes afterwards (s_kharif_water) on flat land (ctx_flat) along a river (ctx_river). This pattern indicates exposure to floods that can damage kharif crops, homes and grazing land. Further validation should be done through community interactions and documented on Commons Connect, asking how often floods damage crops or homes and how long water stays."
+                    }
+                ]
+            }
+        },
+        "Livelihood": {
+            "observed_stresses": {
+                "Livestock": [
+                    {
+                        "Name": "water_scarcity",
+                        "Category": "Water scarcity for livestock",
+                        "Characteristics": "Many animals and little surface water in summer: herders travel far or migrate for water.",
+                        "level": "mws",
+                        "Signals": [
+                            {
+                                "id": "s_summer_water_low",
+                                "type": "range",
+                                "Key": "mean_kharif_rabi_ratio",
+                                "value": {
+                                    "lower": 0,
+                                    "upper": 0.3
+                                },
+                                "template": "The area sees depleted surface water availability post the monsoon season.",
+                                "description": "Little surface water left in summer"
+                            },
+                            {
+                                "id": "s_swb_shrinking",
+                                "type": "range",
+                                "Key": "trend_water_surface_area_value",
+                                "value": {
+                                    "lower": -1,
+                                    "upper": 0
+                                },
+                                "template": "No new waterbodies or surface water increase has happened over the years.",
+                                "description": "Water-body area shrinking"
+                            },
+                            {
+                                "id": "s_livestock_dense",
+                                "type": "range",
+                                "Key": "max_livestock_score",
+                                "value": {
+                                    "lower": 300,
+                                    "upper": 99999
+                                },
+                                "template": "The area has a high livestock population.",
+                                "description": "High livestock density"
+                            },
+                            {
+                                "id": "ctx_low_nrega_water",
+                                "type": "range",
+                                "Key": "nrega_swc_count",
+                                "value": {
+                                    "lower": 0,
+                                    "upper": 50
+                                },
+                                "template": "NREGA works for soil and water conservation are few.",
+                                "description": "Few NREGA water works"
+                            },
+                            {
+                                "id": "ctx_no_river",
+                                "type": "equal",
+                                "Key": "river_available",
+                                "value": "False",
+                                "template": "Rivers are not flowing through the area.",
+                                "description": "No river flows through the MWS"
+                            }
+                        ],
+                        "Trigger": {
+                            "Trigger_Exp": "s_livestock_dense AND (s_summer_water_low OR s_swb_shrinking AND (ctx_low_nrega_water OR ctx_no_river))",
+                            "type": "logic",
+                            "logic": "AND",
+                            "Trigger_Values": [
+                                {
+                                    "ref": "s_livestock_dense"
+                                },
+                                {
+                                    "type": "logic",
+                                    "logic": "OR",
+                                    "Values": [
+                                        {
+                                            "ref": "s_summer_water_low"
+                                        },
+                                        {
+                                            "type": "logic",
+                                            "logic": "AND",
+                                            "Values": [
+                                                {
+                                                    "ref": "s_swb_shrinking"
+                                                },
+                                                {
+                                                    "type": "logic",
+                                                    "logic": "OR",
+                                                    "Values": [
+                                                        {
+                                                            "ref": "ctx_low_nrega_water"
+                                                        },
+                                                        {
+                                                            "ref": "ctx_no_river"
+                                                        }
+                                                    ]
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        "Intensity": {
+                            "Intensity_Exp": "(s_livestock_dense AND s_summer_water_low) + (s_livestock_dense AND s_swb_shrinking AND ctx_low_nrega_water) + (s_livestock_dense AND s_swb_shrinking AND ctx_no_river) [out of 3]",
+                            "type": "logic",
+                            "logic": "COUNT_TRUE",
+                            "Intensity_Values": [
+                                {
+                                    "type": "logic",
+                                    "logic": "AND",
+                                    "Values": [
+                                        {
+                                            "ref": "s_livestock_dense"
+                                        },
+                                        {
+                                            "ref": "s_summer_water_low"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "type": "logic",
+                                    "logic": "AND",
+                                    "Values": [
+                                        {
+                                            "ref": "s_livestock_dense"
+                                        },
+                                        {
+                                            "ref": "s_swb_shrinking"
+                                        },
+                                        {
+                                            "ref": "ctx_low_nrega_water"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "type": "logic",
+                                    "logic": "AND",
+                                    "Values": [
+                                        {
+                                            "ref": "s_livestock_dense"
+                                        },
+                                        {
+                                            "ref": "s_swb_shrinking"
+                                        },
+                                        {
+                                            "ref": "ctx_no_river"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        "Comment": "This micro-watershed carries many animals for its land (s_livestock_dense) while little of its surface water lasts into rabi/summer (s_summer_water_low) or surface water area is shrinking (s_swb_shrinking), so animals may go short of drinking water in the hottest months. The stress is greater where no river flows through (ctx_no_river) and where few NREGA irrigation or soil and water conservation works have been built (ctx_low_nrega_water). Further validation should be done through community interactions and documented on Commons Connect, asking where animals drink in summer and whether herders have to travel or migrate for water."
+                    },
+                    {
+                        "Name": "fodder_risk",
+                        "Category": "Commons degrading",
+                        "Characteristics": "Scrub and grassland commons are shrinking, losing trees or getting less green; fodder supply is falling.",
+                        "level": "mws",
+                        "Signals": [
+                            {
+                                "id": "s_grass_tree_loss",
+                                "type": "range",
+                                "Key": "trees_in_grassland_loss",
+                                "value": {
+                                    "lower": 30,
+                                    "upper": 99999
+                                },
+                                "template": "Trees have been lost on grasslands.",
+                                "description": "Trees lost in shrub-tree commons"
+                            },
+                            {
+                                "id": "s_fringe_loss",
+                                "type": "range",
+                                "Key": "trees_in_forest_fringe_loss",
+                                "value": {
+                                    "lower": 30,
+                                    "upper": 99999
+                                },
+                                "template": "Trees have been lost on forest fringes.",
+                                "description": "Forest edge deforested or degraded"
+                            },
+                            {
+                                "id": "s_shrub_ndvi_decline",
+                                "type": "range",
+                                "Key": "shrubs_trend",
+                                "value": {
+                                    "lower": -1,
+                                    "upper": 0
+                                },
+                                "template": "Grasslands themselves have degraded, as noticed by a decreasing trend in NDVI.",
+                                "description": "Shrubland greenness declining"
+                            },
+                            {
+                                "id": "s_livestock_dense",
+                                "type": "range",
+                                "Key": "max_livestock_score",
+                                "value": {
+                                    "lower": 300,
+                                    "upper": 99999
+                                },
+                                "template": "The area has a high livestock population.",
+                                "description": "High livestock density"
+                            }
+                        ],
+                        "Trigger": {
+                            "Trigger_Exp": "s_livestock_dense AND (s_grass_tree_loss OR s_fringe_loss OR s_shrub_ndvi_decline)",
+                            "type": "logic",
+                            "logic": "AND",
+                            "Trigger_Values": [
+                                {
+                                    "ref": "s_livestock_dense"
+                                },
+                                {
+                                    "type": "logic",
+                                    "logic": "OR",
+                                    "Values": [
+                                        {
+                                            "ref": "s_grass_tree_loss"
+                                        },
+                                        {
+                                            "ref": "s_fringe_loss"
+                                        },
+                                        {
+                                            "ref": "s_shrub_ndvi_decline"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        "Intensity": {
+                            "Intensity_Exp": "s_livestock_dense and s_grass_tree_loss + s_livestock_dense and s_fringe_loss + s_livestock_dense and s_shrub_ndvi_decline [out of 3]",
+                            "type": "logic",
+                            "logic": "COUNT_TRUE",
+                            "Intensity_Values": [
+                                {
+                                    "type": "logic",
+                                    "logic": "AND",
+                                    "Values": [
+                                        {
+                                            "ref": "s_livestock_dense"
+                                        },
+                                        {
+                                            "ref": "s_grass_tree_loss"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "type": "logic",
+                                    "logic": "AND",
+                                    "Values": [
+                                        {
+                                            "ref": "s_livestock_dense"
+                                        },
+                                        {
+                                            "ref": "s_fringe_loss"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "type": "logic",
+                                    "logic": "AND",
+                                    "Values": [
+                                        {
+                                            "ref": "s_livestock_dense"
+                                        },
+                                        {
+                                            "ref": "s_shrub_ndvi_decline"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        "Comment": "The grazing commons of this micro-watershed are degrading while many animals depend on them (s_livestock_dense): trees within shrub-tree commons are being lost (s_grass_tree_loss), forest edges are thinning (s_fringe_loss), or the shrubland is becoming less green over time (s_shrub_ndvi_decline). This points to worsening fodder shortages. Further validation should be done through community interactions and documented on Commons Connect, asking how fodder availability has changed and whether the community manages grazing on its commons, including through Forest Rights Act claims."
+                    },
+                    {
+                        "Name": "fodder_grazing_pressure",
+                        "Category": "Grazing pressure on commons",
+                        "Characteristics": "More animals than the commons can feed; expect degradation and fodder deficits, especially for sheep and goat herders.",
+                        "level": "mws",
+                        "Signals": [
+                            {
+                                "id": "s_grazing_density",
+                                "type": "range",
+                                "Key": "max_livestock_score",
+                                "value": {
+                                    "lower": 300,
+                                    "upper": 99999
+                                },
+                                "template": "High livestock per ha of open commons",
+                                "description": "High livestock per ha of open commons"
+                            },
+                            {
+                                "id": "s_commons_shrinking",
+                                "type": "range",
+                                "Key": "reduction_in_shrubland_cover",
+                                "value": {
+                                    "lower": 40,
+                                    "upper": 99999
+                                },
+                                "template": "Open commons shrinking",
+                                "description": "Open commons shrinking"
+                            }
+                        ],
+                        "Trigger": {
+                            "Trigger_Exp": "s_grazing_density AND s_commons_shrinking",
+                            "type": "logic",
+                            "logic": "AND",
+                            "Trigger_Values": [
+                                {
+                                    "ref": "s_grazing_density"
+                                },
+                                {
+                                    "ref": "s_commons_shrinking"
+                                }
+                            ]
+                        },
+                        "Intensity": {
+                            "Intensity_Exp": "s_grazing_density + s_commons_shrinking [out of 2]",
+                            "type": "logic",
+                            "logic": "COUNT_TRUE",
+                            "Intensity_Values": [
+                                {
+                                    "ref": "s_grazing_density"
+                                },
+                                {
+                                    "ref": "s_commons_shrinking"
+                                }
+                            ]
+                        },
+                        "Comment": "There are many more animals than the open commons of this micro-watershed can feed (s_grazing_density). Where the commons are also shrinking (s_commons_shrinking) the pressure grows. Overgrazed commons lose cover and soil, and herders face fodder shortages, especially in the dry season. Further validation should be done through community interactions and documented on Commons Connect, asking whether commons fodder lasts through the dry season and how grazing is managed."
+                    }
+                ],
+                "Fishery": [
+                    {
+                        "Name": "good_water_potential",
+                        "Category": "Water bodies suited to fish culture",
+                        "Characteristics": "Water bodies hold water long enough for a fish crop; a livelihood option beyond farming.",
+                        "level": "mws",
+                        "Signals": [
+                            {
+                                "id": "s_swb_rabi_persist_high",
+                                "type": "range",
+                                "Key": "mean_kharif_rabi_ratio",
+                                "value": {
+                                    "lower": 0.5,
+                                    "upper": 99999
+                                },
+                                "template": "Surface water retention post the monsoon season is high, indicating sufficient water availability for long-duration fish cultivation.",
+                                "description": "Water bodies hold water into rabi"
+                            },
+                            {
+                                "id": "s_swb_increasing",
+                                "type": "range",
+                                "Key": "trend_water_surface_area_value",
+                                "value": {
+                                    "lower": 1,
+                                    "upper": 99999
+                                },
+                                "template": "There has been a non-zero improvement in surface water availability due to new waterbodies being built in the area or improved rainfall.",
+                                "description": "Water-body area increasing over the years"
+                            },
+                            {
+                                "id": "ctx_swc_works",
+                                "type": "range",
+                                "Key": "nrega_swc_count",
+                                "value": {
+                                    "lower": 50,
+                                    "upper": 99999
+                                },
+                                "template": "Significant NREGA works have been undertaken.",
+                                "description": "Active NREGA soil and water conservation"
+                            },
+                            {
+                                "id": "ctx_low_ci",
+                                "type": "range",
+                                "Key": "cropping_intensity_avg",
+                                "value": {
+                                    "lower": 0,
+                                    "upper": 1.25
+                                },
+                                "template": "Cropping intensity is low, indicating an opportunity to transition communities towards other livelihood opportunities beyond agriculture.",
+                                "description": "Low cropping intensity"
+                            },
+                            {
+                                "id": "ctx_shg_strong",
+                                "type": "range",
+                                "Key": "shg_penetration",
+                                "value": {
+                                    "lower": 70,
+                                    "upper": 99999
+                                },
+                                "template": "SHG penetration is high, indicating a good capacity to take up new income opportunities.",
+                                "description": "Strong self-help group coverage"
+                            }
+                        ],
+                        "Trigger": {
+                            "Trigger_Exp": "s_swb_rabi_persist_high AND (s_swb_increasing OR ctx_swc_works OR ctx_low_ci OR ctx_shg_strong)",
+                            "type": "logic",
+                            "logic": "AND",
+                            "Trigger_Values": [
+                                {
+                                    "ref": "s_swb_rabi_persist_high"
+                                },
+                                {
+                                    "type": "logic",
+                                    "logic": "OR",
+                                    "Values": [
+                                        {
+                                            "ref": "s_swb_increasing"
+                                        },
+                                        {
+                                            "ref": "ctx_swc_works"
+                                        },
+                                        {
+                                            "ref": "ctx_low_ci"
+                                        },
+                                        {
+                                            "ref": "ctx_shg_strong"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        "Intensity": {
+                            "Intensity_Exp": "s_swb_rabi_persist_high AND s_swb_increasing + s_swb_rabi_persist_high AND ctx_swc_works + s_swb_rabi_persist_high AND ctx_low_ci + s_swb_rabi_persist_high AND ctx_shg_strong [out of 4]",
+                            "type": "logic",
+                            "logic": "COUNT_TRUE",
+                            "Intensity_Values": [
+                                {
+                                    "type": "logic",
+                                    "logic": "AND",
+                                    "Values": [
+                                        {
+                                            "ref": "s_swb_rabi_persist_high"
+                                        },
+                                        {
+                                            "ref": "s_swb_increasing"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "type": "logic",
+                                    "logic": "AND",
+                                    "Values": [
+                                        {
+                                            "ref": "s_swb_rabi_persist_high"
+                                        },
+                                        {
+                                            "ref": "ctx_swc_works"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "type": "logic",
+                                    "logic": "AND",
+                                    "Values": [
+                                        {
+                                            "ref": "s_swb_rabi_persist_high"
+                                        },
+                                        {
+                                            "ref": "ctx_low_ci"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "type": "logic",
+                                    "logic": "AND",
+                                    "Values": [
+                                        {
+                                            "ref": "s_swb_rabi_persist_high"
+                                        },
+                                        {
+                                            "ref": "ctx_shg_strong"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        "Comment": "Water bodies in this micro-watershed hold most of their monsoon water through rabi (s_swb_rabi_persist_high) or show increasing surface water area (s_swb_increasing), which is needed for a fish crop of six months or more. Where many households are in self-help groups (ctx_shg_strong), community or SHG-run fisheries are easier to organise, as they are where the panchayat already runs NREGA soil and water conservation works (ctx_swc_works) or cropping intensity is lower (ctx_low_ci). Further validation should be done through community interactions and documented on Commons Connect, asking how long ponds hold water, who controls them, and whether groups are interested in fish rearing."
+                    }
+                ],
+                "Agroforestry": [
+                    {
+                        "Name": "transition_from_crops_to_agroforestry",
+                        "Category": "Tree-based restoration opportunity",
+                        "Characteristics": "Land suitable for tree-based restoration: wide-scale (degraded open land) or mosaic (trees on farms).",
+                        "level": "mws",
+                        "Signals": [
+                            {
+                                "id": "s_farm_to_scrub",
+                                "type": "range",
+                                "Key": "cropping_to_shrub_area",
+                                "value": {
+                                    "lower": 30,
+                                    "upper": 99999
+                                },
+                                "template": "Loss of cropping area to fallow land.",
+                                "description": "Farmland turned to scrub or barren"
+                            },
+                            {
+                                "id": "s_ci_decline",
+                                "type": "range",
+                                "Key": "trend_cropping_intensity",
+                                "value": {
+                                    "lower": 0,
+                                    "upper": 10
+                                },
+                                "template": "Decrease in cropping intensity.",
+                                "description": "Cropping intensity declining"
+                            },
+                            {
+                                "id": "ctx_plantation_works",
+                                "type": "range",
+                                "Key": "nrega_plantations_count",
+                                "value": {
+                                    "lower": 5,
+                                    "upper": 99999
+                                },
+                                "template": "A few NREGA plantations have already been done in the area, indicating that experiments have already been done.",
+                                "description": "Active NREGA plantation works"
+                            },
+                            {
+                                "id": "ctx_shg_strong",
+                                "type": "range",
+                                "Key": "shg_penetration",
+                                "value": {
+                                    "lower": 70,
+                                    "upper": 99999
+                                },
+                                "template": "SHG penetration is high, indicating a good capacity to take up new income opportunities and downstream value addition on the produce.",
+                                "description": "Strong self-help group coverage"
+                            },
+                            {
+                                "id": "ctx_fpo_access",
+                                "type": "logic",
+                                "logic": "OR",
+                                "Values": [
+                                    {
+                                        "type": "range",
+                                        "Key": "dist_fpos",
+                                        "value": {
+                                            "lower": 0,
+                                            "upper": 5
+                                        }
+                                    },
+                                    {
+                                        "type": "range",
+                                        "Key": "dist_coops",
+                                        "value": {
+                                            "lower": 0,
+                                            "upper": 5
+                                        }
+                                    }
+                                ],
+                                "template": "Cooperatives and FPOs are present in the area, indicating scope for produce aggregation and market linkages.",
+                                "description": "Farmer producer organisation present"
+                            }
+                        ],
+                        "Trigger": {
+                            "Trigger_Exp": "s_farm_to_scrub or s_ci_decline",
+                            "type": "logic",
+                            "logic": "OR",
+                            "Trigger_Values": [
+                                {
+                                    "ref": "s_farm_to_scrub"
+                                },
+                                {
+                                    "ref": "s_ci_decline"
+                                }
+                            ]
+                        },
+                        "Intensity": {
+                            "Intensity_Exp": "(s_farm_to_scrub + s_ci_decline) * (1 + ctx_plantation_works + ctx_shg_strong + ctx_fpo_access) [out of 8]",
+                            "type": "logic",
+                            "logic": "COUNT_TRUE",
+                            "Intensity_Values": [
+                                {
+                                    "type": "logic",
+                                    "logic": "COUNT_TRUE",
+                                    "Values": [
+                                        {
+                                            "ref": "s_farm_to_scrub"
+                                        },
+                                        {
+                                            "ref": "s_ci_decline"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "type": "logic",
+                                    "logic": "COUNT_TRUE",
+                                    "Values": [
+                                        {
+                                            "ref": "ctx_plantation_works"
+                                        },
+                                        {
+                                            "ref": "ctx_shg_strong"
+                                        },
+                                        {
+                                            "ref": "ctx_fpo_access"
+                                        }
+                                    ],
+                                    "base": 1
+                                }
+                            ]
+                        },
+                        "Comment": "Where farmland is going out of use (s_farm_to_scrub) or being cropped less (s_ci_decline), moving to agroforestry or plantations can restore income and soil. It is easier to act on where the panchayat already runs NREGA plantation works (ctx_plantation_works), many households are in self-help groups (ctx_shg_strong), and a farmer producer organisation can help sell tree produce (ctx_fpo_access). Further validation should be done through community interactions and documented on Commons Connect, asking which land the community controls, what trees people want, and whether water and protection from grazing can be arranged."
+                    }
+                ]
+            }
+        },
+        "Forest_Biodiversity": {
+            "observed_stresses": {
+                "Forests": [
+                    {
+                        "Name": "forest_degradation",
+                        "Category": "Net loss of tree cover",
+                        "Characteristics": "Forest is being cleared faster than it regrows; forest-dependent households lose NTFP, fuel and fodder.",
+                        "level": "mws",
+                        "Signals": [
+                            {
+                                "id": "s_net_tree_loss",
+                                "type": "logic",
+                                "logic": "OR",
+                                "Values": [
+                                    {
+                                        "type": "range",
+                                        "Key": "trees_in_forest_loss",
+                                        "value": {
+                                            "lower": 30,
+                                            "upper": 99999
+                                        }
+                                    },
+                                    {
+                                        "type": "range",
+                                        "Key": "degradation_in_forests",
+                                        "value": {
+                                            "lower": 30,
+                                            "upper": 99999
+                                        }
+                                    }
+                                ],
+                                "template": "Tree cover loss or degradation has happened deep inside forests.",
+                                "description": "Net loss or degradation of tree cover inside forests"
+                            },
+                            {
+                                "id": "s_gain_below_loss",
+                                "type": "logic",
+                                "logic": "AND",
+                                "Values": [
+                                    {
+                                        "type": "range",
+                                        "Key": "tree_cover_area",
+                                        "value": {
+                                            "lower": 20,
+                                            "upper": 99999
+                                        }
+                                    },
+                                    {
+                                        "type": "range",
+                                        "Key": "tree_cover_gain_to_loss_ratio",
+                                        "value": {
+                                            "lower": 0,
+                                            "upper": 0.75
+                                        }
+                                    },
+                                    {
+                                        "type": "range",
+                                        "Key": "ltp_to_stp_to_tree_cover_ratio",
+                                        "value": {
+                                            "lower": 0.1,
+                                            "upper": 99999
+                                        }
+                                    }
+                                ],
+                                "template": "Compensatory afforestation is lagging behind deforestation and forests are getting fragmented over time.",
+                                "description": "Tree-cover gain well below loss"
+                            },
+                            {
+                                "id": "ctx_non_plain_terrain",
+                                "type": "not_equal",
+                                "Key": "terrain_cluster",
+                                "value": "plain",
+                                "template": "The terrain in the area has slopes or hills, pointing to the possibility that forests on slopes have degraded or been lost, likely leading to soil erosion and water challenges in the long term.",
+                                "description": "Non-plain terrain"
+                            },
+                            {
+                                "id": "s_forest_to_farm",
+                                "type": "range",
+                                "Key": "forest_to_farm",
+                                "value": {
+                                    "lower": 20,
+                                    "upper": 99999
+                                },
+                                "template": "A large part of the forest has been lost to cropping, indicating high encroachment pressure.",
+                                "description": "Forest converted to farmland"
+                            },
+                            {
+                                "id": "ctx_mfp_dependent",
+                                "type": "range",
+                                "Key": "st_population",
+                                "value": {
+                                    "lower": 33,
+                                    "upper": 99999
+                                },
+                                "template": "The ST population is high, likely indicating a dependency on forest-based livelihood through NTFPs.",
+                                "description": "High ST / forest-dependent population (> 33%)"
+                            }
+                        ],
+                        "Trigger": {
+                            "Trigger_Exp": "s_net_tree_loss or s_gain_below_loss",
+                            "type": "logic",
+                            "logic": "OR",
+                            "Trigger_Values": [
+                                {
+                                    "ref": "s_net_tree_loss"
+                                },
+                                {
+                                    "ref": "s_gain_below_loss"
+                                }
+                            ]
+                        },
+                        "Intensity": {
+                            "Intensity_Exp": "(s_net_tree_loss + s_gain_below_loss) * (1 + ctx_non_plain_terrain + s_forest_to_farm + ctx_mfp_dependent) [out of 8]",
+                            "type": "logic",
+                            "logic": "COUNT_TRUE",
+                            "Intensity_Values": [
+                                {
+                                    "type": "logic",
+                                    "logic": "COUNT_TRUE",
+                                    "Values": [
+                                        {
+                                            "ref": "s_net_tree_loss"
+                                        },
+                                        {
+                                            "ref": "s_gain_below_loss"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "type": "logic",
+                                    "logic": "COUNT_TRUE",
+                                    "Values": [
+                                        {
+                                            "ref": "ctx_non_plain_terrain"
+                                        },
+                                        {
+                                            "ref": "s_forest_to_farm"
+                                        },
+                                        {
+                                            "ref": "ctx_mfp_dependent"
+                                        }
+                                    ],
+                                    "base": 1
+                                }
+                            ]
+                        },
+                        "Comment": "Tree cover in this micro-watershed has fallen on balance or degraded inside forests (s_net_tree_loss), or much less tree cover was gained than lost (s_gain_below_loss). The loss matters most on non-plain terrain (ctx_non_plain_terrain), where forest has been converted to farmland (s_forest_to_farm), or where ST and forest-dependent households rely on minor forest produce (ctx_mfp_dependent). Further validation should be done through community interactions and documented on Commons Connect, asking whether forest products have declined, whether forest has been cleared for fields or plantations, and whether community forest rights have been claimed."
+                    },
+                    {
+                        "Name": "forest_fringe_degradation",
+                        "Category": "Forest edges degrading",
+                        "Characteristics": "Trees are being lost or thinned along forest edges, where people and animals enter the forest.",
+                        "level": "mws",
+                        "Signals": [
+                            {
+                                "id": "s_fringe_loss",
+                                "type": "range",
+                                "Key": "trees_in_forest_fringe_loss",
+                                "value": {
+                                    "lower": 15,
+                                    "upper": 99999
+                                },
+                                "template": "Forest edge deforested or degraded",
+                                "description": "Forest edge deforested or degraded"
+                            },
+                            {
+                                "id": "s_farm_degradation",
+                                "type": "range",
+                                "Key": "cropping_to_shrub_area",
+                                "value": {
+                                    "lower": 30,
+                                    "upper": 99999
+                                },
+                                "template": "Farmland degrading in a forested MWS",
+                                "description": "Farmland degrading in a forested MWS"
+                            },
+                            {
+                                "id": "s_livestock_dense",
+                                "type": "range",
+                                "Key": "max_livestock_score",
+                                "value": {
+                                    "lower": 300,
+                                    "upper": 99999
+                                },
+                                "template": "High livestock density",
+                                "description": "High livestock density"
+                            },
+                            {
+                                "id": "ctx_mfp_dependent",
+                                "type": "range",
+                                "Key": "st_population",
+                                "value": {
+                                    "lower": 33,
+                                    "upper": 100
+                                },
+                                "template": "Households depend on minor forest produce",
+                                "description": "Households depend on minor forest produce"
+                            }
+                        ],
+                        "Trigger": {
+                            "Trigger_Exp": "s_fringe_loss OR s_farm_degradation",
+                            "type": "logic",
+                            "logic": "OR",
+                            "Trigger_Values": [
+                                {
+                                    "ref": "s_fringe_loss"
+                                },
+                                {
+                                    "ref": "s_farm_degradation"
+                                }
+                            ]
+                        },
+                        "Intensity": {
+                            "Intensity_Exp": "s_fringe_loss + s_farm_degradation + s_livestock_dense + ctx_mfp_dependent [out of 4]",
+                            "type": "logic",
+                            "logic": "COUNT_TRUE",
+                            "Intensity_Values": [
+                                {
+                                    "ref": "s_fringe_loss"
+                                },
+                                {
+                                    "ref": "s_farm_degradation"
+                                },
+                                {
+                                    "ref": "s_livestock_dense"
+                                },
+                                {
+                                    "ref": "ctx_mfp_dependent"
+                                }
+                            ]
+                        },
+                        "Comment": "The edges of the forest in this micro-watershed are losing or thinning their tree cover over a sizeable share of the forest edge (s_fringe_loss), or farmland in this forested micro-watershed is degrading (s_farm_degradation), adding pressure on the forest margin. The concern is greater where households rely on forest produce (ctx_mfp_dependent) or graze many animals (s_livestock_dense). Further validation should be done through community interactions and documented on Commons Connect, asking how forest edges are used and protected."
+                    },
+                    {
+                        "Name": "forest_fire",
+                        "Category": "Frequent forest fires",
+                        "Characteristics": "Repeated fires degrade forest, kill regeneration and reduce NTFP.",
+                        "level": "mws",
+                        "Signals": [
+                            {
+                                "id": "s_fire_frequent",
+                                "type": "range",
+                                "Key": "fire_count_per_year",
+                                "value": {
+                                    "lower": 2,
+                                    "upper": 99999
+                                },
+                                "template": "Frequent fires (2 or more fire days per year)",
+                                "description": "Frequent fires (2 or more fire days per year)"
+                            },
+                            {
+                                "id": "sys_forest",
+                                "type": "range",
+                                "Key": "tree_cover_area",
+                                "value": {
+                                    "lower": 20,
+                                    "upper": 99999
+                                },
+                                "template": "Forested micro-watershed",
+                                "description": "Forested micro-watershed"
+                            }
+                        ],
+                        "Trigger": {
+                            "Trigger_Exp": "s_fire_frequent AND sys_forest",
+                            "type": "logic",
+                            "logic": "AND",
+                            "Trigger_Values": [
+                                {
+                                    "ref": "s_fire_frequent"
+                                },
+                                {
+                                    "ref": "sys_forest"
+                                }
+                            ]
+                        },
+                        "Intensity": {
+                            "Intensity_Exp": "s_fire_frequent + sys_forest [out of 2]",
+                            "type": "logic",
+                            "logic": "COUNT_TRUE",
+                            "Intensity_Values": [
+                                {
+                                    "ref": "s_fire_frequent"
+                                },
+                                {
+                                    "ref": "sys_forest"
+                                }
+                            ]
+                        },
+                        "Comment": "Satellites detect fires in this micro-watershed more often than in most others (s_fire_frequent) within forested landscapes (sys_forest). Repeated fires kill young trees, degrade the forest floor and reduce forest produce. Further validation should be done through community interactions and documented on Commons Connect, asking how often fires occur, why they are set, and whether fire lines or community patrols exist."
+                    }
+                ]
+            }
+        },
+        "Socio_economic": {
+            "observed_stresses": {
+                "Socio-economic": [
+                    {
+                        "Name": "multi_sector_vulnerability",
+                        "Category": "Multi-sector vulnerability",
+                        "Characteristics": "Several kinds of disadvantage overlap. Raises the priority of any other stress in the MWS; check eligibility for SC/ST, housing, livelihood and financial inclusion programmes.",
+                        "level": "mws",
+                        "Signals": [
+                            {
+                                "id": "s_sc_st_share",
+                                "type": "range",
+                                "Key": "st_sc_percent",
+                                "value": {
+                                    "lower": 45,
+                                    "upper": 99999
+                                },
+                                "template": "The area has a high combined SC and ST population, indicating historical marginalization which may still be persisting.",
+                                "description": "High Scheduled Caste and Scheduled Tribe share"
+                            },
+                            {
+                                "id": "s_low_nrega",
+                                "type": "range",
+                                "Key": "total_nrega_assets",
+                                "value": {
+                                    "lower": 0,
+                                    "upper": 100
+                                },
+                                "template": "Few NREGA works have been done in the area, indicating low access or awareness or community mobilization to utilize social entitlements and welfare.",
+                                "description": "Few NREGA works"
+                            },
+                            {
+                                "id": "s_bank_far",
+                                "type": "range",
+                                "Key": "distance_to_bank",
+                                "value": {
+                                    "lower": 1,
+                                    "upper": 99999
+                                },
+                                "template": "Distance to banking facilities is high, indicating low connectivity with essential credit and working capital requirements for economic mobility.",
+                                "description": "Bank branch far away"
+                            },
+                            {
+                                "id": "s_low_literacy",
+                                "type": "range",
+                                "Key": "literacy_rate",
+                                "value": {
+                                    "lower": 0,
+                                    "upper": 55
+                                },
+                                "template": "Literacy rate (census 2011) is low, indicating historically poor access to essential education, health, and economic opportunities.",
+                                "description": "Low literacy"
+                            },
+                            {
+                                "id": "s_low_shg",
+                                "type": "range",
+                                "Key": "shg_penetration",
+                                "value": {
+                                    "lower": 0,
+                                    "upper": 50
+                                },
+                                "template": "SHG penetration is low, indicating low levels of collectivization.",
+                                "description": "Few households in self-help groups"
+                            }
+                        ],
+                        "Trigger": {
+                            "Trigger_Exp": "s_sc_st_share + s_low_nrega + s_bank_far + s_low_literacy + s_low_shg >= 3",
+                            "type": "logic",
+                            "logic": "COUNT",
+                            "min_true": 3,
+                            "Trigger_Values": [
+                                {
+                                    "ref": "s_sc_st_share"
+                                },
+                                {
+                                    "ref": "s_low_nrega"
+                                },
+                                {
+                                    "ref": "s_bank_far"
+                                },
+                                {
+                                    "ref": "s_low_literacy"
+                                },
+                                {
+                                    "ref": "s_low_shg"
+                                }
+                            ]
+                        },
+                        "Intensity": {
+                            "Intensity_Exp": "s_sc_st_share + s_low_nrega + s_bank_far + s_low_literacy + s_low_shg [out of 5]",
+                            "type": "logic",
+                            "logic": "COUNT_TRUE",
+                            "Intensity_Values": [
+                                {
+                                    "ref": "s_sc_st_share"
+                                },
+                                {
+                                    "ref": "s_low_nrega"
+                                },
+                                {
+                                    "ref": "s_bank_far"
+                                },
+                                {
+                                    "ref": "s_low_literacy"
+                                },
+                                {
+                                    "ref": "s_low_shg"
+                                }
+                            ]
+                        },
+                        "Comment": "Several kinds of disadvantage overlap in this micro-watershed: a large Scheduled Tribe or Scheduled Caste population (s_sc_st_share), little use of NREGA works (s_low_nrega), a bank branch far away (s_bank_far), low literacy (s_low_literacy), and few households in self-help groups (s_low_shg). It is flagged when three or more of these hold. Layered with water, soil, forest or livestock stresses, this points to areas facing compound stress that need attention first. Further validation should be done through community interactions and documented on Commons Connect, asking about seasonal migration, access to entitlements and credit, and how conditions have changed in recent years."
+                    }
+                ],
+                "Health": [
+                    {
+                        "Name": "water_security_safety_domestic_use",
+                        "Category": "Drinking water scarcity and safety",
+                        "Characteristics": "Groundwater, the main drinking source, is under pressure with no reliable summer alternative, or mining in the micro-watershed may contaminate nearby water sources.",
+                        "level": "mws",
+                        "Signals": [
+                            {
+                                "id": "s_mining",
+                                "type": "equal",
+                                "Key": "mining",
+                                "value": 1,
+                                "template": "Water quality for drinking and domestic purposes can be at risk as the area is near mining sites.",
+                                "description": "Mining in the micro-watershed"
+                            },
+                            {
+                                "id": "ctx_sloping_forest_loss",
+                                "type": "logic",
+                                "logic": "AND",
+                                "Values": [
+                                    {
+                                        "type": "not_equal",
+                                        "Key": "terrain_cluster",
+                                        "value": "plain"
+                                    },
+                                    {
+                                        "type": "range",
+                                        "Key": "trees_in_forest_loss",
+                                        "value": {
+                                            "lower": 30,
+                                            "upper": 99999
+                                        }
+                                    },
+                                    {
+                                        "type": "range",
+                                        "Key": "cropping_intensity_avg",
+                                        "value": {
+                                            "lower": 0,
+                                            "upper": 1.25
+                                        }
+                                    }
+                                ],
+                                "template": "In hilly areas which have seen deforestation, likely leading to the drying up of what may have been perennial streams.",
+                                "description": "Non-plain terrain with forest loss and low cropping intensity"
+                            },
+                            {
+                                "id": "s_summer_water_low",
+                                "type": "range",
+                                "Key": "mean_kharif_rabi_ratio",
+                                "value": {
+                                    "lower": 0,
+                                    "upper": 0.5
+                                },
+                                "template": "The area is already seeing less surface water availability post monsoon.",
+                                "description": "Little surface water left post-monsoon"
+                            },
+                            {
+                                "id": "s_soge_stage",
+                                "type": "logic",
+                                "logic": "OR",
+                                "Values": [
+                                    {
+                                        "type": "not_equal",
+                                        "Key": "soge_class",
+                                        "value": "safe"
+                                    },
+                                    {
+                                        "type": "logic",
+                                        "logic": "AND",
+                                        "Values": [
+                                            {
+                                                "type": "range",
+                                                "Key": "mean_annual_delta_g_mm",
+                                                "value": {
+                                                    "lower": 0,
+                                                    "upper": 50
+                                                }
+                                            },
+                                            {
+                                                "type": "logic",
+                                                "logic": "OR",
+                                                "Values": [
+                                                    {
+                                                        "type": "equal",
+                                                        "Key": "upstream_mws_count",
+                                                        "value": 0
+                                                    },
+                                                    {
+                                                        "type": "equal",
+                                                        "Key": "aquifer_class",
+                                                        "value": "Hard Rock"
+                                                    }
+                                                ]
+                                            }
+                                        ]
+                                    }
+                                ],
+                                "template": "The area is already groundwater stressed, and this can lead to salination in pumped water.",
+                                "description": "Block stage of groundwater extraction / groundwater in deficit"
+                            },
+                            {
+                                "id": "s_swb_shrinking",
+                                "type": "logic",
+                                "logic": "AND",
+                                "Values": [
+                                    {
+                                        "type": "range",
+                                        "Key": "trend_water_surface_area_value",
+                                        "value": {
+                                            "lower": 0,
+                                            "upper": 1
+                                        }
+                                    },
+                                    {
+                                        "type": "range",
+                                        "Key": "nrega_swc_count",
+                                        "value": {
+                                            "lower": 0,
+                                            "upper": 50
+                                        }
+                                    }
+                                ],
+                                "template": "No new waterbodies or few NREGA works have been built to increase surface water availability.",
+                                "description": "Water-body area shrinking with few NREGA water works"
+                            }
+                        ],
+                        "Trigger": {
+                            "Trigger_Exp": "s_mining OR s_summer_water_low AND (ctx_sloping_forest_loss OR s_soge_stage OR s_swb_shrinking)",
+                            "type": "logic",
+                            "logic": "OR",
+                            "Trigger_Values": [
+                                {
+                                    "ref": "s_mining"
+                                },
+                                {
+                                    "type": "logic",
+                                    "logic": "AND",
+                                    "Values": [
+                                        {
+                                            "ref": "s_summer_water_low"
+                                        },
+                                        {
+                                            "type": "logic",
+                                            "logic": "OR",
+                                            "Values": [
+                                                {
+                                                    "ref": "ctx_sloping_forest_loss"
+                                                },
+                                                {
+                                                    "ref": "s_soge_stage"
+                                                },
+                                                {
+                                                    "ref": "s_swb_shrinking"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        "Intensity": {
+                            "Intensity_Exp": "s_mining + s_summer_water_low and ctx_sloping_forest_loss + s_summer_water_low and s_soge_stage + s_summer_water_low and s_swb_shrinking [out of 4]",
+                            "type": "logic",
+                            "logic": "COUNT_TRUE",
+                            "Intensity_Values": [
+                                {
+                                    "ref": "s_mining"
+                                },
+                                {
+                                    "type": "logic",
+                                    "logic": "AND",
+                                    "Values": [
+                                        {
+                                            "ref": "s_summer_water_low"
+                                        },
+                                        {
+                                            "ref": "ctx_sloping_forest_loss"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "type": "logic",
+                                    "logic": "AND",
+                                    "Values": [
+                                        {
+                                            "ref": "s_summer_water_low"
+                                        },
+                                        {
+                                            "ref": "s_soge_stage"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "type": "logic",
+                                    "logic": "AND",
+                                    "Values": [
+                                        {
+                                            "ref": "s_summer_water_low"
+                                        },
+                                        {
+                                            "ref": "s_swb_shrinking"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        "Comment": "Drinking water quality and availability are at risk in this micro-watershed: mining is present nearby (s_mining), which can contaminate wells, streams and ponds; or little surface water lasts post-monsoon (s_summer_water_low) alongside groundwater under pressure (s_soge_stage), shrinking water bodies with few NREGA conservation works (s_swb_shrinking), or sloping forest-loss areas (ctx_sloping_forest_loss). Further validation should be done through community interactions and documented on Commons Connect, asking whether hand pumps and wells fail in summer, whether water near mines has changed in colour, taste or smell, and whether taps supply water all year."
+                    },
+                    {
+                        "Name": "drinking_water_salinity",
+                        "Category": "Saline groundwater",
+                        "Characteristics": "Groundwater unsuitable for drinking or irrigation in parts of the aquifer; rainwater harvesting and piped supply matter more.",
+                        "level": "mws",
+                        "Signals": [
+                            {
+                                "id": "s_saline",
+                                "type": "equal",
+                                "Key": "TODO_soge_saline",
+                                "value": "True",
+                                "template": "Block assessed as saline by CGWB",
+                                "description": "Block assessed as saline by CGWB"
+                            },
+                            {
+                                "id": "s_low_piped_water",
+                                "type": "range",
+                                "Key": "TODO_piped_water_pct",
+                                "value": {
+                                    "lower": 0,
+                                    "upper": 50
+                                },
+                                "template": "Few households with piped water",
+                                "description": "Few households with piped water"
+                            }
+                        ],
+                        "Trigger": {
+                            "Trigger_Exp": "s_saline",
+                            "type": "logic",
+                            "logic": "OR",
+                            "Trigger_Values": [
+                                {
+                                    "ref": "s_saline"
+                                }
+                            ]
+                        },
+                        "Intensity": {
+                            "Intensity_Exp": "s_saline + s_low_piped_water [out of 2]",
+                            "type": "logic",
+                            "logic": "COUNT_TRUE",
+                            "Intensity_Values": [
+                                {
+                                    "ref": "s_saline"
+                                },
+                                {
+                                    "ref": "s_low_piped_water"
+                                }
+                            ]
+                        },
+                        "Comment": "Groundwater in this block is assessed as saline by the Central Ground Water Board (s_saline), so wells may give water that is unfit to drink and harms sensitive crops. The concern is greater where few households have a piped supply (s_low_piped_water). Further validation should be done through community interactions and documented on Commons Connect, asking whether well water tastes salty, leaves white deposits, or has changed colour, and what households drink instead."
+                    }
+                ]
+            }
+        },
+        "Peri_urban": {
+            "observed_stresses": {
+                "Land_pressure": [
+                    {
+                        "Name": "urban_encroachment",
+                        "Category": "Farmland lost to built-up",
+                        "Characteristics": "Settlement expansion is taking farmland and drainage paths.",
+                        "level": "mws",
+                        "Signals": [
+                            {
+                                "id": "s_farm_to_built",
+                                "type": "range",
+                                "Key": "TODO_farm_to_builtup_area",
+                                "value": {
+                                    "lower": 10,
+                                    "upper": 99999
+                                },
+                                "template": "Farm or tree land turned to built-up",
+                                "description": "Farm or tree land turned to built-up"
+                            },
+                            {
+                                "id": "s_built_trend",
+                                "type": "range",
+                                "Key": "TODO_builtup_trend",
+                                "value": {
+                                    "lower": 0.01,
+                                    "upper": 99999
+                                },
+                                "template": "Built-up share rising",
+                                "description": "Built-up share rising"
+                            }
+                        ],
+                        "Trigger": {
+                            "Trigger_Exp": "s_farm_to_built OR s_built_trend",
+                            "type": "logic",
+                            "logic": "OR",
+                            "Trigger_Values": [
+                                {
+                                    "ref": "s_farm_to_built"
+                                },
+                                {
+                                    "ref": "s_built_trend"
+                                }
+                            ]
+                        },
+                        "Intensity": {
+                            "Intensity_Exp": "s_farm_to_built + s_built_trend [out of 2]",
+                            "type": "logic",
+                            "logic": "COUNT_TRUE",
+                            "Intensity_Values": [
+                                {
+                                    "ref": "s_farm_to_built"
+                                },
+                                {
+                                    "ref": "s_built_trend"
+                                }
+                            ]
+                        },
+                        "Comment": "Settlements are expanding onto farmland in this micro-watershed: a noticeable share of farm or tree land became built-up (s_farm_to_built) or the built-up share keeps rising (s_built_trend). Besides the loss of cropland, new construction often blocks drainage lines and tank inflows. Further validation should be done through community interactions and documented on Commons Connect, asking whether farmland is being sold for house plots, roads or industry."
+                    }
+                ]
+            }
+        }
+    }
+}
