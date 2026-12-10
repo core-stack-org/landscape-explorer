@@ -2786,11 +2786,12 @@ const KYLDashboardPage = () => {
 
   return (
     <div className="h-screen bg-white flex flex-col overflow-hidden">
-      <div className="shrink-0 bg-white border-b border-gray-100">
+      <div className="ui-scaled shrink-0 bg-white border-b border-gray-100">
         <LandingNavbar />
       </div>
       <div className="flex flex-1 min-h-0 p-4 gap-4">
         {/* Left Sidebar */}
+        <div className="ui-scaled shrink-0 h-full">
         <KYLLeftSidebar
           key={sidebarResetKey}
           indicatorType={indicatorType}
@@ -2826,6 +2827,7 @@ const KYLDashboardPage = () => {
           onVisualise={handleVisualisePattern}
           visualisedPattern={visualisedPattern}
         />
+        </div>
 
         {/* Map Container */}
         <div className="relative flex-1 min-w-0 h-full flex flex-col">

@@ -69,9 +69,11 @@ export default function MwsTab({
   const [showAllSelected, setShowAllSelected] = useState(false);
   const selectedCount = selectedMws.length;
   const collapse = selectedCount > COLLAPSE_SELECTED_ABOVE && !showAllSelected;
+  // One MWS at a time can be read in detail or analysed; with several selected
+  // the tab is only the selection list, so neither view applies.
   const showOverview = selectedCount === 1;
 
-  if (view === 'analyze') {
+  if (view === 'analyze' && showOverview) {
     return (
       <div className="space-y-4">
         <ViewPills view={view} onSelectView={onSelectView} />
@@ -82,7 +84,7 @@ export default function MwsTab({
 
   return (
     <div className="space-y-4">
-      <ViewPills view={view} onSelectView={onSelectView} />
+      {showOverview && <ViewPills view={view} onSelectView={onSelectView} />}
 
       {showOverview && (
         <>

@@ -26,6 +26,15 @@
   --inv-zoom: calc(1 / var(--browser-zoom));
 }
 
+/* Chrome scaling (see src/uiScale.js). `zoom` is used rather than a transform
+   because it reflows: the element's layout box really does get smaller, so the
+   map beside it gains the space. The map itself is never scaled.
+   Percentage heights need no compensation -- the browser already resolves
+   `height: 100%` inside a zoomed element against the unzoomed parent. */
+.ui-scaled {
+  zoom: var(--ui-scale, 1);
+}
+
 .legend-container {
   transform: scale(var(--inv-zoom));
   transform-origin: top left;

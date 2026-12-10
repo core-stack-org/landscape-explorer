@@ -8,6 +8,7 @@ import VectorLayer from "ol/layer/Vector";
 import VectorSource from "ol/source/Vector";
 import { useNavigate } from "react-router-dom";
 import React,{useEffect} from "react";
+import ReactDOM from "react-dom";
 import { ArrowLeft, Loader2, Table, FileText, FileSpreadsheet, X, ChevronRight, CheckCircle2,Layers3,Users } from 'lucide-react';
 import KYLMWSProfilePanel from "./kyl_MWSProfilePanel.jsx";
 import KYLWaterbodyPanel from "./kyl_waterbodypanel.jsx";
@@ -1768,7 +1769,10 @@ const sheet5Count =
       }))
     : mwsData;
 
-    return (
+    // Portalled to the body: the sidebar is zoomed (ui-scaled) and
+    // scrolls, and a full-screen overlay cannot size itself to the viewport
+    // from inside either.
+    return ReactDOM.createPortal(
       <div
         className="fixed inset-0 bg-black/60 backdrop-blur-[2px] flex items-center justify-center z-50"
         onClick={() => setShowSelectionPopup(false)}
@@ -2131,7 +2135,8 @@ const sheet5Count =
             </button>
           </div>
         </div>
-      </div>
+      </div>,
+      document.body,
     );
   };
 
@@ -2283,7 +2288,13 @@ const sheet5Count =
     id != null && String(panelView[tab]?.id) === String(id) ? panelView[tab].view : 'overview'
   );
   const selectView = (tab, id) => (view) => setPanelView((prev) => ({ ...prev, [tab]: { id, view } }));
-  const chatOpen = askChat.open && mwsUid != null && String(askChat.mwsId) === String(mwsUid);
+  // The Analyze view, and so its chat, only exists while exactly one MWS is
+  // selected; selecting another closes the chat and narrows the sidebar again.
+  const singleMwsSelected = (manualSelectedMWS ?? []).length === 1;
+  const chatOpen = askChat.open
+    && mwsUid != null
+    && singleMwsSelected
+    && String(askChat.mwsId) === String(mwsUid);
 
   const mwsBundle = {
     record: mwsRecord,
@@ -2343,7 +2354,7 @@ const sheet5Count =
   // panel, rather than covering it — the answers are meant to be read against
   // the analysis they came from.
   return (
-    <div className={`${chatOpen ? 'w-[720px]' : 'w-[360px]'} shrink-0 h-full flex gap-2`}>
+    <div className={`${chatOpen ? 'w-[720px]' : 'w-[360px]'} ui-scaled shrink-0 h-full flex gap-2`}>
       {chatOpen && (
         <AskCoreStackChat
           mwsId={mwsUid}
