@@ -297,7 +297,6 @@ const KYLDashboardPage = () => {
           setSelectedMWSProfile(nextFeature.getProperties());
         }
       }
-    }
   };
 
   const handleResetMWSSelection = () => {
@@ -2826,6 +2825,11 @@ const KYLDashboardPage = () => {
           showConnectivityRef={showConnectivityRef}
           onVisualise={handleVisualisePattern}
           visualisedPattern={visualisedPattern}
+          selectedLocation={{
+            state: state?.label || null,
+            district: district?.label || null,
+            block: block?.label || null,
+          }}
         />
 
         {/* Map Container */}

@@ -1,8 +1,51 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import KYLIndicatorFilter from './kyl_indicatorFilter';
 import KYLPatternDisplay from './kyl_patternDisplay';
 import { ChevronRight, ChevronDown, ArrowLeft, AlertCircle, WifiOff, FileX, Loader2 } from 'lucide-react';
 import { getFiltersByCategory, CATEGORIES_BY_SECTION } from '../components/utils/filtersIndex.js';
+import { MOCK_SEFT_SESSION_PREPARING, MOCK_SEFT_SESSION_READY } from './data/seft_mock_response';
+
+// Set REACT_APP_SEFT_API_URL in .env once the SEFT backend is hosted to hit live endpoints.
+const SEFT_API_BASE = process.env.REACT_APP_SEFT_API_URL || '';
+const USE_MOCK_SEFT_API = !SEFT_API_BASE;
+const SEFT_API_KEY = process.env.REACT_APP_SEFT_API_KEY || 'local-dev-key';
+const SEFT_USER_ID = process.env.REACT_APP_SEFT_USER_ID || 'postman-user';
+const SEFT_POLL_MS = 3000;
+const SEFT_MOCK_DELAY_MS = 1000;
+
+// Maps (Production_system, observed_stress) in seft_patterns.json -> SEFT stress.id in /v1/sessions block_patterns.stresses
+const SEFT_STRESS_ID_MAP = {
+  'Agriculture::Water': 'agriculture.water_security',
+  'Agriculture::Soil': 'agriculture.land_soil',
+  'Agriculture::Yield': 'agriculture.land_soil',
+  'Agriculture::Waterbodies': 'agriculture.waterbody',
+  'Agriculture::Flood': 'agriculture.flood',
+  'Livelihood::Livestock': 'livestock.fodder',
+  'Livelihood::Fishery': 'livestock.fishery_opportunity',
+  'Livelihood::Agroforestry': 'agriculture.agroforestry_opportunity',
+  'Forest_Biodiversity::Forests': 'forest.forest_degradation',
+  'Socio_economic::Socio-economic': 'socio_economic.vulnerability',
+  'Socio_economic::Health': 'socio_economic.drinking_water',
+  'Peri_urban::Land_pressure': 'peri_urban.land_pressure',
+};
+
+const getSeftMwsIdsForPattern = (category, subcategory, patternName, blockPatterns) => {
+  const stresses = blockPatterns?.stresses || [];
+  const byId = new Map(stresses.map((s) => [s.id, s.mws_ids || []]));
+  if (patternName === 'water_scarcity' && byId.has('livestock.water')) {
+    return byId.get('livestock.water');
+  }
+  const stressId = SEFT_STRESS_ID_MAP[`${category}::${subcategory}`];
+  return (stressId && byId.get(stressId)) || [];
+};
+
+const getSeftHeaders = (includeJson = false) => {
+  const headers = new Headers();
+  headers.append('X-API-Key', SEFT_API_KEY);
+  headers.append('X-User-Id', SEFT_USER_ID);
+  if (includeJson) headers.append('Content-Type', 'application/json');
+  return headers;
+};
 
 const formatCategoryLabel = (category) => category.replace(/_/g, ' ');
 
@@ -101,12 +144,178 @@ const KYLLeftSidebar = ({
   isLayerSelecting,
   showConnectivityRef,
   onVisualise,
-  visualisedPattern
+  visualisedPattern,
+  selectedLocation,
 }) => {
   const [activeTab, setActiveTab] = useState('Filters');
   const [selectedSubcategory, setSelectedSubcategory] = useState(null);
   const [openNodes, setOpenNodes] = useState({});
+  // SEFT patterns health & session state: 'idle' | 'preparing' | 'ready' | 'failed'
+  const [patternHealthStatus, setPatternHealthStatus] = useState('idle');
+  const [seftBlockPatterns, setSeftBlockPatterns] = useState(null);
+  const seftSessionIdRef = useRef(null);
+  const healthPollTimerRef = useRef(null);
+  const healthAbortRef = useRef(null);
   const toggleNode = (key) => setOpenNodes((prev) => ({ ...prev, [key]: !prev[key] }));
+
+  const clearHealthPolling = useCallback(() => {
+    if (healthPollTimerRef.current) {
+      clearTimeout(healthPollTimerRef.current);
+      healthPollTimerRef.current = null;
+    }
+    if (healthAbortRef.current) {
+      healthAbortRef.current.abort();
+      healthAbortRef.current = null;
+    }
+  }, []);
+
+  const fetchSessionById = useCallback(async (sessionId, signal) => {
+    if (!sessionId) {
+      setPatternHealthStatus('failed');
+      return;
+    }
+    try {
+      const res = await fetch(`${SEFT_API_BASE}/v1/sessions/${encodeURIComponent(sessionId)}`, {
+        method: 'GET',
+        headers: getSeftHeaders(false),
+        redirect: 'follow',
+        signal,
+      });
+      if (!res.ok) {
+        setPatternHealthStatus('failed');
+        return;
+      }
+      const data = await res.json();
+      if (data?.session_id) seftSessionIdRef.current = data.session_id;
+      const status = typeof data?.status === 'string' ? data.status.toLowerCase() : 'failed';
+
+      if (status === 'ready') {
+        setSeftBlockPatterns(data?.block_patterns ?? null);
+        setPatternHealthStatus('ready');
+      } else if (status === 'preparing') {
+        setPatternHealthStatus('preparing');
+        healthPollTimerRef.current = setTimeout(() => {
+          fetchSessionById(data?.session_id || sessionId, signal);
+        }, SEFT_POLL_MS);
+      } else {
+        setPatternHealthStatus('failed');
+      }
+    } catch (err) {
+      if (err.name === 'AbortError') return;
+      console.warn('SEFT session poll failed:', err);
+      setPatternHealthStatus('failed');
+    }
+  }, []);
+
+  const createOrResumeSeftSession = useCallback(async (signal) => {
+    try {
+      const res = await fetch(`${SEFT_API_BASE}/v1/sessions`, {
+        method: 'POST',
+        headers: getSeftHeaders(true),
+        redirect: 'follow',
+        body: JSON.stringify({
+          entity: {
+            kind: 'tehsil',
+            state: selectedLocation?.state || null,
+            district: selectedLocation?.district || null,
+            block: selectedLocation?.block || null,
+            mws_id: null,
+            waterbody_id: null,
+            village_id: null,
+            type: 'patterns',
+          },
+          language: 'en',
+        }),
+        signal,
+      });
+
+      if (!res.ok) {
+        // If /v1/sessions failed and we already have a session_id, fall back to GET /v1/sessions/{session_id}
+        if (seftSessionIdRef.current) {
+          await fetchSessionById(seftSessionIdRef.current, signal);
+        } else {
+          setPatternHealthStatus('failed');
+        }
+        return;
+      }
+
+      const data = await res.json();
+      const sessionId = data?.session_id || seftSessionIdRef.current;
+      if (sessionId) seftSessionIdRef.current = sessionId;
+      const status = typeof data?.status === 'string' ? data.status.toLowerCase() : 'preparing';
+
+      if (status === 'ready') {
+        setSeftBlockPatterns(data?.block_patterns ?? null);
+        setPatternHealthStatus('ready');
+      } else if (status === 'preparing' && sessionId) {
+        setPatternHealthStatus('preparing');
+        healthPollTimerRef.current = setTimeout(() => {
+          fetchSessionById(sessionId, signal);
+        }, SEFT_POLL_MS);
+      } else {
+        setPatternHealthStatus('failed');
+      }
+    } catch (err) {
+      if (err.name === 'AbortError') return;
+      console.warn('SEFT session creation failed:', err);
+      if (seftSessionIdRef.current) {
+        await fetchSessionById(seftSessionIdRef.current, signal);
+      } else {
+        setPatternHealthStatus('failed');
+      }
+    }
+  }, [selectedLocation?.state, selectedLocation?.district, selectedLocation?.block, fetchSessionById]);
+
+  const checkPatternsHealth = useCallback(async () => {
+    clearHealthPolling();
+    const controller = new AbortController();
+    healthAbortRef.current = controller;
+    setPatternHealthStatus('preparing');
+
+    // Mock mode while SEFT APIs are not yet hosted:
+    // simulates /health (ok) -> /v1/sessions (preparing) -> /v1/sessions/{id} (ready + block_patterns)
+    if (USE_MOCK_SEFT_API) {
+      seftSessionIdRef.current = MOCK_SEFT_SESSION_PREPARING.session_id;
+      healthPollTimerRef.current = setTimeout(() => {
+        if (controller.signal.aborted) return;
+        seftSessionIdRef.current = MOCK_SEFT_SESSION_READY.session_id;
+        setSeftBlockPatterns(MOCK_SEFT_SESSION_READY.block_patterns);
+        setPatternHealthStatus(MOCK_SEFT_SESSION_READY.status);
+      }, SEFT_MOCK_DELAY_MS);
+      return;
+    }
+
+    try {
+      // 1. /health checks whether the SEFT server is up
+      const res = await fetch(`${SEFT_API_BASE}/health`, {
+        method: 'GET',
+        headers: getSeftHeaders(false),
+        redirect: 'follow',
+        signal: controller.signal,
+      });
+      if (!res.ok) {
+        setPatternHealthStatus('failed');
+        return;
+      }
+
+      // 2. Server is running -> create session via /v1/sessions (which returns preparing / ready / failed)
+      await createOrResumeSeftSession(controller.signal);
+    } catch (err) {
+      if (err.name === 'AbortError') return;
+      console.warn('SEFT health check failed:', err);
+      setPatternHealthStatus('failed');
+    }
+  }, [clearHealthPolling, createOrResumeSeftSession]);
+
+  // Reset stored session when the selected tehsil changes
+  useEffect(() => {
+    seftSessionIdRef.current = null;
+    setSeftBlockPatterns(null);
+  }, [selectedLocation?.state, selectedLocation?.district, selectedLocation?.block]);
+
+  useEffect(() => {
+    return () => clearHealthPolling();
+  }, [clearHealthPolling]);
 
   useEffect(() => {
     setActiveTab('Filters');
@@ -124,6 +333,11 @@ const KYLLeftSidebar = ({
     setActiveTab(tab);
     setIndicatorType(null);
     setSelectedSubcategory(null);
+    if (tab === 'Patterns') {
+      checkPatternsHealth();
+    } else {
+      clearHealthPolling();
+    }
   };
 
   const isDisabled = !filtersEnabled || isFilterProcessing;
@@ -149,15 +363,17 @@ const KYLLeftSidebar = ({
   const villageReasonKey = resolveVillageReasonKey(villageFiltersDisabledReason);
 
   return (
-    <div className="w-[320px] shrink-0 bg-white rounded-xl border border-gray-100 shadow-sm flex flex-col h-full overflow-hidden">
+    <div className="relative w-[320px] shrink-0 bg-white rounded-xl border border-gray-100 shadow-sm flex flex-col h-full overflow-hidden">
 
-      {isLayerSelecting && (
+      {(isLayerSelecting || (activeTab === 'Patterns' && patternHealthStatus === 'preparing')) && (
         <div
           className="absolute inset-0 z-50 flex flex-col items-center justify-center rounded-xl gap-3"
           style={{ background: 'rgba(255,255,255,0.85)', backdropFilter: 'blur(2px)', animation: 'fadeIn 0.15s ease-in-out' }}
         >
           <div className="w-8 h-8 border-[3px] border-indigo-200 border-t-indigo-600 rounded-full animate-spin" />
-          <p className="text-xs font-semibold text-indigo-600">Adding layer to map…</p>
+          <p className="text-xs font-semibold text-indigo-600">
+            {isLayerSelecting ? 'Adding layer to map…' : 'Preparing patterns…'}
+          </p>
           <p className="text-[10px] text-gray-400">Please wait</p>
         </div>
       )}
@@ -223,10 +439,29 @@ const KYLLeftSidebar = ({
                 </p>
               )}
 
-            {activeTab === 'Patterns' && (
+            {activeTab === 'Patterns' && patternHealthStatus === 'ready' && (
               <p className="text-[11px] text-indigo-600 bg-indigo-50 px-3 py-2 rounded-lg mb-3 border border-indigo-100">
                 Select a pattern category to explore
               </p>
+            )}
+
+            {activeTab === 'Patterns' && patternHealthStatus === 'failed' && (
+              <div className="flex items-start gap-2.5 px-3 py-2.5 rounded-lg border bg-red-50 border-red-200 mb-3">
+                <AlertCircle className="w-4 h-4 mt-0.5 shrink-0 text-red-500" />
+                <div className="flex-1">
+                  <p className="text-xs font-semibold leading-snug text-red-800">Patterns service unavailable</p>
+                  <p className="text-[11px] leading-snug mt-0.5 text-red-800 opacity-80">
+                    Could not prepare patterns right now.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={checkPatternsHealth}
+                    className="mt-2 px-2.5 py-1 rounded-md bg-red-600 hover:bg-red-700 text-white text-[11px] font-semibold transition-colors"
+                  >
+                    Retry
+                  </button>
+                </div>
+              </div>
             )}
 
             {activeTab === 'Filters' ? (
@@ -267,7 +502,7 @@ const KYLLeftSidebar = ({
                   </div>
                 </div>
               ))
-            ) : (
+            ) : patternHealthStatus === 'ready' ? (
               <div className="space-y-1.5">
                 {(getAllPatternTypes?.() || []).map((category) => {
                   const isCatOpen = !!openNodes[category];
@@ -304,18 +539,26 @@ const KYLLeftSidebar = ({
 
                                 {isSubOpen && (
                                   <div className="px-3 pb-3 space-y-3">
-                                    {getPatternsForSubcategory?.(category, subcategory).map((pattern, index) => (
-                                      <KYLPatternDisplay
-                                        key={pattern.name || index}
-                                        pattern={pattern}
-                                        isDisabled={isDisabled}
-                                        isSelected={isPatternSelected?.(pattern.name, patternSelections)}
-                                        onPatternSelect={handlePatternSelection}
-                                        handlePatternRemoval={handlePatternRemoval}
-                                        onVisualise={onVisualise}
-                                        isVisualised={visualisedPattern === pattern.name}
-                                      />
-                                    ))}
+                                    {getPatternsForSubcategory?.(category, subcategory).map((pattern, index) => {
+                                      const mwsIds = getSeftMwsIdsForPattern(
+                                        category,
+                                        subcategory,
+                                        pattern.name,
+                                        seftBlockPatterns
+                                      );
+                                      return (
+                                        <KYLPatternDisplay
+                                          key={pattern.name || index}
+                                          pattern={{ ...pattern, mws_ids: mwsIds }}
+                                          isDisabled={isDisabled}
+                                          isSelected={isPatternSelected?.(pattern.name, patternSelections)}
+                                          onPatternSelect={handlePatternSelection}
+                                          handlePatternRemoval={handlePatternRemoval}
+                                          onVisualise={onVisualise}
+                                          isVisualised={visualisedPattern === pattern.name}
+                                        />
+                                      );
+                                    })}
                                   </div>
                                 )}
                               </div>
@@ -327,7 +570,7 @@ const KYLLeftSidebar = ({
                   );
                 })}
               </div>
-            )}
+            ) : null}
           </div>
         )}
 

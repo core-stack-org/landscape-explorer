@@ -1,4 +1,4 @@
-import patternsData from '../data/Patterns.json';
+import patternsData from '../data/seft_patterns.json';
 
 // Patterns.json nests category -> [{subcategory: [pattern]}]. Same idea as
 // filtersIndex: walk once here, not once per render in the sidebar.
@@ -14,8 +14,8 @@ const LEVEL_CODE = { mws: 0, village: 1 };
 export const PATTERN_VALUE_MAP = {
   soge_class: {'safe': 0},
   aquifer_class: {'Hard Rock': 0},
-  river_available: {'False': 0},
-  canal_available: {'False': 0},
+  river_available: {'False': 0, 'True': 1},
+  canal_available: {'False': 0, 'True': 1},
 };
 
 function flattenSignal(s) {
@@ -144,7 +144,7 @@ export function getFormattedSelectedPatterns(patternSelections) {
     for (const [name, selectedPattern] of Object.entries(selections || {})) {
         if (!selectedPattern) continue;
 
-        const pattern = PATTERN_BY_NAME.get(name);
+        const pattern = PATTERN_BY_NAME.get(name) || selectedPattern;
         if (pattern) result.push(pattern);
     }
 };
