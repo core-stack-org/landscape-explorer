@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { ExternalLink } from 'lucide-react';
 import { ExpandIcon } from '../../farmDetails/icons';
 import WaterbodySeasonModal from './WaterbodySeasonModal';
+import AnalyzePanel from '../analyze/AnalyzePanel';
+import { ViewPills } from '../analyze/analyzeUi';
 import {
   colorBorder, colorBorderSoft, colorSurface, colorInk, colorMuted, colorPrimaryHover,
   colorSeasonKharif, colorSeasonRabi, colorSeasonZaid,
@@ -105,7 +107,7 @@ export function LegendChip({ color, label }) {
   );
 }
 
-export default function WaterbodyTab({ waterbody }) {
+export default function WaterbodyTab({ waterbody, view = 'overview', onSelectView, analyzeScope }) {
   const [seasonModalOpen, setSeasonModalOpen] = useState(false);
   const p = waterbody?.properties ?? {};
   const uid = p.UID ?? waterbody?.id;
@@ -135,8 +137,19 @@ export default function WaterbodyTab({ waterbody }) {
   const zeroZaidYears = seasonRows.filter((r) => r.krz === 0).map((r) => r.suffix);
   const recentSeasonRows = seasonRows.slice(-4);
 
+  if (view === 'analyze') {
+    return (
+      <div className="space-y-3.5">
+        <ViewPills view={view} onSelectView={onSelectView} />
+        <AnalyzePanel kind="waterbody" entityId={uid} scope={analyzeScope} />
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-3.5">
+      <ViewPills view={view} onSelectView={onSelectView} />
+
       <div className="rounded-xl p-3.5 space-y-2.5" style={{ background: colorSurface, border: `1px solid ${colorBorder}` }}>
         <div className="flex items-center gap-2.5">
           <div className="w-11 h-11 rounded-xl flex items-center justify-center flex-shrink-0" style={{ background: '#E0F3F8' }}>

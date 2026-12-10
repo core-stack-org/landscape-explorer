@@ -280,22 +280,21 @@ const KYLDashboardPage = () => {
       return;
     }
 
-      // If the currently highlighted MWS was removed,
-      // highlight another remaining MWS
-      if (highlightMWS === uid) {
-        const nextUid = updated[updated.length - 1];
-        setHighlightMWS(nextUid);
+    // If the currently highlighted MWS was removed,
+    // highlight another remaining MWS
+    if (highlightMWS === uid) {
+      const nextUid = updated[updated.length - 1];
+      setHighlightMWS(nextUid);
 
-        const nextFeature = mwsLayerRef.current
-          ?.getSource()
-          ?.getFeatures()
-          ?.find(
-            (feature) => feature.get("uid") === nextUid
-          );
+      const nextFeature = mwsLayerRef.current
+        ?.getSource()
+        ?.getFeatures()
+        ?.find(
+          (feature) => feature.get("uid") === nextUid
+        );
 
-        if (nextFeature) {
-          setSelectedMWSProfile(nextFeature.getProperties());
-        }
+      if (nextFeature) {
+        setSelectedMWSProfile(nextFeature.getProperties());
       }
     }
   };
@@ -2787,11 +2786,12 @@ const KYLDashboardPage = () => {
 
   return (
     <div className="h-screen bg-white flex flex-col overflow-hidden">
-      <div className="shrink-0 bg-white border-b border-gray-100">
+      <div className="ui-scaled shrink-0 bg-white border-b border-gray-100">
         <LandingNavbar />
       </div>
       <div className="flex flex-1 min-h-0 p-4 gap-4">
         {/* Left Sidebar */}
+        <div className="ui-scaled shrink-0 h-full">
         <KYLLeftSidebar
           key={sidebarResetKey}
           indicatorType={indicatorType}
@@ -2827,6 +2827,7 @@ const KYLDashboardPage = () => {
           onVisualise={handleVisualisePattern}
           visualisedPattern={visualisedPattern}
         />
+        </div>
 
         {/* Map Container */}
         <div className="relative flex-1 min-w-0 h-full flex flex-col">

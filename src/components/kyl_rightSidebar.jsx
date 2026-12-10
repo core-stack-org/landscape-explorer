@@ -8,12 +8,14 @@ import VectorLayer from "ol/layer/Vector";
 import VectorSource from "ol/source/Vector";
 import { useNavigate } from "react-router-dom";
 import React,{useEffect} from "react";
+import ReactDOM from "react-dom";
 import { ArrowLeft, Loader2, Table, FileText, FileSpreadsheet, X, ChevronRight, CheckCircle2,Layers3,Users } from 'lucide-react';
 import KYLMWSProfilePanel from "./kyl_MWSProfilePanel.jsx";
 import KYLWaterbodyPanel from "./kyl_waterbodypanel.jsx";
 import ScopePanel from "./rightSidebar/ScopePanel.jsx";
 import RightSidebar from "./rightSidebar/RightSidebar.jsx";
-import { mapHitsAtom, activeTabAtom } from "./rightSidebar/atoms.js";
+import { mapHitsAtom, activeTabAtom, panelViewAtom, askChatAtom } from "./rightSidebar/atoms.js";
+import AskCoreStackChat from "./rightSidebar/analyze/AskCoreStackChat.jsx";
 import { trackEvent } from "../services/analytics.js";
 import { useRecoilState, useRecoilValue, useSetRecoilState } from "recoil";
 import jsPDF from 'jspdf';
@@ -1767,7 +1769,10 @@ const sheet5Count =
       }))
     : mwsData;
 
-    return (
+    // Portalled to the body: the sidebar is zoomed (ui-scaled) and
+    // scrolls, and a full-screen overlay cannot size itself to the viewport
+    // from inside either.
+    return ReactDOM.createPortal(
       <div
         className="fixed inset-0 bg-black/60 backdrop-blur-[2px] flex items-center justify-center z-50"
         onClick={() => setShowSelectionPopup(false)}
@@ -2130,7 +2135,8 @@ const sheet5Count =
             </button>
           </div>
         </div>
-      </div>
+      </div>,
+      document.body,
     );
   };
 
@@ -2170,6 +2176,8 @@ const sheet5Count =
   const mapHits = useRecoilValue(mapHitsAtom);
   const setMapHits = useSetRecoilState(mapHitsAtom);
   const [activeTab, setActiveTab] = useRecoilState(activeTabAtom);
+  const [panelView, setPanelView] = useRecoilState(panelViewAtom);
+  const [askChat, setAskChat] = useRecoilState(askChatAtom);
 
   const clearDetail = () => {
     setMapHits((prev) => ({ ...prev, mws: null, village: null, farm: null, waterbody: null, plan: null, steward: null }));
@@ -2269,8 +2277,32 @@ const sheet5Count =
     mwsUid: mapHits.mws?.uid ?? null,
   };
 
+  // Both the pill and the chat carry the entity they belong to, so a different
+  // one starts on Overview with the chat closed without an effect to reset
+  // them. The analyse run itself is kept per entity in analyzeSessionsAtom, so
+  // switching away and back shows it again.
+  const mwsUid = mapHits.mws?.uid ?? null;
+  const waterbodyUid = mapHits.waterbody?.id ?? null;
+  const analyzeScope = { state: state?.label, district: district?.label, block: block?.label };
+  const viewFor = (tab, id) => (
+    id != null && String(panelView[tab]?.id) === String(id) ? panelView[tab].view : 'overview'
+  );
+  const selectView = (tab, id) => (view) => setPanelView((prev) => ({ ...prev, [tab]: { id, view } }));
+  // The Analyze view, and so its chat, only exists while exactly one MWS is
+  // selected; selecting another closes the chat and narrows the sidebar again.
+  const singleMwsSelected = (manualSelectedMWS ?? []).length === 1;
+  const chatOpen = askChat.open
+    && mwsUid != null
+    && singleMwsSelected
+    && String(askChat.mwsId) === String(mwsUid);
+
   const mwsBundle = {
     record: mwsRecord,
+    view: viewFor('mws', mwsUid),
+    onSelectView: selectView('mws', mwsUid),
+    analyzeScope,
+    chatOpen,
+    onOpenChat: () => setAskChat({ mwsId: mwsUid, open: true }),
       appliedStressPatterns,
     selectedMws: manualSelectedMWS ?? [],
     intersectingVillages: displayVillages,
@@ -2283,6 +2315,12 @@ const sheet5Count =
     onViewSelection: () => setShowSelectionPopup(true),
     onViewTable: () => setShowSelectionPopup(true),
     buildVillageReportUrl,
+  };
+
+  const waterbodyPanelBundle = {
+    view: viewFor('waterbody', waterbodyUid),
+    onSelectView: selectView('waterbody', waterbodyUid),
+    analyzeScope,
   };
 
   const farmBundle = {
@@ -2304,13 +2342,27 @@ const sheet5Count =
     buildVillageReportUrl,
     onBackToList: handleBackToVillageList,
     selectedMwsCount: allSelectedMWSIds.length,
+    view: viewFor('village', mapHits.village?.id ?? null),
+    onSelectView: selectView('village', mapHits.village?.id ?? null),
+    analyzeScope,
   };
 
   const layersOn = { mws: true, village: true, farm: showFarmBoundaries, waterbody: showWB, plan: showPlans, steward: showStewards };
 
 
+  // Opening the chat widens the whole sidebar area and puts the chat beside the
+  // panel, rather than covering it — the answers are meant to be read against
+  // the analysis they came from.
   return (
-    <div className="w-[360px] shrink-0 h-full flex flex-col gap-2 overflow-y-auto pr-1 custom-scrollbar">
+    <div className={`${chatOpen ? 'w-[720px]' : 'w-[360px]'} ui-scaled shrink-0 h-full flex gap-2`}>
+      {chatOpen && (
+        <AskCoreStackChat
+          mwsId={mwsUid}
+          scope={analyzeScope}
+          onClose={() => setAskChat({ mwsId: null, open: false })}
+        />
+      )}
+      <div className="w-[360px] shrink-0 h-full flex flex-col gap-2 overflow-y-auto pr-1 custom-scrollbar">
       <SelectionPopup />
       <RightSidebar
         hits={mapHits}
@@ -2323,9 +2375,11 @@ const sheet5Count =
         mws={mwsBundle}
         village={villageBundle}
         villageList={villageListBundle}
+        waterbodyPanel={waterbodyPanelBundle}
         farm={farmBundle}
         ctx={ctx}
       />
+      </div>
     </div>
   );
 };
