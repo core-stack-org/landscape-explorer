@@ -18,7 +18,7 @@ function inline(text, keyPrefix) {
     }
     if (/^`.+`$/.test(part)) {
       return (
-        <code key={key} className="px-1 rounded text-[11px]" style={{ background: colorTrack }}>
+        <code key={key} className="px-1 rounded text-[10px]" style={{ background: colorTrack }}>
           {part.slice(1, -1)}
         </code>
       );
@@ -96,7 +96,7 @@ function parseBlocks(text) {
   return blocks;
 }
 
-export default function Markdown({ text, size = 12 }) {
+export default function Markdown({ text, size = 11 }) {
   if (!text) return null;
   const blocks = parseBlocks(text);
 

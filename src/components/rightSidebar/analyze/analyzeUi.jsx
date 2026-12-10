@@ -27,7 +27,7 @@ export function Section({ title, count, action, children, tone }) {
     <section className="rounded-xl p-3.5" style={{ background: tone || colorSurface, border: `1px solid ${colorBorder}` }}>
       {(title || action) && (
         <div className="flex items-center justify-between gap-2 mb-2">
-          <h3 className="text-[11px] font-semibold uppercase tracking-wide" style={{ color: colorMuted }}>
+          <h3 className="text-[10px] font-semibold uppercase tracking-wide" style={{ color: colorMuted }}>
             {title}{count !== undefined && <span> · {count}</span>}
           </h3>
           {action}
@@ -43,7 +43,7 @@ export function BandPill({ band }) {
   const style = BANDS[key];
   if (!style) return null;
   return (
-    <span className="text-[10px] font-semibold uppercase tracking-wide px-1.5 py-0.5 rounded-full flex-shrink-0" style={{ background: style.bg, color: style.fg }}>
+    <span className="text-[9px] font-semibold uppercase tracking-wide px-1.5 py-0.5 rounded-full flex-shrink-0" style={{ background: style.bg, color: style.fg }}>
       {style.label}
     </span>
   );
@@ -53,7 +53,7 @@ export function SeverityPill({ severity }) {
   if (!severity) return null;
   const style = SEVERITIES[String(severity).toLowerCase()] || { bg: colorTrack, fg: colorMuted };
   return (
-    <span className="text-[10px] font-semibold uppercase tracking-wide px-1.5 py-0.5 rounded-full flex-shrink-0" style={{ background: style.bg, color: style.fg }}>
+    <span className="text-[9px] font-semibold uppercase tracking-wide px-1.5 py-0.5 rounded-full flex-shrink-0" style={{ background: style.bg, color: style.fg }}>
       {severity}
     </span>
   );
@@ -75,7 +75,7 @@ export function ViewPills({ view, onSelectView }) {
             key={item.key}
             type="button"
             onClick={() => onSelectView(item.key)}
-            className="flex-1 text-[12px] font-semibold py-1.5 rounded-full"
+            className="flex-1 text-[11px] font-semibold py-1.5 rounded-full"
             style={active
               ? { background: colorSurface, color: colorPrimaryHover, boxShadow: '0 1px 2px rgba(51, 46, 74, 0.08)' }
               : { color: colorMuted }}
@@ -109,7 +109,7 @@ export function Collapsible({ header, open, onToggle, children, highlight }) {
 
 export function MiniLabel({ children }) {
   return (
-    <div className="text-[10px] font-semibold uppercase tracking-wide" style={{ color: colorMuted }}>{children}</div>
+    <div className="text-[9px] font-semibold uppercase tracking-wide" style={{ color: colorMuted }}>{children}</div>
   );
 }
 
@@ -119,7 +119,7 @@ export function PrimaryButton({ onClick, disabled, children, icon: Icon }) {
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className="w-full flex items-center justify-center gap-2 py-2.5 rounded-lg text-[13px] font-semibold"
+      className="w-full flex items-center justify-center gap-2 py-2.5 rounded-lg text-[12px] font-semibold"
       style={{
         background: disabled ? colorTrack : colorPrimaryHover,
         color: disabled ? colorMuted : '#FFFFFF',
@@ -138,7 +138,7 @@ export function GhostButton({ onClick, disabled, children, icon: Icon }) {
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className="flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[12px] font-semibold"
+      className="flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold"
       style={{ border: `1px solid ${colorBorder}`, color: disabled ? colorMuted : colorPrimaryHover }}
     >
       {Icon && <Icon size={13} />}

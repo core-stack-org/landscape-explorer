@@ -25,7 +25,7 @@ function byId(items) {
 function ShowMore({ hidden, expanded, onToggle, noun }) {
   if (hidden <= 0) return null;
   return (
-    <button type="button" onClick={onToggle} className="text-[12px] font-semibold" style={{ color: colorPrimaryHover }}>
+    <button type="button" onClick={onToggle} className="text-[11px] font-semibold" style={{ color: colorPrimaryHover }}>
       {expanded ? 'Show fewer' : `Show the other ${hidden} ${noun}`}
     </button>
   );
@@ -34,7 +34,7 @@ function ShowMore({ hidden, expanded, onToggle, noun }) {
 function Caution({ text }) {
   if (!text) return null;
   return (
-    <div className="flex items-start gap-1.5 text-[11px] rounded-md p-2" style={{ background: '#FEF3C7', color: '#92400E' }}>
+    <div className="flex items-start gap-1.5 text-[10px] rounded-md p-2" style={{ background: '#FEF3C7', color: '#92400E' }}>
       <AlertTriangle size={12} className="flex-shrink-0 mt-0.5" aria-hidden="true" />
       <span>{text}</span>
     </div>
@@ -48,7 +48,7 @@ function NameList({ label, names }) {
       <MiniLabel>{label}</MiniLabel>
       <ul className="space-y-0.5">
         {names.map((name) => (
-          <li key={name} className="text-[11px] flex items-start gap-1.5" style={{ color: colorInk }}>
+          <li key={name} className="text-[10px] flex items-start gap-1.5" style={{ color: colorInk }}>
             <span aria-hidden="true" style={{ color: colorPrimary }}>•</span>
             <span>{name}</span>
           </li>
@@ -75,8 +75,8 @@ function StatRow({ stats }) {
     <div className="flex gap-2 mb-2.5">
       {shown.map((stat) => (
         <div key={stat.label} className="flex-1 min-w-0 rounded-lg px-2.5 py-2" style={{ background: colorTrack }}>
-          <div className="text-[10px] font-semibold uppercase tracking-wide" style={{ color: colorMuted }}>{stat.label}</div>
-          <div className="text-[13px] font-bold truncate" style={{ color: colorInk }}>{stat.value}</div>
+          <div className="text-[9px] font-semibold uppercase tracking-wide" style={{ color: colorMuted }}>{stat.label}</div>
+          <div className="text-[12px] font-bold truncate" style={{ color: colorInk }}>{stat.value}</div>
         </div>
       ))}
     </div>
@@ -122,21 +122,21 @@ export function PlaceSummary({ analysis }) {
     <Section title="What the rules were run on">
       {waterbody?.type_label && (
         <div className="flex items-baseline gap-1.5 flex-wrap mb-1.5">
-          <span className="text-[13px] font-bold" style={{ color: colorInk }}>{waterbody.type_label}</span>
+          <span className="text-[12px] font-bold" style={{ color: colorInk }}>{waterbody.type_label}</span>
           {waterbody.home_mws && (
-            <span className="text-[11px]" style={{ color: colorMuted }}>in micro-watershed {waterbody.home_mws}</span>
+            <span className="text-[10px]" style={{ color: colorMuted }}>in micro-watershed {waterbody.home_mws}</span>
           )}
         </div>
       )}
 
       {analysis.intro_note && (
-        <p className="text-[12px] mb-2.5" style={{ color: colorInk, lineHeight: 1.55 }}>{analysis.intro_note}</p>
+        <p className="text-[11px] mb-2.5" style={{ color: colorInk, lineHeight: 1.55 }}>{analysis.intro_note}</p>
       )}
 
       <StatRow stats={entityStats(analysis)} />
 
       {waterbody?.type_description && (
-        <p className="text-[11px] mb-2.5" style={{ color: colorMuted }}>{waterbody.type_description}</p>
+        <p className="text-[10px] mb-2.5" style={{ color: colorMuted }}>{waterbody.type_description}</p>
       )}
 
       {roles.length > 0 && (
@@ -144,7 +144,7 @@ export function PlaceSummary({ analysis }) {
           <MiniLabel>What its water is used for</MiniLabel>
           <div className="flex flex-wrap gap-1.5">
             {roles.map(([role, weight]) => (
-              <span key={role} className="text-[10px] px-2 py-1 rounded-full" style={{ background: colorBorderSoft, color: colorInk }}>
+              <span key={role} className="text-[9px] px-2 py-1 rounded-full" style={{ background: colorBorderSoft, color: colorInk }}>
                 {ROLE_LABELS[role] || role} · {Math.round(Number(weight) * 100)}%
               </span>
             ))}
@@ -153,12 +153,15 @@ export function PlaceSummary({ analysis }) {
       )}
 
       {contextKeys.length > 0 && (
-        <div className="flex flex-wrap gap-1.5">
-          {contextKeys.map((key) => (
-            <span key={key} className="text-[10px] px-2 py-1 rounded-full" style={{ background: colorBorderSoft, color: colorInk }}>
-              <span style={{ color: colorMuted }}>{CONTEXT_LABELS[key]}: </span>{context[key]}
-            </span>
-          ))}
+        <div className="space-y-1">
+          <MiniLabel>Context</MiniLabel>
+          <div className="flex flex-wrap gap-1.5">
+            {contextKeys.map((key) => (
+              <span key={key} className="text-[9px] px-2 py-1 rounded-full" style={{ background: colorBorderSoft, color: colorInk }}>
+                <span style={{ color: colorMuted }}>{CONTEXT_LABELS[key]}: </span>{context[key]}
+              </span>
+            ))}
+          </div>
         </div>
       )}
     </Section>
@@ -169,7 +172,7 @@ function PatternCard({ pattern, interventions, schemes, changed }) {
   return (
     <div className="rounded-lg p-2.5 space-y-2" style={{ background: colorTrack }}>
       <div className="flex items-center gap-1.5 flex-wrap">
-        <span className="text-[12px] font-semibold" style={{ color: colorInk }}>{pattern.label}</span>
+        <span className="text-[11px] font-semibold" style={{ color: colorInk }}>{pattern.label}</span>
         <SeverityPill severity={pattern.severity} />
         <BandPill band={pattern.band} />
         {changed && (
@@ -179,7 +182,7 @@ function PatternCard({ pattern, interventions, schemes, changed }) {
         )}
       </div>
       {pattern.public_note && (
-        <p className="text-[11px]" style={{ color: colorInk, lineHeight: 1.5 }}>{pattern.public_note}</p>
+        <p className="text-[10px]" style={{ color: colorInk, lineHeight: 1.5 }}>{pattern.public_note}</p>
       )}
       <NameList
         label="What helps"
@@ -196,7 +199,7 @@ function PatternCard({ pattern, interventions, schemes, changed }) {
 function NotFoundNote({ patterns }) {
   if (!patterns.length) return null;
   return (
-    <p className="text-[11px]" style={{ color: colorMuted }}>
+    <p className="text-[10px]" style={{ color: colorMuted }}>
       {patterns.length} further {patterns.length === 1 ? 'check was' : 'checks were'} run and not found: {patterns.map((p) => p.label).join(', ')}.
     </p>
   );
@@ -223,7 +226,7 @@ export function StressesSection({ analysis, changedPatternIds, highlightPatternI
     return (
       <Section title="Observed stresses" count={triggered.length || undefined}>
         {triggered.length === 0 ? (
-          <p className="text-[12px] mb-2" style={{ color: colorMuted }}>
+          <p className="text-[11px] mb-2" style={{ color: colorMuted }}>
             The rules found no stress here. Answering the questions below can still change that.
           </p>
         ) : (
@@ -263,7 +266,7 @@ export function StressesSection({ analysis, changedPatternIds, highlightPatternI
               header={
                 <span className="block min-w-0">
                   <span className="flex items-center gap-1.5 flex-wrap">
-                    <span className="text-[12px] font-bold" style={{ color: colorInk }}>{group.label}</span>
+                    <span className="text-[11px] font-bold" style={{ color: colorInk }}>{group.label}</span>
                     <BandPill band={group.band} />
                     {changed && (
                       <span className="text-[9px] font-semibold uppercase px-1.5 rounded-full" style={{ background: colorPrimaryLight, color: colorPrimaryHover }}>
@@ -271,7 +274,7 @@ export function StressesSection({ analysis, changedPatternIds, highlightPatternI
                       </span>
                     )}
                   </span>
-                  <span className="block text-[11px]" style={{ color: colorMuted }}>
+                  <span className="block text-[10px]" style={{ color: colorMuted }}>
                     {triggered.length} of {groupPatterns.length} checks triggered
                   </span>
                 </span>
@@ -302,7 +305,6 @@ export function QuestionsSection({ analysis, changed, pending, error, includeLlm
   const [showAll, setShowAll] = useState(false);
 
   const patterns = byId(analysis.patterns);
-  const answeredCount = questions.filter((q) => q.answered_option_id).length;
   const pendingAnswers = useMemo(
     () => Object.fromEntries(
       Object.entries(selections).filter(([id, option]) => {
@@ -325,17 +327,18 @@ export function QuestionsSection({ analysis, changed, pending, error, includeLlm
 
   return (
     <Section title="Questions" count={questions.length}>
-      <p className="text-[12px] mb-2.5" style={{ color: colorMuted }}>
-        Answered {answeredCount} of {questions.length}. What you know about this place sharpens the result — the rules are run again with your answers.
-        {hasTypeQuestions && ' Saying what this waterbody is can change the rest of the list, so new questions may appear.'}
-      </p>
+      {hasTypeQuestions && (
+        <p className="text-[11px] mb-2.5" style={{ color: colorMuted }}>
+          Saying what this waterbody is can change the rest of the list, so new questions may appear.
+        </p>
+      )}
 
       <div className="space-y-2.5">
         {visible.map((question) => {
           const chosen = selections[question.id] ?? question.answered_option_id ?? null;
           return (
             <fieldset key={question.id} className="rounded-lg p-2.5" style={{ border: `1px solid ${colorBorderSoft}`, background: colorSurface }}>
-              <legend className="text-[12px] font-semibold px-1" style={{ color: colorInk }}>
+              <legend className="text-[11px] font-semibold px-1" style={{ color: colorInk }}>
                 {question.text}
                 {question.priority === 'must' && (
                   <span className="ml-1.5 text-[9px] font-semibold uppercase px-1.5 rounded-full align-middle" style={{ background: colorPrimaryLight, color: colorPrimaryHover }}>
@@ -345,7 +348,7 @@ export function QuestionsSection({ analysis, changed, pending, error, includeLlm
               </legend>
               <div className="space-y-1 mt-1.5">
                 {question.options.map((option) => (
-                  <label key={option.id} className="flex items-start gap-2 text-[12px] cursor-pointer" style={{ color: colorInk }}>
+                  <label key={option.id} className="flex items-start gap-2 text-[11px] cursor-pointer" style={{ color: colorInk }}>
                     <input
                       type="radio"
                       name={question.id}
@@ -383,20 +386,20 @@ export function QuestionsSection({ analysis, changed, pending, error, includeLlm
         </PrimaryButton>
 
         {pending && includeLlmOpinion && (
-          <p className="text-[11px]" style={{ color: colorMuted }}>
+          <p className="text-[10px]" style={{ color: colorMuted }}>
             The AI opinion is being rewritten too, so this takes up to a minute.
           </p>
         )}
 
         {error && (
-          <p className="text-[11px]" style={{ color: colorBad }}>{error}</p>
+          <p className="text-[10px]" style={{ color: colorBad }}>{error}</p>
         )}
 
         {!pending && changed?.length > 0 && (
           <div className="rounded-lg p-2.5 space-y-1" style={{ background: colorPrimaryLight }}>
             <MiniLabel>What your answers changed</MiniLabel>
             {changed.map((change) => (
-              <p key={change.pattern_id} className="text-[11px]" style={{ color: colorInk }}>
+              <p key={change.pattern_id} className="text-[10px]" style={{ color: colorInk }}>
                 <span className="font-semibold">{patterns.get(change.pattern_id)?.label || change.pattern_id}</span>
                 {': '}
                 {change.status_before} → {change.status_after}
@@ -411,33 +414,19 @@ export function QuestionsSection({ analysis, changed, pending, error, includeLlm
 }
 
 export function InterventionsSection({ analysis }) {
-  const [suitedOnly, setSuitedOnly] = useState(true);
   const [expanded, setExpanded] = useState(false);
   const [openId, setOpenId] = useState(null);
 
-  const all = analysis.interventions || [];
   const schemes = byId(analysis.schemes);
-  const suited = all.filter((item) => item.fit === 'suited');
-  const list = suitedOnly ? suited : all;
+  // Only the options the rules judged suited to this place; "possible" ones are
+  // not shown.
+  const list = (analysis.interventions || []).filter((item) => item.fit === 'suited');
   const visible = expanded ? list : list.slice(0, INITIAL_VISIBLE);
 
-  if (!all.length) return null;
+  if (!list.length) return null;
 
   return (
-    <Section
-      title="What can be done"
-      count={list.length}
-      action={
-        <button
-          type="button"
-          onClick={() => { setSuitedOnly(!suitedOnly); setExpanded(false); }}
-          className="text-[12px] font-semibold"
-          style={{ color: colorPrimaryHover }}
-        >
-          {suitedOnly ? `Show all ${all.length}` : `Suited only (${suited.length})`}
-        </button>
-      }
-    >
+    <Section title="What can be done" count={list.length}>
       <div className="space-y-2">
         {visible.map((item) => (
           <Collapsible
@@ -446,22 +435,12 @@ export function InterventionsSection({ analysis }) {
             onToggle={() => setOpenId(openId === item.id ? null : item.id)}
             header={
               <span className="min-w-0 block">
-                <span className="flex items-center gap-1.5 flex-wrap">
-                  <span className="text-[12px] font-semibold" style={{ color: colorInk }}>{item.name}</span>
-                  <span
-                    className="text-[9px] font-semibold uppercase px-1.5 rounded-full"
-                    style={item.fit === 'suited'
-                      ? { background: colorPrimaryHover, color: '#FFFFFF' }
-                      : { background: colorTrack, color: colorMuted }}
-                  >
-                    {item.fit}
-                  </span>
-                </span>
-                <span className="block text-[11px]" style={{ color: colorMuted }}>{item.category}{item.where ? ` · ${item.where}` : ''}</span>
+                <span className="text-[11px] font-semibold block" style={{ color: colorInk }}>{item.name}</span>
+                <span className="block text-[10px]" style={{ color: colorMuted }}>{item.category}{item.where ? ` · ${item.where}` : ''}</span>
               </span>
             }
           >
-            <p className="text-[11px]" style={{ color: colorInk, lineHeight: 1.5 }}>{item.what}</p>
+            <p className="text-[10px]" style={{ color: colorInk, lineHeight: 1.5 }}>{item.what}</p>
             <Caution text={item.caution} />
             <NameList
               label="Can be funded by"
@@ -491,14 +470,14 @@ export function SchemesSection({ analysis }) {
         {visible.map((scheme) => (
           <div key={scheme.id} className="rounded-lg p-2.5 space-y-1.5" style={{ border: `1px solid ${colorBorderSoft}` }}>
             <div className="flex items-start gap-2">
-              <span className="text-[12px] font-semibold flex-1" style={{ color: colorInk }}>{scheme.name}</span>
+              <span className="text-[11px] font-semibold flex-1" style={{ color: colorInk }}>{scheme.name}</span>
               {scheme.level && (
                 <span className="text-[9px] font-semibold uppercase px-1.5 py-0.5 rounded-full flex-shrink-0" style={{ background: colorBorderSoft, color: colorInk }}>
                   {scheme.level}
                 </span>
               )}
             </div>
-            {scheme.status && <p className="text-[11px]" style={{ color: colorMuted }}>{scheme.status}</p>}
+            {scheme.status && <p className="text-[10px]" style={{ color: colorMuted }}>{scheme.status}</p>}
             <Caution text={scheme.caution} />
           </div>
         ))}
@@ -511,6 +490,14 @@ export function SchemesSection({ analysis }) {
   );
 }
 
+// "Claude (claude-haiku-5-5)" from the provider and model the service reports.
+// Either field can be missing, so the credit degrades to whichever is present.
+function modelCredit({ provider, model }) {
+  const name = provider ? provider.charAt(0).toUpperCase() + provider.slice(1) : null;
+  if (name && model) return `${name} (${model})`;
+  return name || model || null;
+}
+
 export function LlmOpinionSection({ analysis }) {
   const [openKey, setOpenKey] = useState('seft_review');
   const opinion = analysis.llm_opinion;
@@ -518,8 +505,8 @@ export function LlmOpinionSection({ analysis }) {
   if (analysis.llm_opinion_error) {
     return (
       <Section title="LLM opinion">
-        <p className="text-[12px]" style={{ color: colorBad }}>{analysis.llm_opinion_error}</p>
-        <p className="text-[11px] mt-1" style={{ color: colorMuted }}>
+        <p className="text-[11px]" style={{ color: colorBad }}>{analysis.llm_opinion_error}</p>
+        <p className="text-[10px] mt-1" style={{ color: colorMuted }}>
           The rules above ran fine. Answering a question re-runs the opinion as well, so it may succeed then.
         </p>
       </Section>
@@ -535,8 +522,8 @@ export function LlmOpinionSection({ analysis }) {
 
   return (
     <Section title="LLM opinion">
-      <p className="text-[11px] mb-2.5" style={{ color: colorMuted }}>
-        A second view, written by {opinion.model || opinion.provider}. The rules above stay the source of truth.
+      <p className="text-[10px] mb-2.5" style={{ color: colorMuted }}>
+        A second opinion on the CoRE Stack landscape diagnosis{modelCredit(opinion) && `, written by ${modelCredit(opinion)}`}.
       </p>
       <div className="space-y-2">
         {blocks.map((block) => (
@@ -547,11 +534,11 @@ export function LlmOpinionSection({ analysis }) {
             header={
               <span className="flex items-center gap-1.5">
                 <Sparkles size={13} style={{ color: colorPrimary }} aria-hidden="true" />
-                <span className="text-[12px] font-semibold" style={{ color: colorInk }}>{block.title}</span>
+                <span className="text-[11px] font-semibold" style={{ color: colorInk }}>{block.title}</span>
               </span>
             }
           >
-            <Markdown text={block.text} size={11} />
+            <Markdown text={block.text} size={10} />
           </Collapsible>
         ))}
       </div>
@@ -562,10 +549,10 @@ export function LlmOpinionSection({ analysis }) {
 export function AnalysisFooter({ analysis, onStartOver }) {
   return (
     <div className="flex items-center justify-between gap-2 pt-1">
-      <span className="text-[10px]" style={{ color: colorMuted }}>
+      <span className="text-[9px]" style={{ color: colorMuted }}>
         SEFT {analysis.versions?.library} · knowledge {analysis.versions?.knowledge}
       </span>
-      <button type="button" onClick={onStartOver} className="text-[12px] font-semibold" style={{ color: colorPrimaryHover }}>
+      <button type="button" onClick={onStartOver} className="text-[11px] font-semibold" style={{ color: colorPrimaryHover }}>
         Start over
       </button>
     </div>

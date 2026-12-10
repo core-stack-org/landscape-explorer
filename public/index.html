@@ -4,7 +4,10 @@
     <meta charset="utf-8" />
     <link rel="icon" href="%PUBLIC_URL%/favicon.ico" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#000000" />
+    <!-- The app is light-only. Declaring the scheme stops Chrome/Edge auto dark
+         theme from re-tinting every colour when the OS is in dark mode. -->
+    <meta name="color-scheme" content="light" />
+    <meta name="theme-color" content="#F7F7FA" />
     <meta
       name="description"
       content="Web site created using create-react-app"

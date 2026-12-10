@@ -133,6 +133,8 @@ it('renders the analysis: stresses, questions, interventions, schemes and the op
   expect(screen.getByText('Village crop-water budgeting and water security plans')).toBeTruthy();
   expect(screen.getByText('VB-G RAM G - natural resource management works')).toBeTruthy();
   expect(screen.getByText('Does the AI agree with the rules?')).toBeTruthy();
+  // The opinion is credited to the provider and the exact model behind it.
+  expect(screen.getByText(/A second opinion on the CoRE Stack landscape diagnosis, written by Gemini \(gemini-3\.5-flash-lite\)/)).toBeTruthy();
   expect(screen.getByText('Ask CoRE Stack')).toBeTruthy();
   // Nothing is submittable until an answer is picked.
   expect(screen.getByText('Pick an answer to re-run')).toBeTruthy();
@@ -251,8 +253,16 @@ it('renders a waterbody analysis, whose patterns arrive flat with no stress grou
   // Roles: only the ones above zero.
   expect(screen.getByText('Drought protection · 50%')).toBeTruthy();
   expect(screen.queryByText(/Fishery/)).toBeNull();
+  // The context variables sit under their own label, below the roles.
+  expect(screen.getByText('Context')).toBeTruthy();
+  expect(screen.getByText('Rainfall:')).toBeTruthy();
+  expect(screen.getByText('Alluvium')).toBeTruthy();
   // Type questions warn that the rest of the list can change.
   expect(screen.getByText(/Saying what this waterbody is can change the rest of the list/)).toBeTruthy();
+  // Its only intervention is a "possible" fit, so "What can be done" has nothing
+  // to offer and hides. The stress card still names it under "What helps".
+  expect(screen.queryByText('What can be done')).toBeNull();
+  expect(screen.getByText('Repairing bunds, sluices and waste weirs')).toBeTruthy();
 });
 
 it('hides the chat for a waterbody, which the service cannot answer questions about', () => {
@@ -365,7 +375,7 @@ it('renders a village analysis from its own fields: development, services and th
   // Services further away than their limit are flagged.
   expect(screen.getByText('Distance to services')).toBeTruthy();
   expect(screen.getByText(/2 of 3 are further away than they should be/)).toBeTruthy();
-  expect(screen.getByText('· over 3 km')).toBeTruthy();
+  expect(screen.getByText('36.2 km')).toBeTruthy();
   expect(screen.getByText('Goats · 14')).toBeTruthy();
 });
 
