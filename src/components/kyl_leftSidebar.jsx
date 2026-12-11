@@ -2,9 +2,29 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import KYLIndicatorFilter from './kyl_indicatorFilter';
 import KYLPatternDisplay from './kyl_patternDisplay';
-import { ChevronRight, ArrowLeft, AlertCircle, WifiOff, FileX, Loader2, X } from 'lucide-react';
+import { ChevronRight, ChevronDown, ArrowLeft, AlertCircle, WifiOff, FileX, Loader2, X } from 'lucide-react';
 
-import { getFiltersByCategory, CATEGORIES_BY_SECTION } from '../components/utils/filtersIndex.js';
+import { getFiltersByCategory, CATEGORIES_BY_SECTION, FILTER_BY_NAME } from '../components/utils/filtersIndex.js';
+
+const NAMESPACE_TO_SECTION = {
+  MWS: 'Micro watershed',
+  Village: 'Village',
+  Waterbody: 'Waterbody',
+};
+
+const formatCategoryLabel = (category) => category.replace(/_/g, ' ');
+
+const FILTER_SECTION_ORDER = ['Micro watershed', 'Village', 'Waterbody'];
+const FILTER_SECTION_DISPLAY = {
+  'Micro watershed': 'Micro-watershed',
+  Village: 'Village',
+  Waterbody: 'Waterbody',
+};
+const ORDERED_FILTER_SECTIONS = [...CATEGORIES_BY_SECTION].sort(([a], [b]) => {
+  const ia = FILTER_SECTION_ORDER.indexOf(a);
+  const ib = FILTER_SECTION_ORDER.indexOf(b);
+  return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
+});
 
 const DISABLED_REASON_META = {
   not_found: {
@@ -99,10 +119,14 @@ const KYLLeftSidebar = ({
   isPatternSelected,
   isFilterProcessing,
   isLayerSelecting,
-  showConnectivityRef,
+  showConnectivityRef
 }) => {
   const [activeTab, setActiveTab] = useState('Filters');
   const [selectedSubcategory, setSelectedSubcategory] = useState(null);
+  const [activeFilterSection, setActiveFilterSection] = useState(
+    ORDERED_FILTER_SECTIONS[0]?.[0] || 'Micro watershed'
+  );
+  const [openFilterCats, setOpenFilterCats] = useState({});
   const [activeInfo, setActiveInfo] = useState(null); // { filter, anchorEl }
   const [popoverPos, setPopoverPos] = useState(null); // { top, left, arrowTop }
   const sidebarRef = useRef(null);
@@ -113,6 +137,12 @@ const KYLLeftSidebar = ({
     setActiveInfo(null);
     setPopoverPos(null);
   }, []);
+
+  const toggleFilterCategory = (section, category) => {
+    const key = `${section}::${category}`;
+    setOpenFilterCats((prev) => ({ ...prev, [key]: !prev[key] }));
+    closeInfo();
+  };
 
   const updatePopoverPosition = useCallback((anchorEl) => {
     if (!anchorEl || !sidebarRef.current) return;
@@ -175,10 +205,10 @@ const KYLLeftSidebar = ({
     };
   }, [activeInfo, updatePopoverPosition, closeInfo]);
 
-  // Close popover when switching categories or tabs
+  // Close popover when switching categories, sections, or tabs
   useEffect(() => {
     closeInfo();
-  }, [indicatorType, activeTab, closeInfo]);
+  }, [indicatorType, activeTab, activeFilterSection, closeInfo]);
 
   useEffect(() => {
     setActiveTab('Filters');
@@ -211,17 +241,29 @@ const KYLLeftSidebar = ({
     }, 0);
   };
 
-  const showCategoryList = !indicatorType;
-  const showFilterList = !!indicatorType && activeTab === 'Filters';
+  const showCategoryList = activeTab === 'Filters' || !indicatorType;
   const showSubcatList = !!indicatorType && activeTab === 'Patterns' && !selectedSubcategory;
   const showPatternList = !!indicatorType && activeTab === 'Patterns' && !!selectedSubcategory;
 
-  const currentFilters = showFilterList ? getFiltersByCategory(indicatorType) : [];
-  const isVillageSection = currentFilters[0]?.section === 'Village';
+  const activeSectionCategories =
+    ORDERED_FILTER_SECTIONS.find(([sec]) => sec === activeFilterSection)?.[1] || [];
+  const isVillageSection = activeFilterSection === 'Village';
   const villageReasonKey = resolveVillageReasonKey(villageFiltersDisabledReason);
 
+  const activeVisualizedName = Object.keys(toggleStates || {}).find((k) => toggleStates[k]);
+  const activeVisualizedFilter = activeVisualizedName ? FILTER_BY_NAME.get(activeVisualizedName) : null;
+
+  const handleJumpToVisualized = () => {
+    if (!activeVisualizedFilter) return;
+    const section = NAMESPACE_TO_SECTION[activeVisualizedFilter.namespace] || activeVisualizedFilter.namespace;
+    setActiveFilterSection(section);
+    const catKey = `${section}::${activeVisualizedFilter.category}`;
+    setOpenFilterCats((prev) => ({ ...prev, [catKey]: true }));
+    closeInfo();
+  };
+
   return (
-    <div ref={sidebarRef} className="w-[320px] shrink-0 bg-white rounded-xl border border-gray-100 shadow-sm flex flex-col h-full overflow-hidden">
+    <div ref={sidebarRef} className="w-[360px] shrink-0 bg-white rounded-xl border border-gray-100 shadow-sm flex flex-col h-full overflow-hidden">
 
       {isLayerSelecting && (
         <div
@@ -278,22 +320,82 @@ const KYLLeftSidebar = ({
         </div>
       )}
 
-      <div className="w-full h-px bg-gray-100 mt-2 shrink-0" />
+      {activeTab === 'Filters' ? (
+        <div className="flex items-center gap-2 px-3.5 mt-2 border-b border-[#DDD6FE] bg-white shrink-0">
+          {ORDERED_FILTER_SECTIONS.map(([section]) => {
+            const isActive = activeFilterSection === section;
+            return (
+              <button
+                key={section}
+                type="button"
+                onClick={() => setActiveFilterSection(section)}
+                className={`inline-flex items-center gap-1.5 py-2.5 px-1 text-xs border-b-2 -mb-px transition-colors whitespace-nowrap cursor-pointer focus:outline-none ${
+                  isActive
+                    ? 'border-[#8B5CF6] text-[#332E4A] font-bold'
+                    : 'border-transparent text-[#645E75] font-medium hover:text-[#332E4A]'
+                }`}
+              >
+                <span>{FILTER_SECTION_DISPLAY[section] || section}</span>
+              </button>
+            );
+          })}
+        </div>
+      ) : (
+        <div className="w-full h-px bg-gray-100 mt-2 shrink-0" />
+      )}
 
-      <div ref={scrollContainerRef} className="flex-1 overflow-y-auto overflow-x-hidden min-h-0 p-3 custom-scrollbar">
+      {activeTab === 'Filters' && activeVisualizedFilter && (
+        <div className="px-3 pt-2.5 pb-1 bg-[#F7F7FA] shrink-0">
+          <div className="bg-[#EFF6FF] border border-[#BFDBFE] rounded-[10px] px-2.5 py-2 flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="w-2 h-2 rounded-full bg-blue-600 shrink-0 shadow-[0_0_0_3px_rgba(37,99,235,0.2)]" />
+              <div className="min-w-0">
+                <div className="text-[9.5px] font-bold uppercase tracking-[0.05em] text-blue-700 truncate">
+                  Visualizing · {formatCategoryLabel(activeVisualizedFilter.category)}
+                </div>
+                <div
+                  className="text-[11.5px] font-bold text-blue-900 truncate"
+                  title={activeVisualizedFilter.label}
+                >
+                  {activeVisualizedFilter.label}
+                </div>
+              </div>
+            </div>
+            <div className="flex items-center gap-1 shrink-0">
+              <button
+                type="button"
+                onClick={handleJumpToVisualized}
+                className="px-2 py-0.5 rounded-md border border-[#BFDBFE] bg-white hover:bg-blue-100 text-blue-700 text-[10.5px] font-semibold transition-colors cursor-pointer"
+              >
+                Jump
+              </button>
+              <button
+                type="button"
+                onClick={() => handleLayerSelection(activeVisualizedFilter)}
+                className="px-2 py-0.5 rounded-md border border-red-200 bg-white hover:bg-red-50 text-red-700 text-[10.5px] font-semibold transition-colors cursor-pointer"
+              >
+                Off
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <div
+        ref={scrollContainerRef}
+        className={`flex-1 overflow-y-auto overflow-x-hidden min-h-0 p-2.5 custom-scrollbar ${
+          activeTab === 'Filters' ? 'bg-[#F7F7FA]' : ''
+        }`}
+      >
 
         {showCategoryList && (
-          <div className="space-y-6">
+          <div className={activeTab === 'Filters' ? 'space-y-2.5' : 'space-y-6'}>
 
-            {isDisabled && reasonKey
-              ? <FiltersDisabledBanner reasonKey={reasonKey} />
-              : activeTab === 'Filters' &&
-                Object.keys(filterSelections.selectedMWSValues).length === 0 &&
-                Object.keys(filterSelections.selectedVillageValues).length === 0 && (
-                  <p className="text-[11px] text-indigo-600 bg-indigo-50 px-3 py-2 rounded-lg mb-3 border border-indigo-100">
-                    Select a category below to apply filters
-                  </p>
-                )}
+            {isDisabled && reasonKey && <FiltersDisabledBanner reasonKey={reasonKey} />}
+
+            {activeTab === 'Filters' && isVillageSection && villageReasonKey && !isDisabled && (
+              <VillageFiltersBanner reasonKey={villageReasonKey} />
+            )}
 
             {activeTab === 'Patterns' && (
               <p className="text-[11px] text-indigo-600 bg-indigo-50 px-3 py-2 rounded-lg mb-3 border border-indigo-100">
@@ -302,43 +404,95 @@ const KYLLeftSidebar = ({
             )}
 
             {activeTab === 'Filters' ? (
-              CATEGORIES_BY_SECTION.map(([section, categories]) => (
-                <div key={section}>
-                  <div className="mb-4 flex items-center gap-3">
-                    <h3 className="text-xs font-bold uppercase tracking-widest text-gray-600">{section}</h3>
-                    <div className="flex-1 h-px bg-gradient-to-r from-gray-200 to-transparent" />
+              activeSectionCategories.length === 1 &&
+              activeSectionCategories[0].toLowerCase() === activeFilterSection.toLowerCase() ? (
+                getFiltersByCategory(activeSectionCategories[0]).map((filter) => (
+                  <div
+                    key={filter.name}
+                    className="bg-white rounded-[11px] border border-[#EDE9FE] p-2.5 shadow-[0_1px_2px_rgba(51,46,74,0.03)]"
+                  >
+                    <KYLIndicatorFilter
+                      filter={{ ...filter, selectedValue: combinedSelectedValues[filter.name]?.[0] }}
+                      onFilterChange={handleFilterSelection}
+                      isDisabled={isDisabled}
+                      getFormattedSelectedFilters={getFormattedSelectedFilters}
+                      toggleStates={toggleStates}
+                      handleLayerSelection={handleLayerSelection}
+                      showConnectivityRef={showConnectivityRef}
+                      isInfoOpen={activeInfo?.filter?.name === filter.name}
+                      onToggleInfo={handleToggleInfo}
+                    />
                   </div>
+                ))
+              ) : (
+                activeSectionCategories.map((category) => {
+                  const catKey = `${activeFilterSection}::${category}`;
+                  const isOpen = !!openFilterCats[catKey];
+                  const categoryFilters = getFiltersByCategory(category);
+                  const activeCount = getActiveCategoryCount(category);
+                  const categoryDisabled = isDisabled || (isVillageSection && !!villageReasonKey);
 
-                  <div className="space-y-1.5 ml-1">
-                    {categories.map((category) => {
-                      const activeCount = getActiveCategoryCount(category);
-                      return (
-                        <button
-                          key={category}
-                          onClick={() => { setIndicatorType(category); setSelectedSubcategory(null); }}
-                          disabled={isDisabled}
-                          title={isDisabled && reasonKey ? DISABLED_REASON_META[reasonKey].label : undefined}
-                          className={`w-full flex items-center justify-between px-4 py-3 rounded-lg
-                            border text-sm font-medium text-left transition-all
-                            ${isDisabled
-                              ? 'bg-gray-50 text-gray-400 border-gray-100 cursor-not-allowed'
-                              : 'bg-white text-gray-700 border-gray-200 hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700'}`}
-                        >
-                          <span className="text-left">{category}</span>
-                          <div className="flex items-center gap-2 shrink-0">
-                            {activeCount > 0 && (
-                              <span className="text-[10px] font-bold bg-indigo-600 text-white px-1.5 py-0.5 rounded-full leading-none">
-                                {activeCount}
-                              </span>
-                            )}
+                  return (
+                    <div
+                      key={category}
+                      className="bg-white rounded-[11px] border border-[#EDE9FE] overflow-hidden shadow-[0_1px_2px_rgba(51,46,74,0.03)]"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => toggleFilterCategory(activeFilterSection, category)}
+                        disabled={isDisabled}
+                        title={isDisabled && reasonKey ? DISABLED_REASON_META[reasonKey].label : undefined}
+                        className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 text-left transition-colors focus:outline-none ${
+                          isDisabled
+                            ? 'bg-gray-50 text-gray-400 cursor-not-allowed'
+                            : 'bg-white hover:bg-[#FBFAFE] cursor-pointer'
+                        }`}
+                      >
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <span className="text-[11.5px] font-bold uppercase tracking-[0.04em] text-[#332E4A] truncate">
+                            {formatCategoryLabel(category)}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          {activeCount > 0 && (
+                            <span className="text-[10px] font-bold bg-[#4F46E5] text-white px-1.5 py-0.5 rounded-full leading-none">
+                              {activeCount}
+                            </span>
+                          )}
+                          {isOpen ? (
+                            <ChevronDown className="w-4 h-4 text-[#6D28D9]" />
+                          ) : (
                             <ChevronRight className="w-4 h-4 text-gray-400" />
-                          </div>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              ))
+                          )}
+                        </div>
+                      </button>
+
+                      {isOpen && (
+                        <div className="border-t border-[#F4F2FA] bg-[#FBFAFE] p-1.5 space-y-2">
+                          {categoryFilters.map((filter) => (
+                            <div
+                              key={filter.name}
+                              className="bg-white rounded-lg border border-[#EDE9FE] p-2"
+                            >
+                              <KYLIndicatorFilter
+                                filter={{ ...filter, selectedValue: combinedSelectedValues[filter.name]?.[0] }}
+                                onFilterChange={handleFilterSelection}
+                                isDisabled={categoryDisabled}
+                                getFormattedSelectedFilters={getFormattedSelectedFilters}
+                                toggleStates={toggleStates}
+                                handleLayerSelection={handleLayerSelection}
+                                showConnectivityRef={showConnectivityRef}
+                                isInfoOpen={activeInfo?.filter?.name === filter.name}
+                                onToggleInfo={handleToggleInfo}
+                              />
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })
+              )
             ) : (
               (getAllPatternTypes?.() || []).map((category) => (
                 <button
@@ -357,29 +511,6 @@ const KYLLeftSidebar = ({
                 </button>
               ))
             )}
-          </div>
-        )}
-
-        {showFilterList && (
-          <div className="space-y-6 ml-1">
-            {isVillageSection && villageReasonKey && !isDisabled && (
-              <VillageFiltersBanner reasonKey={villageReasonKey} />
-            )}
-
-            {currentFilters.map((filter) => (
-              <KYLIndicatorFilter
-                key={filter.name}
-                filter={{ ...filter, selectedValue: combinedSelectedValues[filter.name]?.[0] }}
-                onFilterChange={handleFilterSelection}
-                isDisabled={isDisabled || (isVillageSection && !!villageReasonKey)}
-                getFormattedSelectedFilters={getFormattedSelectedFilters}
-                toggleStates={toggleStates}
-                handleLayerSelection={handleLayerSelection}
-                showConnectivityRef={showConnectivityRef}
-                isInfoOpen={activeInfo?.filter?.name === filter.name}
-                onToggleInfo={handleToggleInfo}
-              />
-            ))}
           </div>
         )}
 

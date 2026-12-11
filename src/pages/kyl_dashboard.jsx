@@ -315,11 +315,18 @@ const KYLDashboardPage = () => {
       toast.error("Please turn off MWS Connectivity before applying filters.");
       return;
     }
+    const sourceType = FILTER_BY_NAME.get(name);
+    if (sourceType.namespace === "Waterbody" && !showWB) {
+      toast.error("Please enable 'Show Waterbodies' to apply waterbody filters.");
+      return;
+    }
+    if (isChecked && currentLayer.length > 0) {
+      clearActiveVisualizeLayers();
+    }
     setManualSelectedMWS([]);
     setSelectedMWSProfile(null);
     resetMWSStyle();
     setHighlightMWS(null);
-    const sourceType = FILTER_BY_NAME.get(name);
     option = {
       ...option,
       layer_store: sourceType["layer_store"],
@@ -366,10 +373,6 @@ const KYLDashboardPage = () => {
         };
       });
     } else if (sourceType.namespace === "Waterbody") {
-      if (!showWB) {
-        toast.error("Please enable 'Show Waterbodies' to apply waterbody filters.");
-        return;
-      }
       setFilterSelections((prev) => {
         const currentArray = prev.selectedWaterbodyValues?.[name] || [];
         let newArray;
@@ -1632,6 +1635,69 @@ const KYLDashboardPage = () => {
     };
   }
 
+  const WB_VISUALIZE_NAMES = new Set([
+    "waterbody_type",
+    "waterbody_size",
+    "drainage_line",
+    "surface_water_trend",
+  ]);
+
+  const clearActiveVisualizeLayers = ({ restoreCoreStyles = true } = {}) => {
+    if (!mapRef.current || currentLayer.length === 0) return;
+
+    const mapLayers = mapRef.current.getLayers().getArray();
+    const hasBoundary = boundaryLayerRef.current &&
+      mapLayers.some((layer) => layer.ol_uid === boundaryLayerRef.current.ol_uid);
+
+    let clearedWBVisualize = false;
+
+    currentLayer.forEach((item) => {
+      if (item.layerRef?._moveEndHandler) {
+        mapRef.current.un('moveend', item.layerRef._moveEndHandler);
+      }
+      if (item.layerRef?._cancelImageWatch) {
+        item.layerRef._cancelImageWatch();
+      }
+      item.layerRef?.forEach((layer) => {
+        try { mapRef.current.removeLayer(layer); } catch (_) {}
+      });
+      if (WB_VISUALIZE_NAMES.has(item.name)) {
+        clearedWBVisualize = true;
+      }
+    });
+
+    if (clearedWBVisualize) {
+      setIsWBVisualizeOn(false);
+      setActiveWBVisualize(null);
+      if (mwsLayerRef.current) mwsLayerRef.current.setVisible(true);
+    }
+
+    if (restoreCoreStyles) {
+      if (!hasBoundary && boundaryLayerRef.current) {
+        mapRef.current.addLayer(boundaryLayerRef.current);
+      }
+      boundaryLayerRef.current?.updateStyleVariables({ isVisualizeOn: false });
+      mwsLayerRef.current?.updateStyleVariables({ isVisualizeOn: false });
+      setShowMWS(true);
+
+      if (waterbodiesLayerRef.current) {
+        waterbodiesLayerRef.current.updateStyleVariables({
+          isVisualizeOn: false,
+          wbFilterActive: 1,
+          visualizeMode: 0,
+        });
+        applyWaterbodyFilters(
+          selectedMWS,
+          filterSelections.selectedWaterbodyValues || {},
+          false
+        );
+      }
+    }
+
+    setCurrentLayer([]);
+    setToggleStates({});
+  };
+
   const handleLayerSelection = async (filter) => {
     if (showConnectivityRef.current) {
       alert("Please turn off MWS Connectivity before using Visualize.");
@@ -1648,72 +1714,31 @@ const KYLDashboardPage = () => {
     let coreLayersRemoved = false;
   
     try {
-      let checkIfPresent = currentLayer.find((f) => f.name === filter.name);
-      let checkIfInMap   = mapRef.current.getLayers().getArray();
-      let existingLayer  = checkIfInMap.find((layer) => layer.ol_uid === boundaryLayerRef.current.ol_uid);
-      let tempArr        = currentLayer;
-      let len            = filter.layer_store.length;
+      const checkIfPresent = currentLayer.find((f) => f.name === filter.name);
+      const len = filter.layer_store.length;
   
       // ── BRANCH A: layer already on — toggle it off ──────────────────────────
       if (checkIfPresent) {
-        if (checkIfPresent.layerRef._moveEndHandler) {
-          mapRef.current.un('moveend', checkIfPresent.layerRef._moveEndHandler);
-        }
-        if (checkIfPresent.layerRef._cancelImageWatch) {
-          checkIfPresent.layerRef._cancelImageWatch();
-        }
-        checkIfPresent.layerRef.forEach((item) => mapRef.current.removeLayer(item));
-        if (!existingLayer) mapRef.current.addLayer(boundaryLayerRef.current);
-  
-        tempArr = currentLayer.filter((item) => item.name !== filter.name);
-        setToggleStates((prevStates) => ({ ...prevStates, [filter.name]: false }));
-  
-        const isWBVisualize =
-          filter.name === "waterbody_type" ||
-          filter.name === "waterbody_size" ||
-          filter.name === "drainage_line" ||
-          filter.name === "surface_water_trend";
-  
-        if (isWBVisualize) {
-          setIsWBVisualizeOn(false);
-          setActiveWBVisualize(null);
-          if (mwsLayerRef.current) mwsLayerRef.current.setVisible(true);
-        }
-  
-        boundaryLayerRef.current.updateStyleVariables({ isVisualizeOn: false });
-        mwsLayerRef.current.updateStyleVariables({ isVisualizeOn: false });
-        setShowMWS(true);
-  
-        if (waterbodiesLayerRef.current) {
-          waterbodiesLayerRef.current.updateStyleVariables({
-            isVisualizeOn: false,
-            wbFilterActive: 1,
-            visualizeMode: 0,
-          });
-          applyWaterbodyFilters(
-            selectedMWS,
-            filterSelections.selectedWaterbodyValues || {},
-            false
-          );
-        }
-  
-      // ── BRANCH B: no layer on — add new layer ───────────────────────────────
-      } else if (currentLayer.length === 0) {
-        const isWBVisualize =
-          filter.name === "waterbody_type" ||
-          filter.name === "waterbody_size" ||
-          filter.name === "drainage_line" ||
-          filter.name === "surface_water_trend";
-  
-        if (isWBVisualize && !showWB) {
-          toast.error("Please enable 'Show Waterbodies' to apply waterbody filters.");
-          return;
-        }
-  
-        // Remove core layers before the loop — track this so catch can restore
-        mapRef.current.removeLayer(mwsLayerRef.current);
-        mapRef.current.removeLayer(boundaryLayerRef.current);
-        coreLayersRemoved = true;
+        clearActiveVisualizeLayers({ restoreCoreStyles: true });
+        return;
+      }
+
+      // ── BRANCH B: add new layer (auto-clearing any previously active one) ──
+      const isWBVisualize = WB_VISUALIZE_NAMES.has(filter.name);
+
+      if (isWBVisualize && !showWB) {
+        toast.error("Please enable 'Show Waterbodies' to apply waterbody filters.");
+        return;
+      }
+
+      if (currentLayer.length > 0) {
+        clearActiveVisualizeLayers({ restoreCoreStyles: false });
+      }
+
+      // Remove core layers before the loop — track this so catch can restore
+      mapRef.current.removeLayer(mwsLayerRef.current);
+      mapRef.current.removeLayer(boundaryLayerRef.current);
+      coreLayersRemoved = true;
   
         let layerRef = [];
   
@@ -1790,7 +1815,7 @@ const KYLDashboardPage = () => {
             addedLayersThisCall.push(tempLayer);
 
             if (config.errorWatch) {
-              const cancelWatch = watchForImageLoadError(layerName, () => {
+              layerRef._cancelImageWatch = watchForImageLoadError(layerName, () => {
                 try { mapRef.current.removeLayer(tempLayer); } catch (_) {}
                 try {
                   if (!mapRef.current.getLayers().getArray().includes(mwsLayerRef.current)) {
@@ -1851,21 +1876,15 @@ const KYLDashboardPage = () => {
         boundaryLayerRef.current.setZIndex(9999);
         coreLayersRemoved = false;  // restored successfully
   
-        tempArr = [...currentLayer, { name: filter.name, layerRef }];
-        setToggleStates((prevStates) => ({ ...prevStates, [filter.name]: true }));
-  
-        if (isWBVisualize) {
-          setIsWBVisualizeOn(true);
-          setActiveWBVisualize(filter.name);
-          if (mwsLayerRef.current) mwsLayerRef.current.setVisible(false);
-        }
-  
-      // ── BRANCH C: another layer already on ─────────────────────────────────
-      } else {
-        toast.error("Please turn off the current layer before turning on a new one.");
-        return;
+      const tempArr = [{ name: filter.name, layerRef }];
+      setToggleStates({ [filter.name]: true });
+
+      if (isWBVisualize) {
+        setIsWBVisualizeOn(true);
+        setActiveWBVisualize(filter.name);
+        if (mwsLayerRef.current) mwsLayerRef.current.setVisible(false);
       }
-  
+
       setCurrentLayer(tempArr);
   
     } catch (error) {
@@ -1889,8 +1908,9 @@ const KYLDashboardPage = () => {
         }
       }
   
-      // Reset the toggle state for this filter — it was never successfully added
-      setToggleStates((prevStates) => ({ ...prevStates, [filter.name]: false }));
+      // Reset visualize state — the new layer was never successfully added
+      setCurrentLayer([]);
+      setToggleStates({});
 
       console.error('[handleLayerSelection] Unexpected error adding layer:', {
         filter: filter.name,
