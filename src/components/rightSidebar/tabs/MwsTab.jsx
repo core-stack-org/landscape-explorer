@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { ExternalLink, X } from 'lucide-react';
 import SearchableList from '../SearchableList';
-import { WhatThisPlaceIs, WaterSection, SoilSection, TreeCoverSection, FeaturesPressures } from './mwsSections';
+import { WhatThisPlaceIs, WaterSection, SoilSection, TreeCoverSection, FeaturesPressures,StressPatternsSection } from './mwsSections';
+import AnalyzePanel from '../analyze/AnalyzePanel';
+import { ViewPills } from '../analyze/analyzeUi';
 import {
   colorPrimaryHover, colorPrimaryLight, colorInk, colorMuted, colorBorder, colorBorderSoft,
   colorSurface, colorSelected, colorSelectedBorder, colorUnselected, colorUnselectedBorder,
@@ -50,6 +52,7 @@ export default function MwsTab({
   uid,
   record,
   selectedMws,
+  appliedStressPatterns = [],
   intersectingVillages,
   onRemoveMws,
   onClearSelection,
@@ -57,14 +60,32 @@ export default function MwsTab({
   onViewSelection,
   onViewTable,
   buildVillageReportUrl,
+  view = 'overview',
+  onSelectView,
+  analyzeScope,
+  chatOpen,
+  onOpenChat,
 }) {
   const [showAllSelected, setShowAllSelected] = useState(false);
   const selectedCount = selectedMws.length;
   const collapse = selectedCount > COLLAPSE_SELECTED_ABOVE && !showAllSelected;
+  // One MWS at a time can be read in detail or analysed; with several selected
+  // the tab is only the selection list, so neither view applies.
   const showOverview = selectedCount === 1;
+
+  if (view === 'analyze' && showOverview) {
+    return (
+      <div className="space-y-4">
+        <ViewPills view={view} onSelectView={onSelectView} />
+        <AnalyzePanel kind="mws" entityId={uid} scope={analyzeScope} chatOpen={chatOpen} onOpenChat={onOpenChat} />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-4">
+      {showOverview && <ViewPills view={view} onSelectView={onSelectView} />}
+
       {showOverview && (
         <>
           <WhatThisPlaceIs record={record} />
@@ -72,7 +93,8 @@ export default function MwsTab({
           <SoilSection record={record} />
           <TreeCoverSection record={record} />
           <FeaturesPressures record={record} />
-
+          <StressPatternsSection patterns={appliedStressPatterns} />
+          
           <button
             type="button"
             onClick={() => onReport(uid)}

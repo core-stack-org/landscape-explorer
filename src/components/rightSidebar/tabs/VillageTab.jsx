@@ -1,4 +1,6 @@
 import { ExternalLink, ChevronLeft } from 'lucide-react';
+import AnalyzePanel from '../analyze/AnalyzePanel';
+import { ViewPills } from '../analyze/analyzeUi';
 import {
   colorPrimaryHover, colorInk, colorMuted, colorBorder, colorBorderSoft,
   colorPageBg, colorSurface, colorWater,
@@ -74,7 +76,17 @@ function Chip({ children }) {
   );
 }
 
-export default function VillageTab({ record, name: clickedName, villageId, buildVillageReportUrl, onBackToList, selectedMwsCount = 0 }) {
+export default function VillageTab({
+  record,
+  name: clickedName,
+  villageId,
+  buildVillageReportUrl,
+  onBackToList,
+  selectedMwsCount = 0,
+  view = 'overview',
+  onSelectView,
+  analyzeScope,
+}) {
   const r = record ?? {};
   // vill_name comes off the clicked vector-tile feature (confirmed real key);
   // villageJson's own name fields are the fallback if that wasn't captured.
@@ -127,19 +139,32 @@ export default function VillageTab({ record, name: clickedName, villageId, build
   const shgWithLoan = isValid(r.total_shg_accessed_bank_loans) ? Number(r.total_shg_accessed_bank_loans) : null;
   const hasInstitutions = nregaAssets !== null || totalShg !== null || shgWithLoan !== null;
 
+  const backToList = onBackToList && (
+    <button
+      type="button"
+      onClick={onBackToList}
+      className="flex items-center gap-1 text-[12px] font-semibold"
+      style={{ color: colorPrimaryHover }}
+    >
+      <ChevronLeft size={14} />
+      {selectedMwsCount > 1 ? 'All villages in the selected micro-watersheds' : 'All villages in this micro-watershed'}
+    </button>
+  );
+
+  if (view === 'analyze') {
+    return (
+      <div className="space-y-3">
+        {backToList}
+        <ViewPills view={view} onSelectView={onSelectView} />
+        <AnalyzePanel kind="village" entityId={id} scope={analyzeScope} />
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-3">
-      {onBackToList && (
-        <button
-          type="button"
-          onClick={onBackToList}
-          className="flex items-center gap-1 text-[12px] font-semibold"
-          style={{ color: colorPrimaryHover }}
-        >
-          <ChevronLeft size={14} />
-          {selectedMwsCount > 1 ? 'All villages in the selected micro-watersheds' : 'All villages in this micro-watershed'}
-        </button>
-      )}
+      {backToList}
+      <ViewPills view={view} onSelectView={onSelectView} />
 
       <div className="flex items-center gap-2.5">
         <div className="w-11 h-11 rounded-xl flex items-center justify-center flex-shrink-0" style={{ background: '#EDE9FE' }}>

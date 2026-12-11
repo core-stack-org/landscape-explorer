@@ -63,7 +63,7 @@ const LandingNavbar = ({ downloadScope = null }) => {
   return (
     <nav className="bg-white shadow-2xl sticky top-0 z-50">
       <div className="w-full px-4 sm:px-6 md:px-10">
-        <div className="flex flex-col sm:flex-row items-center justify-between h-auto sm:h-20 py-4 sm:py-0 gap-4 sm:gap-0">
+        <div className="flex flex-col sm:flex-row items-center justify-between h-auto sm:h-14 py-4 sm:py-0 gap-4 sm:gap-0">
           <a
             href="https://core-stack.org"
             target="_blank"
@@ -73,9 +73,9 @@ const LandingNavbar = ({ downloadScope = null }) => {
             <img
               src={newLogo}
               alt="Corestack Logo"
-              className="h-14 w-14 sm:h-[70px] sm:w-[70px] shrink-0"
+              className="h-10 w-10 sm:h-[44px] sm:w-[44px] shrink-0"
             />
-            <span className="text-lg sm:text-xl font-semibold text-gray-800">
+            <span className="text-base sm:text-lg font-semibold text-gray-800">
               CoRE Stack
             </span>
           </a>
@@ -88,10 +88,10 @@ const LandingNavbar = ({ downloadScope = null }) => {
                     href="https://docs.google.com/document/d/1Wxdmq2LfMZ1rmPFLR6YJXT4tR_XPEoIk6Er6jaug0z0/edit?pli=1&tab=t.0"
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="flex items-center justify-center rounded-lg border border-[#F9AB00] bg-[#FFF7E0] px-4 py-2 text-sm font-medium text-[#9A5B00] transition-colors duration-200 hover:bg-[#FDE7B2] focus:outline-none"
+                    className="flex items-center justify-center rounded-lg border border-[#F9AB00] bg-[#FFF7E0] px-3 py-1.5 text-[13px] font-medium text-[#9A5B00] transition-colors duration-200 hover:bg-[#FDE7B2] focus:outline-none"
                     aria-label="Open CoRE Stack Notebooks in Google Colab"
                   >
-                    <BookOpen className="h-4 w-4" />
+                    <BookOpen className="h-3.5 w-3.5" />
                     <span className="ml-2">STAC Usage Guide</span>
                   </a>
                 </HeaderTooltip>
@@ -101,10 +101,10 @@ const LandingNavbar = ({ downloadScope = null }) => {
                     type="button"
                     onClick={handleDataSheetDownload}
                     disabled={!canDownloadDataSheet || isDownloadingDataSheet}
-                    className="flex items-center justify-center rounded-lg border border-emerald-300 bg-emerald-50 px-4 py-2 text-sm font-medium text-emerald-800 transition-colors duration-200 hover:bg-emerald-100 focus:outline-none disabled:cursor-not-allowed disabled:border-gray-300 disabled:bg-gray-100 disabled:text-gray-400 disabled:hover:bg-gray-100"
+                    className="flex items-center justify-center rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-[13px] font-medium text-emerald-800 transition-colors duration-200 hover:bg-emerald-100 focus:outline-none disabled:cursor-not-allowed disabled:border-gray-300 disabled:bg-gray-100 disabled:text-gray-400 disabled:hover:bg-gray-100"
                     aria-label="Download Excel for the selected tehsil"
                   >
-                    <FileSpreadsheet className="h-4 w-4" />
+                    <FileSpreadsheet className="h-3.5 w-3.5" />
                     <span className="ml-2">
                       {isDownloadingDataSheet ? "Downloading…" : "Download Excel"}
                     </span>
@@ -116,10 +116,10 @@ const LandingNavbar = ({ downloadScope = null }) => {
                     href="https://drive.google.com/drive/u/3/folders/1QZ28euPmgq2tOdx8tvAei92nZ2MFHY7z"
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="flex items-center justify-center rounded-lg border border-[#F9AB00] bg-[#FFF7E0] px-4 py-2 text-sm font-medium text-[#9A5B00] transition-colors duration-200 hover:bg-[#FDE7B2] focus:outline-none"
+                    className="flex items-center justify-center rounded-lg border border-[#F9AB00] bg-[#FFF7E0] px-3 py-1.5 text-[13px] font-medium text-[#9A5B00] transition-colors duration-200 hover:bg-[#FDE7B2] focus:outline-none"
                     aria-label="Open CoRE Stack Notebooks in Google Colab"
                   >
-                    <BookOpen className="h-4 w-4" />
+                    <BookOpen className="h-3.5 w-3.5" />
                     <span className="ml-2">CoRE Stack Notebooks</span>
                   </a>
                 </HeaderTooltip>
@@ -129,13 +129,13 @@ const LandingNavbar = ({ downloadScope = null }) => {
                     href="https://docs.google.com/document/d/11wW9kKSCGzXQk4WAvPsKXkOMLWVYuZX_BmxS7xLLaQg/"
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="flex items-center gap-2 rounded-lg border border-purple-200 bg-purple-50 px-4 py-2 transition-all duration-200 hover:bg-purple-100"
+                    className="flex items-center gap-1.5 rounded-lg border border-purple-200 bg-purple-50 px-3 py-1.5 transition-all duration-200 hover:bg-purple-100"
                     aria-label="Open Geolibre Usage Guide in a new tab"
                   >
-                    <span className="text-sm font-medium text-purple-700 sm:text-base">
+                    <span className="text-[13px] font-medium text-purple-700 sm:text-sm">
                       Geolibre Usage Guide
                     </span>
-                    <ExternalLink className="h-4 w-4 text-purple-600" />
+                    <ExternalLink className="h-3.5 w-3.5 text-purple-600" />
                   </a>
                 </HeaderTooltip>
               </>
@@ -147,48 +147,48 @@ const LandingNavbar = ({ downloadScope = null }) => {
                   href="https://ee-corestackdev.projects.earthengine.app/view/core-stack-gee-app"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="flex items-center gap-2 px-4 py-2 rounded-lg bg-purple-50 hover:bg-purple-100 transition-all duration-200 border border-purple-200 group"
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-purple-50 hover:bg-purple-100 transition-all duration-200 border border-purple-200 group"
                 >
-                  <span className="text-sm sm:text-base font-medium text-purple-700 group-hover:text-purple-800">
+                  <span className="text-[13px] font-medium text-purple-700 group-hover:text-purple-800">
                     GEE App
                   </span>
-                  <ExternalLink className="h-4 w-4 text-purple-600 group-hover:scale-110 transition-transform" />
+                  <ExternalLink className="h-3.5 w-3.5 text-purple-600 group-hover:scale-110 transition-transform" />
                 </a>
 
                 <a
                   href="https://tower.core-stack.org/"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="flex items-center gap-2 px-4 py-2 rounded-lg bg-purple-50 hover:bg-purple-100 transition-all duration-200 border border-purple-200 group"
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-purple-50 hover:bg-purple-100 transition-all duration-200 border border-purple-200 group"
                 >
-                  <span className="text-sm sm:text-base font-medium text-purple-700 group-hover:text-purple-800">
+                  <span className="text-[13px] font-medium text-purple-700 group-hover:text-purple-800">
                     Tower services 
                   </span>
-                  <ExternalLink className="h-4 w-4 text-purple-600 group-hover:scale-110 transition-transform" />
+                  <ExternalLink className="h-3.5 w-3.5 text-purple-600 group-hover:scale-110 transition-transform" />
                 </a>
 
                 <a
                   href="https://play.google.com/store/apps/details?id=com.corestack.commonsconnect&hl=en_IN"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="flex items-center gap-2 px-4 py-2 rounded-lg bg-purple-50 hover:bg-purple-100 transition-all duration-200 border border-purple-200 group"
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-purple-50 hover:bg-purple-100 transition-all duration-200 border border-purple-200 group"
                 >
-                  <span className="text-sm sm:text-base font-medium text-purple-700 group-hover:text-purple-800">
+                  <span className="text-[13px] font-medium text-purple-700 group-hover:text-purple-800">
                     Download Commons Connect  
                   </span>
-                  <ExternalLink className="h-4 w-4 text-purple-600 group-hover:scale-110 transition-transform" />
+                  <ExternalLink className="h-3.5 w-3.5 text-purple-600 group-hover:scale-110 transition-transform" />
                 </a>
 
                 <a
                   href="https://dashboard.core-stack.org"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="flex items-center gap-2 px-4 py-2 rounded-lg bg-purple-50 hover:bg-purple-100 transition-all duration-200 border border-purple-200 group"
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-purple-50 hover:bg-purple-100 transition-all duration-200 border border-purple-200 group"
                 >
-                  <span className="text-sm sm:text-base font-medium text-purple-700 group-hover:text-purple-800">
+                  <span className="text-[13px] font-medium text-purple-700 group-hover:text-purple-800">
                     Project Management Dashboard
                   </span>
-                  <ExternalLink className="h-4 w-4 text-purple-600 group-hover:scale-110 transition-transform" />
+                  <ExternalLink className="h-3.5 w-3.5 text-purple-600 group-hover:scale-110 transition-transform" />
                 </a>
               </>
             )}
@@ -196,13 +196,13 @@ const LandingNavbar = ({ downloadScope = null }) => {
             {isKylDashboard && (
               <div className="relative">
                 <button
-                  className="flex items-center gap-2 px-4 py-2 rounded-lg bg-gradient-to-r from-purple-50 to-indigo-50 hover:from-purple-100 hover:to-indigo-100 transition-all duration-200 group border border-purple-200"
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-gradient-to-r from-purple-50 to-indigo-50 hover:from-purple-100 hover:to-indigo-100 transition-all duration-200 group border border-purple-200"
                   onClick={handleIndicatorsClick}
                   onMouseEnter={() => setShowTooltip(true)}
                   onMouseLeave={() => setShowTooltip(false)}
                 >
-                  <Info className="h-4 w-4 sm:h-5 sm:w-5 text-purple-600 group-hover:scale-110 transition-transform" />
-                  <span className="text-sm sm:text-base font-medium text-purple-700 group-hover:text-purple-800">
+                  <Info className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-purple-600 group-hover:scale-110 transition-transform" />
+                  <span className="text-[13px] font-medium text-purple-700 group-hover:text-purple-800">
                     Know Your Landscape Playbook
                   </span>
                 </button>
