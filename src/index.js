@@ -4,6 +4,7 @@ import "./index.css";
 import App from "./App";
 import { RecoilRoot } from "recoil";
 import { APIProvider } from "@vis.gl/react-google-maps";
+import installUiScale from "./uiScale";
 
 // 👇 Add this at the very top of index.js or main.jsx
 function applyInverseZoom() {
@@ -14,6 +15,10 @@ function applyInverseZoom() {
 
 applyInverseZoom();
 window.addEventListener("resize", applyInverseZoom);
+
+// Scales the navbar and sidebars down when the CSS viewport is short of width,
+// which is what high OS display scaling actually looks like to the page.
+installUiScale();
 
 
 const root = ReactDOM.createRoot(document.getElementById("root"));

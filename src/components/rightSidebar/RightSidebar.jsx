@@ -22,6 +22,7 @@ export default function RightSidebar({
   mws,
   village,
   villageList,
+  waterbodyPanel,
   farm,
   ctx,
 }) {
@@ -49,7 +50,12 @@ export default function RightSidebar({
     }
     if (type === 'waterbody' && hits.waterbody) {
       const wb = hits.waterbody;
-      return <WaterbodyTab waterbody={{ id: wb.id, properties: wb.properties, dashboardUrl: ctx.waterbodyUrl?.(wb.id) }} />;
+      return (
+        <WaterbodyTab
+          {...waterbodyPanel}
+          waterbody={{ id: wb.id, properties: wb.properties, dashboardUrl: ctx.waterbodyUrl?.(wb.id) }}
+        />
+      );
     }
     return null;
   };
