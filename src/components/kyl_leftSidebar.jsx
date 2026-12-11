@@ -119,7 +119,9 @@ const KYLLeftSidebar = ({
   isPatternSelected,
   isFilterProcessing,
   isLayerSelecting,
-  showConnectivityRef
+  showConnectivityRef,
+  onVisualise,
+  visualisedPattern
 }) => {
   const [activeTab, setActiveTab] = useState('Filters');
   const [selectedSubcategory, setSelectedSubcategory] = useState(null);
@@ -127,6 +129,8 @@ const KYLLeftSidebar = ({
     ORDERED_FILTER_SECTIONS[0]?.[0] || 'Micro watershed'
   );
   const [openFilterCats, setOpenFilterCats] = useState({});
+  const [openNodes, setOpenNodes] = useState({});
+  const toggleNode = (key) => setOpenNodes((prev) => ({ ...prev, [key]: !prev[key] }));
   const [activeInfo, setActiveInfo] = useState(null); // { filter, anchorEl }
   const [popoverPos, setPopoverPos] = useState(null); // { top, left, arrowTop }
   const sidebarRef = useRef(null);
@@ -494,22 +498,65 @@ const KYLLeftSidebar = ({
                 })
               )
             ) : (
-              (getAllPatternTypes?.() || []).map((category) => (
-                <button
-                  key={category}
-                  onClick={() => { setIndicatorType(category); setSelectedSubcategory(null); }}
-                  disabled={isDisabled}
-                  title={isDisabled && reasonKey ? DISABLED_REASON_META[reasonKey].label : undefined}
-                  className={`w-full flex items-center justify-between px-4 py-3 rounded-lg
-                    border text-sm font-medium text-left transition-all
-                    ${isDisabled
-                      ? 'bg-gray-50 text-gray-400 border-gray-100 cursor-not-allowed'
-                      : 'bg-white text-gray-700 border-gray-200 hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700'}`}
-                >
-                  <span className="text-left">{category}</span>
-                  <ChevronRight className="w-4 h-4 text-gray-400 shrink-0" />
-                </button>
-              ))
+              <div className="space-y-1.5">
+                {(getAllPatternTypes?.() || []).map((category) => {
+                  const isCatOpen = !!openNodes[category];
+                  return (
+                    <div key={category} className="rounded-lg border border-gray-200 bg-white overflow-hidden">
+                      <button
+                        onClick={() => toggleNode(category)}
+                        disabled={isDisabled}
+                        title={isDisabled && reasonKey ? DISABLED_REASON_META[reasonKey].label : undefined}
+                        className={`w-full flex items-center justify-between px-4 py-3 text-sm font-medium text-left transition-all focus:outline-none
+                        ${isDisabled
+                            ? 'bg-gray-50 text-gray-400 cursor-not-allowed'
+                            : 'text-gray-700 hover:bg-indigo-50 hover:text-indigo-700'}`}
+                      >
+                        <span className="text-left">{formatCategoryLabel(category)}</span>
+                        {isCatOpen ? <ChevronDown className="w-4 h-4 text-gray-400 shrink-0" /> : <ChevronRight className="w-4 h-4 text-gray-400 shrink-0" />}
+                      </button>
+
+                      {isCatOpen && (
+                        <div className="px-3 pb-3 space-y-2">
+                          {(getSubcategoriesForCategory?.(category) || []).map((subcategory) => {
+                            const subKey = `${category}::${subcategory}`;
+                            const isSubOpen = !!openNodes[subKey];
+                            return (
+                              <div key={subKey} className="rounded-lg border border-gray-200 bg-gray-50 overflow-hidden">
+                                <button
+                                  onClick={() => toggleNode(subKey)}
+                                  disabled={isDisabled}
+                                  className="w-full flex items-center justify-between px-3 py-2.5 text-xs font-medium text-left text-gray-600 hover:bg-indigo-50 hover:text-indigo-700 transition-all focus:outline-none"
+                                >
+                                  <span className="flex-1">{formatCategoryLabel(subcategory)}</span>
+                                  {isSubOpen ? <ChevronDown className="w-4 h-4 text-gray-400 shrink-0" /> : <ChevronRight className="w-4 h-4 text-gray-400 shrink-0" />}
+                                </button>
+
+                                {isSubOpen && (
+                                  <div className="px-3 pb-3 space-y-3">
+                                    {getPatternsForSubcategory?.(category, subcategory).map((pattern, index) => (
+                                      <KYLPatternDisplay
+                                        key={pattern.name || index}
+                                        pattern={pattern}
+                                        isDisabled={isDisabled}
+                                        isSelected={isPatternSelected?.(pattern.name, patternSelections)}
+                                        onPatternSelect={handlePatternSelection}
+                                        handlePatternRemoval={handlePatternRemoval}
+                                        onVisualise={onVisualise}
+                                        isVisualised={visualisedPattern === pattern.name}
+                                      />
+                                    ))}
+                                  </div>
+                                )}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
             )}
           </div>
         )}

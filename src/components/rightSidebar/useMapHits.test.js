@@ -99,9 +99,14 @@ function feature(props) {
   return { get: (k) => props[k], getProperties: () => props };
 }
 
-function makeMap({ onMap, featuresByLayer = new Map(), mwsFeature = null }) {
+// The mws layer is read by coordinate, not by pixel, so it needs its own stub.
+function makeMwsLayer(mwsFeature) {
+  return { getSource: () => ({ getFeaturesAtCoordinate: () => (mwsFeature ? [mwsFeature] : []) }) };
+}
+
+function makeMap({ onMap, featuresByLayer = new Map() }) {
   const calls = [];
-  const map = {
+  return {
     getLayers: () => ({ getArray: () => onMap }),
     forEachFeatureAtPixel: (pixel, cb, opts) => {
       calls.push(opts);
@@ -111,7 +116,6 @@ function makeMap({ onMap, featuresByLayer = new Map(), mwsFeature = null }) {
     },
     calls,
   };
-  return { map, mwsLayer: { getSource: () => ({ getFeaturesAtCoordinate: () => (mwsFeature ? [mwsFeature] : []) }) } };
 }
 
 function registry(layers) {
@@ -123,7 +127,7 @@ const evt = { pixel: [10, 10], coordinate: [0, 0] };
 describe('collectHits', () => {
   it('returns no hits when no layer is switched on', () => {
     const farm = { id: 'farm' };
-    const { map } = makeMap({ onMap: [] });
+    const map = makeMap({ onMap: [] });
     const hits = collectHits(map, evt, registry({ farm }));
     expect(hits.farm).toBeNull();
   });
@@ -131,14 +135,13 @@ describe('collectHits', () => {
   it('collects one hit per switched-on layer under the pixel', () => {
     const farm = { id: 'farm' };
     const plan = { id: 'plan' };
-    const mws = { id: 'mws' };
-    const { map, mwsLayer } = makeMap({
-      onMap: [farm, plan, mws],
+    const mwsLayer = makeMwsLayer(feature({ uid: 'M1' }));
+    const map = makeMap({
+      onMap: [farm, plan, mwsLayer],
       featuresByLayer: new Map([
         [farm, [feature({ farm_id: 'F1' })]],
         [plan, [feature({ planDetails: { id: 7, plan: 'P' } })]],
       ]),
-      mwsFeature: feature({ uid: 'M1' }),
     });
     const hits = collectHits(map, evt, registry({ farm, plan, mws: mwsLayer }));
     expect(hits.farm.farmId).toBe('F1');
@@ -150,7 +153,7 @@ describe('collectHits', () => {
   it('applies the 8px tolerance to waterbodies only', () => {
     const wb = { id: 'wb' };
     const farm = { id: 'farm' };
-    const { map } = makeMap({
+    const map = makeMap({
       onMap: [wb, farm],
       featuresByLayer: new Map([[wb, [feature({ UID: 42 })]]]),
     });
@@ -162,7 +165,7 @@ describe('collectHits', () => {
 
   it('ignores a waterbody with no usable id', () => {
     const wb = { id: 'wb' };
-    const { map } = makeMap({
+    const map = makeMap({
       onMap: [wb],
       featuresByLayer: new Map([[wb, [feature({ name: 'no id' })]]]),
     });
