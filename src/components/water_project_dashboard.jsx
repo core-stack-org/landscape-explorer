@@ -1800,7 +1800,6 @@ const mwsSheet = XLSX.utils.json_to_sheet(mwsData, {
       <NDVIChart
         zoiFeatures={zoiFeatures}
         waterbody={activeSelectedWaterbody}
-        years={WATER_DASHBOARD_CONFIG.ndviYears}
         water_rej_data={isTehsilMode ? geoData ? { features: [geoData]} : null : geoData }
       />
     </div>
