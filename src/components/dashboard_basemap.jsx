@@ -1,5 +1,5 @@
   // DashboardBasemap.jsx
-  import React, { useEffect, useRef,useState } from "react";
+  import React, { useEffect, useMemo, useRef, useState } from "react";
   import Map from "ol/Map";
   import View from "ol/View";
   import TileLayer from "ol/layer/Tile";
@@ -1619,6 +1619,37 @@ if (extent && extent.every(Number.isFinite)) {
     ]);
   const props = getWBProps(selectedWaterbody);
 
+  const availableLulcYears = useMemo(() => {
+    const uid = props?.UID?.toString().trim();
+    const matchedGeoFeature =
+      geoData?.features?.find(
+        (f) => uid && f?.properties?.UID?.toString().trim() === uid
+      ) || geoData?.features?.[0];
+
+    const sourceObjs = [props, matchedGeoFeature?.properties].filter(
+      (obj) => obj && typeof obj === "object"
+    );
+    if (!sourceObjs.length) return [];
+
+    const seen = {};
+    for (const obj of sourceObjs) {
+      for (const key of Object.keys(obj)) {
+        const m = key.match(/^(?:area|k|kr|krz|barren_land|build_up)_(\d{2})-(\d{2})$/);
+        if (!m) continue;
+        const start = Number(m[1]);
+        const value = `${m[1]}_${m[2]}`;
+        if (!seen[value]) {
+          seen[value] = { start, label: `20${m[1]}-20${m[2]}`, value };
+        }
+      }
+    }
+    const entries = Object.values(seen);
+    if (!entries.length) return [];
+    return entries
+      .sort((a, b) => a.start - b.start)
+      .map(({ label, value }) => ({ label, value }));
+  }, [props, geoData]);
+
   const getCentroidFromGeom = (geom) => {
     if (!geom) return null;
     try {
@@ -1933,6 +1964,7 @@ if (!hasProject && (lat == null || lon == null) && props?.geometry) {
                     currentLayer={{ name: 'lulcWaterrej' }}
                     sliderId="map1"
                     interventionYear={projectName && projectId ? interventionYear : null}
+                    years={availableLulcYears}
                   />
                 </div>
               </div>
@@ -2024,6 +2056,7 @@ if (!hasProject && (lat == null || lon == null) && props?.geometry) {
                   currentLayer={{ name: "lulcWaterrej" }}
                   sliderId="map2"
                   interventionYear={projectName && projectId ? interventionYear : null}
+                  years={availableLulcYears}
                 />
               </div>
             </div>

@@ -1,77 +1,72 @@
-import { useEffect, useState ,useRef} from "react";
+import { useEffect, useState, useRef, useMemo } from "react";
 import { useRecoilState } from "recoil";
 import { yearAtom, yearAtomFamily } from "../store/locationStore.jsx";
 
-const YearSliderWB = ({ currentLayer, sliderId = null,interventionYear }) => {
-    const THUMB_SIZE = 16;
-  const yearDataLulc = [
-    { label: "2017-2018", value: "17_18" },
-    { label: "2018-2019", value: "18_19" },
-    { label: "2019-2020", value: "19_20" },
-    { label: "2020-2021", value: "20_21" },
-    { label: "2021-2022", value: "21_22" },
-    { label: "2022-2023", value: "22_23" },
-    { label: "2023-2024", value: "23_24" },
-    { label: "2024-2025", value: "24_25" },
-  ];
-  const [sliderWidth, setSliderWidth] = useState(0);
-  const sliderRef = useRef(null);
-  const sliderWrapRef = useRef(null);
+const normalizeToLulcValue = (raw) => {
+  if (!raw) return null;
+  const s = String(raw).trim();
+  const mFull = s.match(/^20(\d{2})[-_]20(\d{2})$/);
+  if (mFull) return `${mFull[1]}_${mFull[2]}`;
+  const mShort = s.match(/^(\d{2})[-_](\d{2})$/);
+  if (mShort) return `${mShort[1]}_${mShort[2]}`;
+  const mSingle = s.match(/^20(\d{2})$/);
+  if (mSingle) {
+    const start = Number(mSingle[1]);
+    return `${String(start).padStart(2, "0")}_${String(start + 1).padStart(2, "0")}`;
+  }
+  return s.replace("-", "_");
+};
 
-  useEffect(() => {
-    if (!interventionYear) return;
-  
-    // normalize if needed (23-24 / 2023-2024)
-    const normalized =
-      interventionYear.includes("-") && interventionYear.length === 9
-        ? interventionYear
-        : interventionYear;
-  
-    setYearAtom(normalized);
-  }, [interventionYear]);
-
-  useEffect(() => {
-    if (!sliderWrapRef.current) return;
-  
-    const updateWidth = () => {
-      setSliderWidth(sliderWrapRef.current.offsetWidth);
-    };
-  
-    updateWidth(); // initial
-  
-    const ro = new ResizeObserver((entries) => {
-      setSliderWidth(entries[0].contentRect.width);
-    });
-  
-    ro.observe(sliderWrapRef.current);
-  
-    return () => ro.disconnect();
-  }, []);
-
-// useEffect(() => {
-//     if (sliderRef.current) {
-//       setSliderWidth(sliderRef.current.offsetWidth);
-//     }
-//   }, []);
-
-  const normIntervention = interventionYear
-  ? interventionYear.replace("-", "_")
-  : null;
-
-  const interventionIndex = normIntervention
-  ? yearDataLulc.findIndex(y => y.value === normIntervention)
-  : -1;
-
-
-
-  const [currentValue, setCurrentValue] = useState(
-    yearDataLulc.length - 1
+const YearSliderWB = ({ currentLayer, sliderId = null, interventionYear, years = [] }) => {
+  const yearDataLulc = useMemo(
+    () => (Array.isArray(years) ? years : []),
+    [years]
   );
-  const [showTooltip, setShowTooltip] = useState(false);
+  const [sliderWidth, setSliderWidth] = useState(0);
+  const sliderWrapRef = useRef(null);
 
   const [yearValue, setYearAtom] = useRecoilState(
     sliderId ? yearAtomFamily(sliderId) : yearAtom
   );
+
+  const normIntervention = normalizeToLulcValue(interventionYear);
+
+  const interventionIndex = normIntervention
+    ? yearDataLulc.findIndex((y) => y.value === normIntervention)
+    : -1;
+
+  const [currentValue, setCurrentValue] = useState(Math.max(0, yearDataLulc.length - 1));
+  const [showTooltip, setShowTooltip] = useState(false);
+
+  useEffect(() => {
+    if (!yearDataLulc.length) return;
+    if (normIntervention && interventionIndex !== -1) {
+      setYearAtom(normIntervention);
+      setCurrentValue(interventionIndex);
+      return;
+    }
+    const latestIdx = yearDataLulc.length - 1;
+    setCurrentValue(latestIdx);
+    setYearAtom(yearDataLulc[latestIdx].value);
+  }, [normIntervention, interventionIndex, yearDataLulc, setYearAtom]);
+
+  useEffect(() => {
+    if (!sliderWrapRef.current) return;
+
+    const updateWidth = () => {
+      setSliderWidth(sliderWrapRef.current.offsetWidth);
+    };
+
+    updateWidth();
+
+    const ro = new ResizeObserver((entries) => {
+      setSliderWidth(entries[0].contentRect.width);
+    });
+
+    ro.observe(sliderWrapRef.current);
+
+    return () => ro.disconnect();
+  }, []);
 
   const isLulcLayerActive = (() => {
     if (!currentLayer) return false;
@@ -99,29 +94,27 @@ const YearSliderWB = ({ currentLayer, sliderId = null,interventionYear }) => {
   })();
 
   useEffect(() => {
-    setYearAtom(yearDataLulc[yearDataLulc.length - 1].value);
-  }, []);
-
-  useEffect(() => {
     if (!yearValue) return;
-  
+
     const index = yearDataLulc.findIndex((y) => y.value === yearValue);
     if (index !== -1) {
       setCurrentValue(index);
     }
-  }, [yearValue]);
+  }, [yearValue, yearDataLulc]);
 
   const handleSliderChange = (e) => {
-    const index = parseInt(e.target.value);
+    const index = parseInt(e.target.value, 10);
     setCurrentValue(index);
     setYearAtom(yearDataLulc[index].value);
   };
 
-  if (!isLulcLayerActive) return null;
+  if (!isLulcLayerActive || !yearDataLulc.length) return null;
+  const maxIndex = Math.max(1, yearDataLulc.length - 1);
+  const safeCurrentValue = Math.min(currentValue, yearDataLulc.length - 1);
   const getPosPx = (index) => {
     if (!sliderWidth) return 0;
-  
-    return (index / (yearDataLulc.length - 1)) * sliderWidth;
+
+    return (index / maxIndex) * sliderWidth;
   };
 
   return (
@@ -144,12 +137,10 @@ const YearSliderWB = ({ currentLayer, sliderId = null,interventionYear }) => {
               <div
                 className="absolute -top-8 transform -translate-x-1/2 bg-white rounded px-2 py-1 text-xs shadow"
                 style={{
-                  left: `${
-                    (currentValue / (yearDataLulc.length - 1)) * 100
-                  }%`,
+                  left: `${(safeCurrentValue / maxIndex) * 100}%`,
                 }}
               >
-                {yearDataLulc[currentValue].label}
+                {yearDataLulc[safeCurrentValue]?.label}
               </div>
             )}
 
@@ -164,7 +155,7 @@ const YearSliderWB = ({ currentLayer, sliderId = null,interventionYear }) => {
                     type="range"
                     min={0}
                     max={yearDataLulc.length - 1}
-                    value={currentValue}
+                    value={safeCurrentValue}
                     onChange={handleSliderChange}
                     onMouseEnter={() => setShowTooltip(true)}
                     onMouseLeave={() => setShowTooltip(false)}

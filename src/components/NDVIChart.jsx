@@ -58,8 +58,7 @@ const NDVIChart = ({
   zoiFeatures,
   waterbody,
   water_rej_data,
-  years = ["2017", "2018", "2019", "2020", "2021", "2022", "2023", "2024"],
-
+  years,
 }) => {
   const wbUID =
   waterbody?.UID ||
@@ -118,9 +117,21 @@ const interventionDate = (() => {
 
   return `${startYear}-07-01`;
 })();
+  const dynamicYears = (() => {
+    if (Array.isArray(years) && years.length > 0) return years;
+    const props = matchedFeature.getProperties?.() || {};
+    return Object.keys(props)
+      .map((k) => {
+        const m = k.match(/^NDVI_(\d{4})$/);
+        return m ? m[1] : null;
+      })
+      .filter(Boolean)
+      .sort((a, b) => Number(a) - Number(b));
+  })();
+
   const ndviPoints = [];
 
-  years.forEach((year) => {
+  dynamicYears.forEach((year) => {
     const raw = matchedFeature.get(`NDVI_${year}`);
     if (raw) {
       try {
