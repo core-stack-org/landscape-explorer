@@ -45,7 +45,7 @@ function buildUrl(layer_store, layer_name, resource_type, plan_id, district, blo
  * @param {number[]}     extent         - The OL extent passed to the loader
  * @returns {Promise<boolean>}
  */
-async function loadFeatures(url, layer_name, layer_store, vectorSource, extent) {
+async function loadFeatures(url, layer_name, layer_store, vectorSource, extent, projection) {
   let response;
 
   // ── Network fetch ──────────────────────────────────────────────────────
@@ -57,7 +57,7 @@ async function loadFeatures(url, layer_name, layer_store, vectorSource, extent) 
       layerName: layer_name,
       store: layer_store,
       originalError: networkError,
-      retryFn: () => loadFeatures(url, layer_name, layer_store, vectorSource, extent),
+      retryFn: () => loadFeatures(url, layer_name, layer_store, vectorSource, extent, projection),
     });
     // Mark extent as not loaded so OL retries on next map interaction
     vectorSource.removeLoadedExtent(extent);
@@ -72,7 +72,7 @@ async function loadFeatures(url, layer_name, layer_store, vectorSource, extent) 
       store: layer_store,
       httpStatus: response.status,
       originalError: new Error(`HTTP ${response.status} for layer ${layer_name}`),
-      retryFn: () => loadFeatures(url, layer_name, layer_store, vectorSource, extent),
+      retryFn: () => loadFeatures(url, layer_name, layer_store, vectorSource, extent, projection),
     });
     vectorSource.removeLoadedExtent(extent);
     return false;
@@ -88,14 +88,14 @@ async function loadFeatures(url, layer_name, layer_store, vectorSource, extent) 
       layerName: layer_name,
       store: layer_store,
       originalError: parseError,
-      retryFn: () => loadFeatures(url, layer_name, layer_store, vectorSource, extent),
+      retryFn: () => loadFeatures(url, layer_name, layer_store, vectorSource, extent, projection),
     });
     vectorSource.removeLoadedExtent(extent);
     return false;
   }
 
   try {
-    const features = vectorSource.getFormat().readFeatures(json);
+    const features = vectorSource.getFormat().readFeatures(json, { featureProjection: projection });
     vectorSource.addFeatures(features);
   } catch (readError) {
     emitLayerError({
@@ -150,7 +150,7 @@ export default async function getVectorLayers(
       // We do NOT pass url to the Vector constructor — if we did, OL would
       // also try to fetch it internally, resulting in a double request.
       // Using loader-only mode gives us full control over error handling.
-      loadFeatures(url, layer_name, layer_store, vectorSource, extent);
+      loadFeatures(url, layer_name, layer_store, vectorSource, extent, projection);
     },
   });
 

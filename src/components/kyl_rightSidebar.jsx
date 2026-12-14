@@ -4,6 +4,7 @@ import GeoJSON from 'ol/format/GeoJSON';
 import { Style, Stroke, Fill, Circle as CircleStyle ,Icon} from "ol/style";
 import Feature from "ol/Feature";
 import Point from "ol/geom/Point";
+import { fromLonLat } from "ol/proj";
 import VectorLayer from "ol/layer/Vector";
 import VectorSource from "ol/source/Vector";
 import { useNavigate } from "react-router-dom";
@@ -249,7 +250,7 @@ const KYLRightSidebar = ({
         const kmlFormat = new KML({ writeStyles: true });
         output = kmlFormat.writeFeatures(features, {
           dataProjection: 'EPSG:4326',
-          featureProjection: 'EPSG:4326',
+          featureProjection: mapRef.current?.getView().getProjection() ?? 'EPSG:4326',
         });
         output = output.replace(
           '<Document>',
@@ -262,7 +263,7 @@ const KYLRightSidebar = ({
         const geojsonObj = JSON.parse(
           geojsonFormat.writeFeatures(features, {
             dataProjection: 'EPSG:4326',
-            featureProjection: 'EPSG:4326',
+            featureProjection: mapRef.current?.getView().getProjection() ?? 'EPSG:4326',
           })
         );
 
@@ -705,10 +706,10 @@ const KYLRightSidebar = ({
       )
       .map((plan) => {
         const feature = new Feature({
-          geometry: new Point([
-            Number(plan.longitude),
-            Number(plan.latitude),
-          ]),
+          geometry: new Point(fromLonLat(
+            [Number(plan.longitude), Number(plan.latitude)],
+            mapRef.current.getView().getProjection(),
+          )),
         });
 
         feature.set("plan", plan);
@@ -771,10 +772,10 @@ const KYLRightSidebar = ({
         }
 
     const feature = new Feature({
-    geometry: new Point([
-      Number(firstPlan.longitude),
-      Number(firstPlan.latitude),
-    ]),
+    geometry: new Point(fromLonLat(
+      [Number(firstPlan.longitude), Number(firstPlan.latitude)],
+      mapRef.current.getView().getProjection(),
+    )),
   });
       feature.set("stewardDetails", steward); 
       feature.setStyle(STEWARD_DOT_DEFAULT());
