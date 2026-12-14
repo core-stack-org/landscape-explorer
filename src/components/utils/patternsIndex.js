@@ -1,4 +1,4 @@
-import patternsData from '../data/Patterns.json';
+import patternsData from '../data/seft-pattern.json';
 
 // Patterns.json nests category -> [{subcategory: [pattern]}]. Same idea as
 // filtersIndex: walk once here, not once per render in the sidebar.
@@ -14,12 +14,13 @@ const LEVEL_CODE = { mws: 0, village: 1 };
 export const PATTERN_VALUE_MAP = {
   soge_class: {'safe': 0},
   aquifer_class: {'Hard Rock': 0},
-  river_available: {'False': 0},
-  canal_available: {'False': 0},
+  river_available: {'False': 0, 'True': 1},
+  canal_available: {'False': 0, 'True': 1},
 };
 
 function flattenSignal(s) {
   if (s.type === 'logic') return s.Values.flatMap(flattenSignal);
+  if (!s.Key) return [];
   return [{ key: s.Key, type: s.type, value: s.value }];
 }
 
@@ -33,7 +34,9 @@ function normalizeNode(node, signalsById) {
     return {
       logic: node.logic,
       minTrue: node.min_true,
-      children: (node.Values ?? node.Trigger_Values).map((child) => normalizeNode(child, signalsById)),    };
+      ...(node.base !== undefined ? { base: node.base } : {}),
+      children: (node.Values ?? node.Trigger_Values).map((child) => normalizeNode(child, signalsById)),
+    };
   }
   return { key: node.Key, type: TYPE_CODE[node.type], value: node.value };
 }
@@ -96,24 +99,24 @@ for (const category of CATEGORIES) {
   for (const subcategory of Object.keys(stresses)) {
     subcategories.push(subcategory);
     const patterns = stresses[subcategory].map((p) => {
-      const signalsById = new Map(p.Signals.map((s) => [s.id, s]));
+      const signalsById = new Map((p.Signals || []).map((s) => [s.id, s]));
       return {
         category,
         subcategory,
         name: p.Name,
+        stressId: p.stress_id ?? null,
         patternCategory: p.Category,
         characteristics: p.Characteristics,
         comment: p.Comment,
         signalTexts: Object.fromEntries((p.Signals || []).map((s) => [s.id, signalToText(s)])),
         templates: (p.Signals || []).map((s) => s.template),
         level: LEVEL_CODE[p.level] ?? p.level,
-        root: normalizeNode(p.Trigger, signalsById),
+        root: p.Trigger ? normalizeNode(p.Trigger, signalsById) : null,
         intensity: normalizeIntensity(p.Intensity, signalsById),
-        logic: p.Trigger.logic,
-        conditions: p.Signals.flatMap(flattenSignal),
+        logic: p.Trigger?.logic ?? null,
+        conditions: (p.Signals || []).flatMap(flattenSignal),
         triggerExp: p.Trigger?.Trigger_Exp,
         descriptions: Object.fromEntries((p.Signals || []).map((s) => [s.id, s.description ?? signalToText(s)])),
-        // conditions: p.Signals.map((s) => ({ key: s.Key, type: s.type, value: s.value })),
       };
     });
     PATTERNS_BY_KEY.set(`${category}::${subcategory}`, patterns);
@@ -144,7 +147,10 @@ export function getFormattedSelectedPatterns(patternSelections) {
     for (const [name, selectedPattern] of Object.entries(selections || {})) {
         if (!selectedPattern) continue;
 
-        const pattern = PATTERN_BY_NAME.get(name);
+        const base = PATTERN_BY_NAME.get(name);
+        const pattern = base
+          ? (Array.isArray(selectedPattern?.mws_ids) ? { ...base, mws_ids: selectedPattern.mws_ids } : base)
+          : selectedPattern;
         if (pattern) result.push(pattern);
     }
 };

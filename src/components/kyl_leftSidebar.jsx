@@ -2,9 +2,20 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import KYLIndicatorFilter from './kyl_indicatorFilter';
 import KYLPatternDisplay from './kyl_patternDisplay';
-import { ChevronRight, ArrowLeft, AlertCircle, WifiOff, FileX, Loader2, X } from 'lucide-react';
+import { ChevronRight, ChevronDown, ArrowLeft, AlertCircle, WifiOff, FileX, Loader2, X } from 'lucide-react';
 
 import { getFiltersByCategory, CATEGORIES_BY_SECTION } from '../components/utils/filtersIndex.js';
+import { checkHealth, createBlockPatternsSession, getSession } from '../actions/askCoreStack';
+
+const PATTERN_POLL_MS = 2000;
+const PATTERN_POLL_TIMEOUT_MS = 180000;
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+const getSeftMwsIdsForPattern = (pattern, blockPatterns) => {
+  if (!pattern?.stressId) return [];
+  const stress = (blockPatterns?.stresses || []).find((s) => s.id === pattern.stressId);
+  return stress?.mws_ids || [];
+};
 
 const formatCategoryLabel = (category) => category.replace(/_/g, ' ');
 
@@ -103,10 +114,19 @@ const KYLLeftSidebar = ({
   isLayerSelecting,
   showConnectivityRef,
   onVisualise,
-  visualisedPattern
+  visualisedPattern,
+  selectedLocation,
+  blockPatternsData,
+  onBlockPatternsLoaded,
 }) => {
   const [activeTab, setActiveTab] = useState('Filters');
   const [selectedSubcategory, setSelectedSubcategory] = useState(null);
+  const [openNodes, setOpenNodes] = useState({});
+  const [patternsHealthStatus, setPatternsHealthStatus] = useState('idle'); // 'idle' | 'checking' | 'preparing' | 'ready' | 'error'
+  const [patternsHealthError, setPatternsHealthError] = useState(null);
+  const healthRequestIdRef = useRef(0);
+  const patternsAbortRef = useRef(null);
+  const toggleNode = (key) => setOpenNodes((prev) => ({ ...prev, [key]: !prev[key] }));
   const [activeInfo, setActiveInfo] = useState(null); // { filter, anchorEl }
   const [popoverPos, setPopoverPos] = useState(null); // { top, left, arrowTop }
   const sidebarRef = useRef(null);
@@ -196,10 +216,104 @@ const KYLLeftSidebar = ({
     ...filterSelections.selectedWaterbodyValues,
   };
 
+  useEffect(() => {
+    return () => {
+      patternsAbortRef.current?.abort();
+    };
+  }, []);
+
+  const verifyPatternsHealth = useCallback(async () => {
+    patternsAbortRef.current?.abort();
+    const controller = new AbortController();
+    patternsAbortRef.current = controller;
+
+    const requestId = ++healthRequestIdRef.current;
+    setPatternsHealthStatus('checking');
+    setPatternsHealthError(null);
+    try {
+      const res = await checkHealth({ signal: controller.signal });
+      if (healthRequestIdRef.current !== requestId) return;
+      const status = String(res?.status || '').toLowerCase();
+      if (status !== 'ok' && status !== 'ready') {
+        setPatternsHealthStatus('error');
+        setPatternsHealthError(
+          res?.status ? `Service is not ready (status: ${res.status}).` : 'Pattern service is not ready.'
+        );
+        return;
+      }
+
+      const { state, district, block } = selectedLocation || {};
+      if (!state || !district || !block) {
+        setPatternsHealthStatus('error');
+        setPatternsHealthError('Please select a state, district, and tehsil first.');
+        return;
+      }
+
+      setPatternsHealthStatus('preparing');
+      const created = await createBlockPatternsSession(
+        { state, district, block },
+        { signal: controller.signal },
+      );
+      if (healthRequestIdRef.current !== requestId) return;
+
+      if (created?.status === 'ready') {
+        onBlockPatternsLoaded?.(created.block_patterns || null);
+        setPatternsHealthStatus('ready');
+        return;
+      }
+      if (created?.status === 'failed') {
+        setPatternsHealthStatus('error');
+        setPatternsHealthError(created?.error || 'Failed to prepare block patterns.');
+        return;
+      }
+
+      const sessionId = created?.session_id;
+      if (!sessionId) {
+        setPatternsHealthStatus('error');
+        setPatternsHealthError('Session ID missing from SEFT response.');
+        return;
+      }
+
+      const started = Date.now();
+      while (healthRequestIdRef.current === requestId && !controller.signal.aborted) {
+        await sleep(PATTERN_POLL_MS);
+        if (healthRequestIdRef.current !== requestId || controller.signal.aborted) return;
+
+        const view = await getSession(sessionId, { signal: controller.signal });
+        if (healthRequestIdRef.current !== requestId) return;
+
+        if (view?.status === 'ready') {
+          onBlockPatternsLoaded?.(view.block_patterns || null);
+          setPatternsHealthStatus('ready');
+          return;
+        }
+        if (view?.status === 'failed') {
+          setPatternsHealthStatus('error');
+          setPatternsHealthError(view?.error || 'Failed to prepare block patterns.');
+          return;
+        }
+        if (Date.now() - started > PATTERN_POLL_TIMEOUT_MS) {
+          setPatternsHealthStatus('error');
+          setPatternsHealthError('Preparing block patterns took too long. Please retry.');
+          return;
+        }
+      }
+    } catch (err) {
+      if (controller.signal.aborted || healthRequestIdRef.current !== requestId) return;
+      setPatternsHealthStatus('error');
+      setPatternsHealthError(err?.message || 'Could not reach the SEFT service.');
+    }
+  }, [selectedLocation, onBlockPatternsLoaded]);
+
   const handleTabChange = (tab) => {
     setActiveTab(tab);
     setIndicatorType(null);
     setSelectedSubcategory(null);
+    if (tab === 'Patterns') {
+      verifyPatternsHealth();
+    } else {
+      patternsAbortRef.current?.abort();
+    }
   };
 
   const isDisabled = !filtersEnabled || isFilterProcessing;
@@ -299,7 +413,7 @@ const KYLLeftSidebar = ({
                 </p>
               )}
 
-            {activeTab === 'Patterns' && (
+            {activeTab === 'Patterns' && patternsHealthStatus === 'ready' && (
               <p className="text-[11px] text-indigo-600 bg-indigo-50 px-3 py-2 rounded-lg mb-3 border border-indigo-100">
                 Select a pattern category to explore
               </p>
@@ -343,6 +457,37 @@ const KYLLeftSidebar = ({
                   </div>
                 </div>
               ))
+            ) : patternsHealthStatus === 'checking' || patternsHealthStatus === 'preparing' ? (
+              <div className="flex flex-col items-center justify-center py-8 px-4 text-center rounded-lg border border-indigo-100 bg-indigo-50/50 gap-2">
+                <Loader2 className="w-5 h-5 text-indigo-500 animate-spin" />
+                <p className="text-xs font-semibold text-indigo-700">
+                  {patternsHealthStatus === 'checking' ? 'Checking pattern service…' : 'Preparing block patterns…'}
+                </p>
+                <p className="text-[11px] text-indigo-600/80">
+                  {patternsHealthStatus === 'checking'
+                    ? 'Verifying SEFT service health'
+                    : 'Fetching active patterns and MWSs for this tehsil'}
+                </p>
+              </div>
+            ) : patternsHealthStatus !== 'ready' ? (
+              <div className="flex flex-col items-start gap-2.5 px-3 py-3 rounded-lg border bg-red-50 border-red-200">
+                <div className="flex items-start gap-2">
+                  <WifiOff className="w-4 h-4 mt-0.5 shrink-0 text-red-500" />
+                  <div>
+                    <p className="text-xs font-semibold leading-snug text-red-800">Pattern service unavailable</p>
+                    <p className="text-[11px] leading-snug mt-0.5 text-red-800/80">
+                      {patternsHealthError || 'SEFT service is not ready.'}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={verifyPatternsHealth}
+                  className="text-xs font-semibold px-3 py-1.5 rounded-md bg-red-600 text-white hover:bg-red-700 transition-colors"
+                >
+                  Retry
+                </button>
+              </div>
             ) : (
               <div className="space-y-1.5">
                 {(getAllPatternTypes?.() || []).map((category) => {
@@ -380,18 +525,21 @@ const KYLLeftSidebar = ({
 
                                 {isSubOpen && (
                                   <div className="px-3 pb-3 space-y-3">
-                                    {getPatternsForSubcategory?.(category, subcategory).map((pattern, index) => (
-                                      <KYLPatternDisplay
-                                        key={pattern.name || index}
-                                        pattern={pattern}
-                                        isDisabled={isDisabled}
-                                        isSelected={isPatternSelected?.(pattern.name, patternSelections)}
-                                        onPatternSelect={handlePatternSelection}
-                                        handlePatternRemoval={handlePatternRemoval}
-                                        onVisualise={onVisualise}
-                                        isVisualised={visualisedPattern === pattern.name}
-                                      />
-                                    ))}
+                                    {getPatternsForSubcategory?.(category, subcategory).map((pattern, index) => {
+                                      const mwsIds = getSeftMwsIdsForPattern(pattern, blockPatternsData);
+                                      return (
+                                        <KYLPatternDisplay
+                                          key={`${pattern.stressId || subcategory}::${pattern.name || index}`}
+                                          pattern={{ ...pattern, mws_ids: mwsIds }}
+                                          isDisabled={isDisabled}
+                                          isSelected={isPatternSelected?.(pattern.name, patternSelections)}
+                                          onPatternSelect={handlePatternSelection}
+                                          handlePatternRemoval={handlePatternRemoval}
+                                          onVisualise={onVisualise}
+                                          isVisualised={visualisedPattern === pattern.name}
+                                        />
+                                      );
+                                    })}
                                   </div>
                                 )}
                               </div>

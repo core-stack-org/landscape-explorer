@@ -1,0 +1,542 @@
+{
+  "Production_system": {
+    "Agriculture": {
+      "observed_stresses": {
+        "Water security issues": [
+          {
+            "Name": "groundwater.over_extraction",
+            "stress_id": "agriculture.water_security",
+            "Category": "Groundwater over-extraction",
+            "Characteristics": "Extraction exceeds or approaches recharge. Expect well failure, deeper borewells and reduced rabi area; in hard rock the fall is fast.",
+            "level": "mws",
+            "Signals": [
+              { "id": "sys_gw_users", "description": "Groundwater-using systems hold ≥ 10%" },
+              { "id": "s_soge_stage", "description": "Block stage of groundwater extraction" },
+              { "id": "s_gw_deficit", "description": "Groundwater balance in deficit (modelled)" },
+              { "id": "s_dg_neg_years", "description": "Most years with groundwater storage loss" },
+              { "id": "ctx_hard_rock", "description": "Hard-rock aquifer" },
+              { "id": "ctx_no_canal", "description": "No canal crosses the MWS" },
+              { "id": "ctx_no_river", "description": "No river flows through the MWS" },
+              { "id": "ctx_high_ci", "description": "High cropping intensity" },
+              { "id": "ctx_headwater", "description": "Headwater MWS (no upstream inflow)" }
+            ],
+            "Comment": "Groundwater is being pumped faster than it is recharged when the block's stage of extraction is above 70% (s_soge_stage) and this micro-watershed shows a local reason to depend on groundwater: a hard-rock aquifer (ctx_hard_rock), high cropping intensity (ctx_high_ci), a headwater position with no inflow (ctx_headwater), no canal or river (ctx_no_canal, ctx_no_river), or its own signs of falling groundwater. It is also flagged when the micro-watershed loses more groundwater than it gains on balance (s_gw_deficit) and loses storage in most years (s_dg_neg_years), whatever the block figure. The rule is checked only where farms irrigated from wells, orchards or canal commands cover at least a tenth of the area (sys_gw_users). The stress is more intense in hard-rock aquifers that store little water, where cropping intensity is high, and in headwater micro-watersheds. Further validation should be done through community interactions and documented on Commons Connect, checking whether wells have been deepened, how dense borewells are, and whether dug wells now dry up in summer."
+          },
+          {
+            "Name": "groundwater.irrigation_expansion",
+            "stress_id": "agriculture.water_security",
+            "Category": "Irrigation expanding on a depleting aquifer",
+            "Characteristics": "Second-season cropping is growing while groundwater is drawn down, with no imported water. Gains are likely temporary.",
+            "level": "mws",
+            "Signals": [
+              { "id": "sys_gw_irrigated", "description": "Groundwater-irrigated farming holds ≥ 10%" },
+              { "id": "s_dbl_rising", "description": "Double cropping rising" },
+              { "id": "s_dg_recent_loss", "description": "Groundwater storage falling in the last 3 years" },
+              { "id": "ctx_no_canal", "description": "No canal crosses the MWS" },
+              { "id": "ctx_hard_rock", "description": "Hard-rock aquifer" }
+            ],
+            "Comment": "Double-cropped area has been growing (s_dbl_rising) while groundwater storage fell in the last three years (s_dg_recent_loss), and no canal brings water from outside (ctx_no_canal). Together these suggest that new rabi and summer crops are being irrigated by drawing down the aquifer, which is unlikely to last. The rule is checked where well-irrigated farming covers at least a tenth of the area (sys_gw_irrigated), and is more intense in hard-rock aquifers (ctx_hard_rock). Further validation should be done through community interactions and documented on Commons Connect, asking whether the extra cropping uses new or deeper borewells and whether wells now fail earlier in the season."
+          },
+          {
+            "Name": "groundwater.water_balance_deficit",
+            "stress_id": "agriculture.water_security",
+            "Category": "Water use exceeds rainfall",
+            "Characteristics": "The landscape evaporates more water than it receives as rain. Without canal water this means mining storage.",
+            "level": "mws",
+            "Signals": [
+              { "id": "sys_irrigated", "description": "Irrigated farming or orchards hold ≥ 10%" },
+              { "id": "s_et_excess", "description": "Evapotranspiration exceeds rainfall" },
+              { "id": "ctx_no_canal", "description": "No canal crosses the MWS" }
+            ],
+            "Comment": "Over 2017–24 the crops and vegetation in this micro-watershed used more water than fell as rain (s_et_excess). Where no canal brings water in (ctx_no_canal), the difference must come from groundwater or other stored water, so the pattern points to depletion. The rule is checked where irrigated farming or orchards cover at least a tenth of the area (sys_irrigated). Further validation should be done through community interactions and documented on Commons Connect, checking where irrigation water comes from and whether its availability has been falling."
+          },
+          {
+            "Name": "groundwater.recharge_opportunity",
+            "stress_id": "agriculture.water_security",
+            "Category": "Groundwater recharge opportunity",
+            "Characteristics": "Runoff leaves the watershed while aquifers are stressed: check dams, percolation tanks and recharge shafts can help, together with demand management.",
+            "level": "mws",
+            "Signals": [
+              { "id": "sys_gw_users", "description": "Groundwater-using systems hold ≥ 10%" },
+              { "id": "s_runoff_available", "description": "Runoff available for recharge" },
+              { "id": "s_soge_stage", "description": "Block stage of groundwater extraction" },
+              { "id": "ctx_hard_rock", "description": "Hard-rock aquifer" },
+              { "id": "ctx_headwater", "description": "Headwater MWS (no upstream inflow)" }
+            ],
+            "Comment": "A sizeable share of rainfall runs off (s_runoff_available) while groundwater is under pressure (s_soge_stage) in a hard-rock aquifer (ctx_hard_rock). Capturing that runoff in check dams, percolation tanks or recharge shafts could restore some storage, especially in headwater micro-watersheds whose recharge also feeds areas downstream (ctx_headwater). The opportunity is checked where groundwater-using farms or orchards cover at least a tenth of the area (sys_gw_users). Further validation should be done through community interactions and documented on Commons Connect, identifying untreated drainage lines and existing structures that need repair."
+          },
+          {
+            "Name": "drought.kharif_drought",
+            "stress_id": "agriculture.water_security",
+            "Category": "Recurrent kharif drought",
+            "Characteristics": "Kharif crops repeatedly face moisture stress. Expect yield loss, re-sowing and reliance on crop insurance and relief.",
+            "level": "mws",
+            "Signals": [
+              { "id": "sys_cropland", "description": "Farming systems hold ≥ 10%" },
+              { "id": "s_drought_weeks", "description": "Moderate+severe kharif drought weeks" },
+              { "id": "s_drought_years", "description": "Seasons with ≥ 4 drought weeks" },
+              { "id": "s_drought_worst", "description": "A severe drought season" },
+              { "id": "s_dry_spells", "description": "Seasons with ≥ 3 dry-spell weeks" },
+              { "id": "ctx_semi_arid", "description": "Semi-arid rainfall regime" },
+              { "id": "ctx_low_kharif_rain", "description": "Rainfall-limited: low rain or little of it in kharif" },
+              { "id": "ctx_runoff_loss", "description": "Much of the rain runs off" },
+              { "id": "ctx_dry_year", "description": "At least one very dry year (< 400 mm)" },
+              { "id": "ctx_headwater", "description": "Headwater MWS (no upstream inflow)" }
+            ],
+            "Comment": "Kharif crops in this micro-watershed have repeatedly faced moderate or severe drought, measured as drought weeks per season (s_drought_weeks) or as the number of seasons with four or more such weeks (s_drought_years), or as at least one very severe season (s_drought_worst), or, in a semi-arid area (ctx_semi_arid), as frequent long dry spells within the monsoon (s_dry_spells). It is flagged where the rainfall setting is limiting on at least one count: little rain or little of it in kharif (ctx_low_kharif_rain), much of the rain running off (ctx_runoff_loss), or at least one very dry year (ctx_dry_year). Frequent dry spells and a headwater position with no inflow (ctx_headwater) raise the intensity. The rule is checked where farming covers at least a tenth of the area (sys_cropland). Further validation should be done through community interactions and documented on Commons Connect, asking how often crops failed or had to be re-sown in recent years."
+          },
+          {
+            "Name": "drought.unstable_sowing",
+            "stress_id": "agriculture.water_security",
+            "Category": "Unstable kharif sowing",
+            "Characteristics": "Farmers leave land unsown in bad years, a sign of high risk and thin buffers.",
+            "level": "mws",
+            "Signals": [
+              { "id": "sys_rainfed", "description": "Rainfed farming holds ≥ 15%" },
+              { "id": "s_kharif_min", "description": "Worst-year kharif area far below best" },
+              { "id": "s_kharif_cv", "description": "Kharif area varies a lot" },
+              { "id": "ctx_semi_arid", "description": "Semi-arid rainfall regime" },
+              { "id": "ctx_low_kharif_rain", "description": "Rainfall-limited: low rain or little of it in kharif" },
+              { "id": "ctx_runoff_loss", "description": "Much of the rain runs off" },
+              { "id": "ctx_dry_year", "description": "At least one very dry year (< 400 mm)" }
+            ],
+            "Comment": "The area sown in kharif swings widely from year to year: in the worst year it fell well below the best year (s_kharif_min) and it varies strongly across years (s_kharif_cv). Land left unsown in bad years is a sign of high climate risk and thin buffers against it. It is flagged where the rainfall setting is limiting on at least two counts: little rain or little of it in kharif (ctx_low_kharif_rain), much of the rain running off (ctx_runoff_loss), or a very dry year (ctx_dry_year). The rule is checked where rainfed farming covers at least 15% of the area (sys_rainfed). Further validation should be done through community interactions and documented on Commons Connect, asking how much land is left fallow or re-sown in a poor monsoon and why."
+          },
+          {
+            "Name": "irrigation.rabi_water_shortfall",
+            "stress_id": "agriculture.water_security",
+            "Category": "Rabi irrigation water falling short",
+            "Characteristics": "Irrigated second-season cropping is exposed: surface water shrinks by rabi and there is no reliable fallback.",
+            "level": "mws",
+            "Signals": [
+              { "id": "sys_irrigated_cropland", "description": "Double or triple cropping on 40% or more of cropland" },
+              { "id": "s_rabi_water_drop", "description": "Surface water shrinks from kharif to rabi" },
+              { "id": "s_swb_shrinking", "description": "Water-body area shrinking" },
+              { "id": "s_swb_rabi_trend", "description": "Rabi water-body area shrinking" },
+              { "id": "s_soge_stage", "description": "Block stage of groundwater extraction" },
+              { "id": "s_gw_deficit", "description": "Groundwater balance in deficit (modelled)" },
+              { "id": "ctx_no_canal", "description": "No canal crosses the MWS" },
+              { "id": "ctx_no_river", "description": "No river flows through the MWS" },
+              { "id": "ctx_low_nrega_water", "description": "Few NREGA water works" },
+              { "id": "ctx_flat", "description": "Mostly flat land" }
+            ],
+            "Comment": "Double or triple cropping covers much of the cropland on this mostly flat land (sys_irrigated_cropland, ctx_flat), but the water held in tanks, ponds and streams shrinks between kharif and rabi (s_rabi_water_drop), and at least one thing makes the shortfall hard to bridge: water bodies shrinking over the years (s_swb_shrinking, s_swb_rabi_trend), groundwater already heavily used or in deficit (s_soge_stage, s_gw_deficit), no canal or river (ctx_no_canal, ctx_no_river), or few NREGA irrigation or soil and water conservation works (ctx_low_nrega_water). Further validation should be done through community interactions and documented on Commons Connect, asking whether water lasts through rabi, how often the second crop fails for lack of water, and when tanks were last desilted."
+          },
+          {
+            "Name": "irrigation.waterlogging",
+            "stress_id": "agriculture.water_security",
+            "Category": "Waterlogging and salinity risk in canal commands",
+            "Characteristics": "Canal water plus poor drainage can lift the water table into the root zone; check field reports before acting.",
+            "level": "mws",
+            "Signals": [
+              { "id": "sys_canal", "description": "Canal-irrigated farming holds ≥ 10%" },
+              { "id": "s_gw_surplus", "description": "Groundwater balance in surplus (modelled)" },
+              { "id": "ctx_flat", "description": "Mostly flat land" }
+            ],
+            "Comment": "The modelled groundwater balance is in surplus (s_gw_surplus) on flat land (ctx_flat) in a canal command, where seepage and over-irrigation with poor drainage can lift groundwater into the root zone and bring salts to the surface. The rule is checked where canal-irrigated farming covers at least a tenth of the area (sys_canal). Further validation should be done through community interactions and documented on Commons Connect, asking whether fields stay waterlogged after the monsoon or show white salt crusts."
+          }
+        ],
+        "Land degradation and soil issues": [
+          {
+            "Name": "soil.nutrient_deficiency",
+            "stress_id": "agriculture.land_soil",
+            "Category": "Low soil nutrients",
+            "Characteristics": "Two or more major nutrients are low over most of the cropland; yields depend on fertiliser and organic matter.",
+            "level": "mws",
+            "Signals": [
+              { "id": "sys_cropland", "description": "Farming systems hold ≥ 10%" },
+              { "id": "s_n_very_low", "description": "Very low nitrogen over most cropland" },
+              { "id": "s_p_medium", "description": "Phosphorus low or medium over most cropland" },
+              { "id": "s_k_medium", "description": "Potassium low or medium over most cropland" },
+              { "id": "s_oc_low", "description": "Low organic carbon over much of the MWS" }
+            ],
+            "Comment": "Two or more major nutrients are low or only moderate over most of the cropland in this micro-watershed: phosphorus (s_p_medium), potassium (s_k_medium), very low nitrogen (s_n_very_low) or organic carbon (s_oc_low). Crops here depend on fertiliser and organic matter to reach normal yields. The rule is checked where farming covers at least a tenth of the area (sys_cropland). Further validation should be done through community interactions and documented on Commons Connect, asking about Soil Health Card results, fertiliser use and whether yields respond to manure."
+          },
+          {
+            "Name": "soil.erosion",
+            "stress_id": "agriculture.land_soil",
+            "Category": "Erosion risk on sloping farmland",
+            "Characteristics": "Substantial cultivation on sloping land with high runoff: topsoil loss risk; priority for ridge-to-valley treatment and contour measures.",
+            "level": "mws",
+            "Signals": [
+              { "id": "sys_cropland", "description": "Farming systems hold ≥ 10%" },
+              { "id": "s_runoff_high", "description": "High runoff" },
+              { "id": "s_cultivated", "description": "Substantial cultivation" },
+              { "id": "ctx_sloping", "description": "Sloping land" }
+            ],
+            "Comment": "Much of this micro-watershed is cultivated (s_cultivated) on sloping land (ctx_sloping), and a high share of rainfall runs off (s_runoff_high). Under these conditions topsoil washes away, fields lose fertility and water-holding capacity, and the silt fills tanks downstream. The rule is checked where farming covers at least a tenth of the area (sys_cropland). Further validation should be done through community interactions and documented on Commons Connect, asking whether fields show gullies, exposed stones or thinning soil after heavy rain."
+          },
+          {
+            "Name": "productivity.farmland_abandonment",
+            "stress_id": "agriculture.land_soil",
+            "Category": "Farmland going out of use",
+            "Characteristics": "Cultivated land going out of use: erosion, salinity, water loss or abandonment.",
+            "level": "mws",
+            "Signals": [
+              { "id": "sys_cropland", "description": "Farming systems hold ≥ 10%" },
+              { "id": "s_farm_to_scrub", "description": "Farmland turned to scrub or barren" },
+              { "id": "ctx_under_sown", "description": "Under-sown kharif cropping regime" },
+              { "id": "ctx_single_season", "description": "Single-season cropping regime" }
+            ],
+            "Comment": "Between 2017 and 2024 a noticeable share of farmland in this micro-watershed turned into scrub or barren land (s_farm_to_scrub). This can reflect soil degradation, loss of irrigation water, salinity, or households leaving farming. It is flagged where much of the kharif land is left unsown (ctx_under_sown) or land is cropped only once a year (ctx_single_season). The rule is checked where farming covers at least a tenth of the area (sys_cropland). Further validation should be done through community interactions and documented on Commons Connect, asking why fields went out of cultivation."
+          },
+          {
+            "Name": "productivity.declining_intensity",
+            "stress_id": "agriculture.land_soil",
+            "Category": "Cropping intensity declining",
+            "Characteristics": "Fewer crops per year or less land cropped; often the visible end of water or soil stress.",
+            "level": "mws",
+            "Signals": [
+              { "id": "sys_cropland", "description": "Farming systems hold ≥ 10%" },
+              { "id": "s_ci_decline", "description": "Cropping intensity declining" },
+              { "id": "s_ci_fell", "description": "Cropping intensity lower than at the start" },
+              { "id": "s_crop_area_decline", "description": "Net cropped area declining" },
+              { "id": "s_soge_stage", "description": "Block stage of groundwater extraction" },
+              { "id": "s_drought_years", "description": "Seasons with ≥ 4 drought weeks" },
+              { "id": "s_farm_to_scrub", "description": "Farmland turned to scrub or barren" },
+              { "id": "ctx_under_sown", "description": "Under-sown kharif cropping regime" },
+              { "id": "ctx_single_season", "description": "Single-season cropping regime" }
+            ],
+            "Comment": "Over 2017–24 this micro-watershed has been cropped less: cropping intensity fell, as a trend (s_ci_decline) or between the first and last years (s_ci_fell), or the net cropped area shrank (s_crop_area_decline), and the decline is stronger where both fell. It is more serious where it coincides with heavy groundwater use (s_soge_stage), frequent drought (s_drought_years) or farmland turning to scrub (s_farm_to_scrub), which point to its likely causes. The rule is checked where farming covers at least a tenth of the area (sys_cropland). Further validation should be done through community interactions and documented on Commons Connect, asking whether fewer crops are grown than before and why."
+          },
+          {
+            "Name": "productivity.rice_fallow_opportunity",
+            "stress_id": "agriculture.land_soil",
+            "Category": "Unused rabi on residual moisture (rice fallows)",
+            "Characteristics": "After rainfed paddy, land stays fallow although soil moisture could support short-duration pulses or oilseeds.",
+            "level": "mws",
+            "Signals": [
+              { "id": "sys_rice_rainfed", "description": "Rainfed sub-humid (rice-based) farming holds ≥ 15%" },
+              { "id": "s_low_ci", "description": "Low cropping intensity" },
+              { "id": "s_kharif_only", "description": "Much cropland is kharif-only" }
+            ],
+            "Comment": "Much of the rainfed paddy land here carries only one crop a year (s_kharif_only, s_low_ci), although the soil usually holds enough moisture after the harvest for short-duration pulses or oilseeds such as lentil, black gram, lathyrus or mustard. The opportunity is checked where rainfed sub-humid farming covers at least 15% of the area (sys_rice_rainfed). Further validation should be done through community interactions and documented on Commons Connect, asking what happens on paddy fields after harvest and what stops a second crop (seed, grazing, moisture)."
+          }
+        ],
+        "Waterbody issues": [
+          {
+            "Name": "waterbody_shrinkage",
+            "stress_id": "agriculture.waterbody",
+            "Category": "Tanks and ponds shrinking or drying early",
+            "Characteristics": "Water bodies hold less water, or dry before rabi: siltation, encroachment, broken supply channels or falling groundwater.",
+            "level": "mws",
+            "Signals": [
+              { "id": "sys_waterbodies", "description": "Water bodies cover ≥ 0.5% of the MWS" },
+              { "id": "s_swb_rabi_trend", "description": "Rabi water-body area shrinking" },
+              { "id": "s_swb_rabi_persist_low", "description": "Water bodies dry before rabi" },
+              { "id": "ctx_sloping", "description": "Sloping land" }
+            ],
+            "Comment": "Water bodies in this micro-watershed are holding less water after the monsoon: the area still under water in rabi is shrinking over the years (s_swb_rabi_trend), and little of the monsoon water spread survives into rabi (s_swb_rabi_persist_low). This is a typical sign of silted or encroached tanks and ponds, broken supply channels, or falling groundwater that drains them faster. Sloping catchments send more silt (ctx_sloping). The rule is checked where water bodies cover at least 0.5% of the area (sys_waterbodies). Further validation should be done through community interactions and documented on Commons Connect, asking whether tanks are shallower than before, dry earlier, or have encroached beds and channels."
+          }
+        ],
+        "Flood issues": [
+          {
+            "Name": "flood_exposure",
+            "stress_id": "agriculture.flood",
+            "Category": "Flood exposure",
+            "Characteristics": "Seasonal water spread on flat land near rivers: likely flooding of kharif crops, settlements and grazing land.",
+            "level": "mws",
+            "Signals": [
+              { "id": "sys_any", "description": "Any MWS" },
+              { "id": "s_kharif_water", "description": "Water spread seen only in the monsoon" },
+              { "id": "s_water_any", "description": "Large share of land under water" },
+              { "id": "ctx_alluvial_plain", "description": "Alluvial plain" },
+              { "id": "ctx_river", "description": "A river flows through the MWS" },
+              { "id": "ctx_flat", "description": "Mostly flat land" }
+            ],
+            "Comment": "Water spreads over land in this micro-watershed during the monsoon and recedes afterwards (s_kharif_water), or a large share of the area is under water (s_water_any), on flat alluvial land (ctx_alluvial_plain) or flat land along a river (ctx_river, ctx_flat). This pattern indicates exposure to floods that can damage kharif crops, homes and grazing land. It is shown under every production system present here: farming, livestock, settlements and households. Further validation should be done through community interactions and documented on Commons Connect, asking how often floods damage crops or homes and how long water stays."
+          }
+        ],
+        "Agroforestry opportunity": [
+          {
+            "Name": "agroforestry_opportunity",
+            "stress_id": "agriculture.agroforestry_opportunity",
+            "Category": "Tree-based restoration opportunity",
+            "Characteristics": "Land suitable for tree-based restoration: wide-scale (degraded open land) or mosaic (trees on farms).",
+            "level": "mws",
+            "Signals": [
+              { "id": "sys_any", "description": "Any MWS" },
+              { "id": "s_rest_wide", "description": "Wide-scale restoration area" },
+              { "id": "s_rest_mosaic", "description": "Mosaic restoration area" },
+              { "id": "s_farm_to_scrub", "description": "Farmland turned to scrub or barren" },
+              { "id": "s_ci_decline", "description": "Cropping intensity declining" },
+              { "id": "ctx_plantation_works", "description": "Active NREGA plantation works" },
+              { "id": "ctx_shg_strong", "description": "Strong self-help group coverage" },
+              { "id": "ctx_fpo_access", "description": "Farmer producer organisation present" }
+            ],
+            "Comment": "A large part of this micro-watershed is suited to tree-based restoration, either as wide-scale restoration of degraded open land (s_rest_wide) or as trees integrated with farms (s_rest_mosaic). Where farmland is going out of use (s_farm_to_scrub) or being cropped less (s_ci_decline), moving to agroforestry or plantations can restore income and soil. It is easier to act on where the panchayat already runs NREGA plantation works (ctx_plantation_works), many households are in self-help groups (ctx_shg_strong), and a farmer producer organisation can help sell tree produce (ctx_fpo_access). Further validation should be done through community interactions and documented on Commons Connect, asking which land the community controls, what trees people want, and whether water and protection from grazing can be arranged."
+          }
+        ]
+      }
+    },
+    "Livestock and commons": {
+      "observed_stresses": {
+        "Fodder issues": [
+          {
+            "Name": "fodder.grazing_pressure",
+            "stress_id": "livestock.fodder",
+            "Category": "Grazing pressure on commons",
+            "Characteristics": "More animals than the commons can feed; expect degradation and fodder deficits, especially for sheep and goat herders.",
+            "level": "mws",
+            "Signals": [
+              { "id": "sys_pastoral", "description": "Pastoral system holds ≥ 5%" },
+              { "id": "s_grazing_density", "description": "Livestock per ha of open commons" },
+              { "id": "s_commons_shrinking", "description": "Open commons shrinking" }
+            ],
+            "Comment": "There are many more animals than the open commons of this micro-watershed can feed (s_grazing_density), measured as livestock units per hectare of scrub and barren commons. Where the commons are also shrinking (s_commons_shrinking) the pressure grows. Overgrazed commons lose cover and soil, and herders face fodder shortages, especially in the dry season. The rule is checked where pastoral land covers at least 5% of the area (sys_pastoral). Further validation should be done through community interactions and documented on Commons Connect, asking whether commons fodder lasts through the dry season and how grazing is managed."
+          },
+          {
+            "Name": "fodder.commons_degradation",
+            "stress_id": "livestock.fodder",
+            "Category": "Commons degrading",
+            "Characteristics": "Scrub and grassland commons are shrinking, losing trees or getting less green; fodder supply is falling.",
+            "level": "mws",
+            "Signals": [
+              { "id": "sys_pastoral", "description": "Pastoral system holds ≥ 5%" },
+              { "id": "s_commons_shrinking", "description": "Open commons shrinking" },
+              { "id": "s_grass_tree_loss", "description": "Trees lost in shrub-tree commons" },
+              { "id": "s_shrub_ndvi_decline", "description": "Shrubland greenness declining" },
+              { "id": "s_livestock_dense", "description": "High livestock density" },
+              { "id": "s_grazing_density", "description": "Livestock per ha of open commons" },
+              { "id": "s_shrub_tree_loss_ha", "description": "Trees lost in shrub-tree commons (area)" },
+              { "id": "s_fringe_loss", "description": "Forest edge deforested or degraded" }
+            ],
+            "Comment": "The grazing commons of this micro-watershed are degrading: trees within shrub-tree commons are being lost (s_grass_tree_loss), the shrubland is becoming less green over time (s_shrub_ndvi_decline), or the commons are shrinking (s_commons_shrinking) while many animals depend on them (s_livestock_dense, s_grazing_density). This points to worsening fodder shortages. Trees lost over a sizeable area of the shrub-tree commons (s_shrub_tree_loss_ha) and thinning forest edges (s_fringe_loss), where animals also graze, count too. The rule is checked where pastoral land covers at least 5% of the area (sys_pastoral). Further validation should be done through community interactions and documented on Commons Connect, asking how fodder availability has changed and whether the community manages grazing on its commons, including through Forest Rights Act claims."
+          }
+        ],
+        "Water issues": [
+          {
+            "Name": "livestock_water_scarcity",
+            "stress_id": "livestock.water",
+            "Category": "Water scarcity for livestock",
+            "Characteristics": "Many animals and little surface water in summer: herders travel far or migrate for water.",
+            "level": "mws",
+            "Signals": [
+              { "id": "sys_pastoral", "description": "Pastoral system holds ≥ 5%" },
+              { "id": "s_livestock_dense", "description": "High livestock density" },
+              { "id": "s_summer_water_low", "description": "Little surface water left in summer" },
+              { "id": "ctx_headwater", "description": "Headwater MWS (no upstream inflow)" },
+              { "id": "ctx_no_river", "description": "No river flows through the MWS" },
+              { "id": "ctx_low_nrega_water", "description": "Few NREGA water works" }
+            ],
+            "Comment": "This micro-watershed carries many animals for its land (s_livestock_dense) while little of its surface water lasts into summer (s_summer_water_low), so animals may go short of drinking water in the hottest months. The stress is greater where no river flows through (ctx_no_river), in headwater micro-watersheds without inflow (ctx_headwater), and where few NREGA irrigation or soil and water conservation works have been built (ctx_low_nrega_water). The rule is checked where pastoral land covers at least 5% of the area (sys_pastoral). Further validation should be done through community interactions and documented on Commons Connect, asking where animals drink in summer and whether herders have to travel or migrate for water."
+          }
+        ],
+        "Flood issues": [
+          {
+            "Name": "flood_exposure",
+            "stress_id": "livestock.flood",
+            "Category": "Flood exposure",
+            "Characteristics": "Seasonal water spread on flat land near rivers: likely flooding of kharif crops, settlements and grazing land.",
+            "level": "mws",
+            "Signals": [
+              { "id": "sys_any", "description": "Any MWS" },
+              { "id": "s_kharif_water", "description": "Water spread seen only in the monsoon" },
+              { "id": "s_water_any", "description": "Large share of land under water" },
+              { "id": "ctx_alluvial_plain", "description": "Alluvial plain" },
+              { "id": "ctx_river", "description": "A river flows through the MWS" },
+              { "id": "ctx_flat", "description": "Mostly flat land" }
+            ],
+            "Comment": "Water spreads over land in this micro-watershed during the monsoon and recedes afterwards (s_kharif_water), or a large share of the area is under water (s_water_any), on flat alluvial land (ctx_alluvial_plain) or flat land along a river (ctx_river, ctx_flat). This pattern indicates exposure to floods that can damage kharif crops, homes and grazing land. It is shown under every production system present here: farming, livestock, settlements and households. Further validation should be done through community interactions and documented on Commons Connect, asking how often floods damage crops or homes and how long water stays."
+          }
+        ],
+        "Fishery opportunity": [
+          {
+            "Name": "fishery_potential",
+            "stress_id": "livestock.fishery_opportunity",
+            "Category": "Water bodies suited to fish culture",
+            "Characteristics": "Water bodies hold water long enough for a fish crop; a livelihood option beyond farming.",
+            "level": "mws",
+            "Signals": [
+              { "id": "sys_waterbodies", "description": "Water bodies cover ≥ 0.5% of the MWS" },
+              { "id": "s_swb_zaid_persist_high", "description": "Water bodies hold water into summer" },
+              { "id": "s_swb_rabi_persist_high", "description": "Water bodies hold water into rabi" },
+              { "id": "s_waterbody_extent", "description": "Water bodies cover a meaningful area" },
+              { "id": "ctx_shg_strong", "description": "Strong self-help group coverage" },
+              { "id": "ctx_swc_works", "description": "Active NREGA soil and water conservation" }
+            ],
+            "Comment": "Water bodies in this micro-watershed are large enough (s_waterbody_extent) and keep water into the summer (s_swb_zaid_persist_high), or hold most of their monsoon water through rabi (s_swb_rabi_persist_high), which is needed for a fish crop of six months or more. Where many households are in self-help groups (ctx_shg_strong), community or SHG-run fisheries are easier to organise, as they are where the panchayat already runs NREGA soil and water conservation works (ctx_swc_works). The opportunity is checked where water bodies cover at least 0.5% of the area (sys_waterbodies). Further validation should be done through community interactions and documented on Commons Connect, asking how long ponds hold water, who controls them, and whether groups are interested in fish rearing."
+          }
+        ]
+      }
+    },
+    "Forest": {
+      "observed_stresses": {
+        "Forest degradation": [
+          {
+            "Name": "forest.tree_cover_loss",
+            "stress_id": "forest.forest_degradation",
+            "Category": "Net loss of tree cover",
+            "Characteristics": "Forest is being cleared faster than it regrows; forest-dependent households lose NTFP, fuel and fodder.",
+            "level": "mws",
+            "Signals": [
+              { "id": "sys_trees", "description": "Forest or tree crops hold ≥ 15%" },
+              { "id": "sys_forest", "description": "Forest-fringe system holds ≥ 10%" },
+              { "id": "s_net_tree_loss", "description": "Net loss of tree cover" },
+              { "id": "s_forest_to_farm", "description": "Forest converted to farmland" },
+              { "id": "s_net_tree_neg", "description": "Net tree change at least −1%" },
+              { "id": "s_gain_below_loss", "description": "Tree-cover gain well below loss" },
+              { "id": "s_forest_to_farm_rel", "description": "Forest converted to farm, relative to the forest" },
+              { "id": "ctx_mfp_dependent", "description": "Households depend on minor forest produce" },
+              { "id": "ctx_large_forest", "description": "Forest area of 600 ha or more" }
+            ],
+            "Comment": "Tree cover in this micro-watershed has fallen on balance between 2017 and 2024 (s_net_tree_loss), or forest has been cleared for farming (s_forest_to_farm) without being made up elsewhere (s_net_tree_neg). The loss matters most where households depend on minor forest produce for their living (ctx_mfp_dependent). Where forest covers a tenth of the area or more, it is also flagged when much less tree cover was gained than lost (s_gain_below_loss). In large forests (ctx_large_forest), it is also flagged where a noticeable part of the forest has been turned into farmland (s_forest_to_farm_rel), even if trees were planted or regrew elsewhere. The rule is checked where forest or tree crops cover at least 15% of the area (sys_trees). Further validation should be done through community interactions and documented on Commons Connect, asking whether forest products have declined, whether forest has been cleared for fields or plantations, and whether community forest rights have been claimed."
+          },
+          {
+            "Name": "forest.fringe_degradation",
+            "stress_id": "forest.forest_degradation",
+            "Category": "Forest edges degrading",
+            "Characteristics": "Trees are being lost or thinned along forest edges, where people and animals enter the forest.",
+            "level": "mws",
+            "Signals": [
+              { "id": "sys_forest", "description": "Forest-fringe system holds ≥ 10%" },
+              { "id": "s_fringe_loss", "description": "Forest edge deforested or degraded" },
+              { "id": "s_farm_degradation", "description": "Farmland degrading in a forested MWS" },
+              { "id": "ctx_mfp_dependent", "description": "Households depend on minor forest produce" },
+              { "id": "s_livestock_dense", "description": "High livestock density" }
+            ],
+            "Comment": "The edges of the forest in this micro-watershed are losing or thinning their tree cover over a sizeable share of the forest edge (s_fringe_loss). Edges are where grazing, fuelwood collection and encroachment act first, and their decline often comes before loss deeper in the forest. It is also flagged where farmland in this forested micro-watershed is turning to barren, scrub or built-up land (s_farm_degradation), which adds pressure on the forest margin. The concern is greater where households rely on forest produce (ctx_mfp_dependent) or graze many animals (s_livestock_dense). The rule is checked where the forest-fringe system covers at least a tenth of the area (sys_forest). Further validation should be done through community interactions and documented on Commons Connect, asking how forest edges are used and protected."
+          },
+          {
+            "Name": "forest.fire",
+            "stress_id": "forest.forest_degradation",
+            "Category": "Frequent forest fires",
+            "Characteristics": "Repeated fires degrade forest, kill regeneration and reduce NTFP.",
+            "level": "mws",
+            "Signals": [
+              { "id": "sys_forest", "description": "Forest-fringe system holds ≥ 10%" },
+              { "id": "s_fire_frequent", "description": "Frequent fires" }
+            ],
+            "Comment": "Satellites detect fires in this micro-watershed more often than in most others (s_fire_frequent). Repeated fires kill young trees, degrade the forest floor and reduce forest produce. The rule is checked where the forest-fringe system covers at least a tenth of the area (sys_forest). Further validation should be done through community interactions and documented on Commons Connect, asking how often fires occur, why they are set, and whether fire lines or community patrols exist."
+          }
+        ]
+      }
+    },
+    "Peri-urban": {
+      "observed_stresses": {
+        "Land pressure": [
+          {
+            "Name": "urban_encroachment",
+            "stress_id": "peri_urban.land_pressure",
+            "Category": "Farmland lost to built-up",
+            "Characteristics": "Settlement expansion is taking farmland and drainage paths.",
+            "level": "mws",
+            "Signals": [
+              { "id": "sys_peri_urban", "description": "Peri-urban settlement holds ≥ 3%" },
+              { "id": "sys_cropland_20", "description": "Farming systems hold ≥ 20%" },
+              { "id": "s_farm_to_built", "description": "Farm or tree land turned to built-up" },
+              { "id": "s_built_trend", "description": "Built-up share rising" }
+            ],
+            "Comment": "Settlements are expanding onto farmland in this micro-watershed: a noticeable share of farm or tree land became built-up (s_farm_to_built) or the built-up share keeps rising (s_built_trend). Besides the loss of cropland, new construction often blocks drainage lines and tank inflows. The rule is checked where peri-urban land covers at least 3% or farming at least a fifth of the area (sys_peri_urban, sys_cropland_20). Further validation should be done through community interactions and documented on Commons Connect, asking whether farmland is being sold for house plots, roads or industry."
+          }
+        ],
+        "Flood issues": [
+          {
+            "Name": "flood_exposure",
+            "stress_id": "peri_urban.flood",
+            "Category": "Flood exposure",
+            "Characteristics": "Seasonal water spread on flat land near rivers: likely flooding of kharif crops, settlements and grazing land.",
+            "level": "mws",
+            "Signals": [
+              { "id": "sys_any", "description": "Any MWS" },
+              { "id": "s_kharif_water", "description": "Water spread seen only in the monsoon" },
+              { "id": "s_water_any", "description": "Large share of land under water" },
+              { "id": "ctx_alluvial_plain", "description": "Alluvial plain" },
+              { "id": "ctx_river", "description": "A river flows through the MWS" },
+              { "id": "ctx_flat", "description": "Mostly flat land" }
+            ],
+            "Comment": "Water spreads over land in this micro-watershed during the monsoon and recedes afterwards (s_kharif_water), or a large share of the area is under water (s_water_any), on flat alluvial land (ctx_alluvial_plain) or flat land along a river (ctx_river, ctx_flat). This pattern indicates exposure to floods that can damage kharif crops, homes and grazing land. It is shown under every production system present here: farming, livestock, settlements and households. Further validation should be done through community interactions and documented on Commons Connect, asking how often floods damage crops or homes and how long water stays."
+          }
+        ]
+      }
+    },
+    "Socio-economic (households)": {
+      "observed_stresses": {
+        "Drinking water": [
+          {
+            "Name": "drinking_water.scarcity",
+            "stress_id": "socio_economic.drinking_water",
+            "Category": "Drinking water scarcity",
+            "Characteristics": "Groundwater, the main drinking source, is under pressure and there is no reliable summer alternative.",
+            "level": "mws",
+            "Signals": [
+              { "id": "sys_socio", "description": "Socio-economic system (every MWS)" },
+              { "id": "s_soge_stage", "description": "Block stage of groundwater extraction" },
+              { "id": "s_gw_deficit", "description": "Groundwater balance in deficit (modelled)" },
+              { "id": "s_summer_water_low", "description": "Little surface water left in summer" },
+              { "id": "s_low_piped_water", "description": "Few households with piped water" },
+              { "id": "ctx_hard_rock", "description": "Hard-rock aquifer" },
+              { "id": "ctx_headwater", "description": "Headwater MWS (no upstream inflow)" },
+              { "id": "s_swb_shrinking", "description": "Water-body area shrinking" }
+            ],
+            "Comment": "Drinking water in this micro-watershed is at risk in the dry months: groundwater, the main drinking source, is under pressure (s_soge_stage, s_gw_deficit), and there is no reliable alternative because little surface water lasts into summer (s_summer_water_low) or few households have a piped connection (s_low_piped_water). Hard-rock aquifers (ctx_hard_rock), headwater position (ctx_headwater) and shrinking water bodies (s_swb_shrinking) make it worse. The rule applies to every micro-watershed (sys_socio). Further validation should be done through community interactions and documented on Commons Connect, asking whether hand pumps and wells fail in summer, whether water is brought by tanker, and whether taps supply water all year."
+          },
+          {
+            "Name": "drinking_water.salinity",
+            "stress_id": "socio_economic.drinking_water",
+            "Category": "Saline groundwater",
+            "Characteristics": "Groundwater unsuitable for drinking or irrigation in parts of the aquifer; rainwater harvesting and piped supply matter more.",
+            "level": "mws",
+            "Signals": [
+              { "id": "sys_socio", "description": "Socio-economic system (every MWS)" },
+              { "id": "s_saline", "description": "Block assessed as saline" },
+              { "id": "s_low_piped_water", "description": "Few households with piped water" }
+            ],
+            "Comment": "Groundwater in this block is assessed as saline by the Central Ground Water Board (s_saline), so wells may give water that is unfit to drink and harms sensitive crops. The concern is greater where few households have a piped supply (s_low_piped_water). The rule applies to every micro-watershed (sys_socio). Further validation should be done through community interactions and documented on Commons Connect, asking whether well water tastes salty, leaves white deposits, or has changed colour, and what households drink instead."
+          },
+          {
+            "Name": "drinking_water.mining",
+            "stress_id": "socio_economic.drinking_water",
+            "Category": "Mining near water sources",
+            "Characteristics": "Mining in the micro-watershed may contaminate wells, streams and ponds with sediment, metals or acid drainage.",
+            "level": "mws",
+            "Signals": [
+              { "id": "sys_socio", "description": "Socio-economic system (every MWS)" },
+              { "id": "s_mining", "description": "Mining in the micro-watershed" },
+              { "id": "s_low_piped_water", "description": "Few households with piped water" }
+            ],
+            "Comment": "There is mining in this micro-watershed (s_mining), recorded in the environmental-clearance or mining-site data. Mining can make nearby wells, streams and ponds muddy or contaminated with metals. The concern is greater where few households have a piped supply (s_low_piped_water) and drink from these sources. The rule applies to every micro-watershed (sys_socio). The data show that mining is present, not that water is contaminated. Further validation should be done through community interactions and documented on Commons Connect, asking whether water near the mines has changed in colour, taste or smell, whether people or animals fall ill after drinking it, and whether water has ever been tested."
+          }
+        ],
+        "Multi-dimensional vulnerability": [
+          {
+            "Name": "multidimensional_vulnerability",
+            "stress_id": "socio_economic.vulnerability",
+            "Category": "Multi-sector vulnerability",
+            "Characteristics": "Several kinds of disadvantage overlap. Raises the priority of any other stress in the MWS; check eligibility for SC/ST, housing, livelihood and financial inclusion programmes.",
+            "level": "mws",
+            "Signals": [
+              { "id": "sys_socio", "description": "Socio-economic system (every MWS)" },
+              { "id": "s_st_share", "description": "High Scheduled Tribe share" },
+              { "id": "s_sc_share", "description": "High Scheduled Caste share" },
+              { "id": "s_low_literacy", "description": "Low literacy" },
+              { "id": "s_low_nrega", "description": "Few NREGA works" },
+              { "id": "s_bank_far", "description": "Bank branch far away" },
+              { "id": "s_low_shg", "description": "Few households in self-help groups" },
+              { "id": "s_kuccha", "description": "Many kuccha houses" }
+            ],
+            "Comment": "Several kinds of disadvantage overlap in this micro-watershed: a large Scheduled Tribe or Scheduled Caste population (s_st_share, s_sc_share), low literacy (s_low_literacy), little use of NREGA works (s_low_nrega), a bank branch far away (s_bank_far), few households in self-help groups (s_low_shg) and many kuccha houses (s_kuccha). It is flagged when two or more of these hold. Layered with water, soil, forest or livestock stresses, this points to areas facing compound stress that need attention first. Further validation should be done through community interactions and documented on Commons Connect, asking about seasonal migration, access to entitlements and credit, and how conditions have changed in recent years."
+          }
+        ],
+        "Flood issues": [
+          {
+            "Name": "flood_exposure",
+            "stress_id": "socio_economic.flood",
+            "Category": "Flood exposure",
+            "Characteristics": "Seasonal water spread on flat land near rivers: likely flooding of kharif crops, settlements and grazing land.",
+            "level": "mws",
+            "Signals": [
+              { "id": "sys_any", "description": "Any MWS" },
+              { "id": "s_kharif_water", "description": "Water spread seen only in the monsoon" },
+              { "id": "s_water_any", "description": "Large share of land under water" },
+              { "id": "ctx_alluvial_plain", "description": "Alluvial plain" },
+              { "id": "ctx_river", "description": "A river flows through the MWS" },
+              { "id": "ctx_flat", "description": "Mostly flat land" }
+            ],
+            "Comment": "Water spreads over land in this micro-watershed during the monsoon and recedes afterwards (s_kharif_water), or a large share of the area is under water (s_water_any), on flat alluvial land (ctx_alluvial_plain) or flat land along a river (ctx_river, ctx_flat). This pattern indicates exposure to floods that can damage kharif crops, homes and grazing land. It is shown under every production system present here: farming, livestock, settlements and households. Further validation should be done through community interactions and documented on Commons Connect, asking how often floods damage crops or homes and how long water stays."
+          }
+        ]
+      }
+    }
+  }
+}

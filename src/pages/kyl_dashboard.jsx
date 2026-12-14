@@ -201,6 +201,11 @@ const KYLDashboardPage = () => {
   const INDIA_ZOOM = 5;
   const { errors: layerErrors, dismiss: dismissLayerError, retry: retryLayerError } = useLayerErrors();
   const [visualisedPattern, setVisualisedPattern] = useState(null);
+  const [blockPatternsData, setBlockPatternsData] = useState(null);
+
+  useEffect(() => {
+    setBlockPatternsData(null);
+  }, [state?.label, district?.label, block?.label]);
 
   const getFormattedSelectedFilters = () => getFormattedFilters(filterSelections);
   const getFormattedSelectedPatterns = () => getFormattedPatterns(patternSelections);
@@ -2826,6 +2831,9 @@ const KYLDashboardPage = () => {
           showConnectivityRef={showConnectivityRef}
           onVisualise={handleVisualisePattern}
           visualisedPattern={visualisedPattern}
+          selectedLocation={{ state: state?.label, district: district?.label, block: block?.label }}
+          blockPatternsData={blockPatternsData}
+          onBlockPatternsLoaded={setBlockPatternsData}
         />
         </div>
 

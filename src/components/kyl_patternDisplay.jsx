@@ -19,8 +19,12 @@ const KYLPatternDisplay = ({
         left: 0
     });
 
-    const sigIds = [...new Set(pattern.triggerExp?.match(/sig_\d+/g) ?? [])];
     const signalLabels = pattern.descriptions ?? {};
+    const sigIds = pattern.triggerExp
+        ? Object.keys(signalLabels).filter((id) =>
+              new RegExp(`\\b${id}\\b`).test(pattern.triggerExp)
+          )
+        : Object.keys(signalLabels);
     const hideTimeoutRef = useRef(null);
 
     const handleApplyClick = () => {
@@ -101,7 +105,7 @@ const KYLPatternDisplay = ({
                     }}
                     className="rounded-lg bg-gray-800 text-white p-4 shadow-2xl"
                 >
-                    {pattern.triggerExp && (
+                    {pattern.triggerExp ? (
                         <div>
                             <p className="text-[11px] font-semibold mb-1">Trigger Expression</p>
                             <p className="text-[11px] leading-relaxed break-words whitespace-pre-wrap text-gray-300">
@@ -111,15 +115,30 @@ const KYLPatternDisplay = ({
                             {sigIds.length > 0 && (
                                 <div className="mt-3 pt-3 border-t border-gray-600">
                                     <p className="text-[11px] font-semibold mb-2">What each signal means</p>
-                                    <ul className="space-y-2">
+                                    <ul className="list-disc pl-4 space-y-1.5">
                                         {sigIds.map((id) => (
-                                            <li key={id} className="flex items-start gap-2">
-                                                <span className="shrink-0 font-mono text-[11px] bg-indigo-500/30 text-indigo-200 px-1.5 py-0.5 rounded">
-                                                    {id}
-                                                </span>
-                                                <span className="font-mono text-[11px] leading-snug break-words">
-                                                    {signalLabels[id] ?? 'Description not available'}
-                                                </span>
+                                            <li key={id} className="text-[11px] leading-snug break-words text-gray-200">
+                                                {signalLabels[id] ?? 'Description not available'}
+                                            </li>
+                                        ))}
+                                    </ul>
+                                </div>
+                            )}
+                        </div>
+                    ) : (
+                        <div>
+                            {pattern.characteristics && (
+                                <p className="text-[11px] leading-relaxed break-words text-gray-200">
+                                    {pattern.characteristics}
+                                </p>
+                            )}
+                            {sigIds.length > 0 && (
+                                <div className={pattern.characteristics ? 'mt-3 pt-3 border-t border-gray-600' : ''}>
+                                    <p className="text-[11px] font-semibold mb-2">Signals</p>
+                                    <ul className="list-disc pl-4 space-y-1.5">
+                                        {sigIds.map((id) => (
+                                            <li key={id} className="text-[11px] leading-snug break-words text-gray-200">
+                                                {signalLabels[id] ?? 'Description not available'}
                                             </li>
                                         ))}
                                     </ul>

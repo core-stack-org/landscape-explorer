@@ -105,6 +105,26 @@ export function getSession(sessionId, { signal } = {}) {
   return request(`/v1/sessions/${encodeURIComponent(sessionId)}`, { signal });
 }
 
+export function createBlockPatternsSession(
+  { state, district, block, language = 'en' },
+  { signal } = {},
+) {
+  return request('/v1/sessions', {
+    method: 'POST',
+    signal,
+    timeoutMs: DEFAULT_TIMEOUT_MS,
+    body: {
+      entity: { kind: 'tehsil', state, district, block, type: 'patterns' },
+      language,
+      options: {
+        must_ask_only: false,
+        include_commons_connect: false,
+        include_llm_opinion: false,
+      },
+    },
+  });
+}
+
 // `answers` is a question_id -> option_id map; the server wants a list.
 export function postFollowUps(sessionId, answers, { signal } = {}) {
   return request(`/v1/sessions/${encodeURIComponent(sessionId)}/follow-ups`, {
