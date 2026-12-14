@@ -184,10 +184,21 @@ function matchPatterns(selections, byId, scoreSink) {
   for (const pattern of Object.values(selections || {})) {
     if (!pattern) continue;
 
-    // SEFT /v1/sessions patterns provide pre-computed mws_ids directly —
+    // SEFT /v1/sessions patterns provide pre-computed mws_ids (and intensities) directly —
     // do not evaluate client-side trigger rules against MWS/village JSON.
     if (Array.isArray(pattern.mws_ids)) {
       const matched = new Set(pattern.mws_ids);
+      if (scoreSink && pattern.mws_intensities) {
+        const patternScores = new Map();
+        for (const [id, intensity] of Object.entries(pattern.mws_intensities)) {
+          if (intensity != null) {
+            patternScores.set(String(id), { id: String(id), score: intensity, max: 100 });
+          }
+        }
+        if (patternScores.size > 0) {
+          scoreSink.set(pattern.name, patternScores);
+        }
+      }
       result = result === null ? matched : new Set([...result].filter((id) => matched.has(id)));
       continue;
     }

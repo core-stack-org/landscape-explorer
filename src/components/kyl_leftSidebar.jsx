@@ -4,22 +4,35 @@ import KYLIndicatorFilter from './kyl_indicatorFilter';
 import KYLPatternDisplay from './kyl_patternDisplay';
 import { ChevronRight, ChevronDown, ArrowLeft, AlertCircle, WifiOff, FileX, Loader2, X } from 'lucide-react';
 
-import { checkHealth, createBlockPatternsSession, getSession } from '../actions/askCoreStack';
-
-const PATTERN_POLL_MS = 2000;
-const PATTERN_POLL_TIMEOUT_MS = 180000;
-const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-
-const getSeftMwsIdsForPattern = (pattern, blockPatterns) => {
-  if (!pattern?.stressId) return [];
-  const stress = (blockPatterns?.stresses || []).find((s) => s.id === pattern.stressId);
-  return stress?.mws_ids || [];
 import { getFiltersByCategory, CATEGORIES_BY_SECTION, FILTER_BY_NAME } from '../components/utils/filtersIndex.js';
+import { checkHealth, createBlockPatternsSession, getSession } from '../actions/askCoreStack';
 
 const NAMESPACE_TO_SECTION = {
   MWS: 'Micro watershed',
   Village: 'Village',
   Waterbody: 'Waterbody',
+};
+
+const PATTERN_POLL_MS = 2000;
+const PATTERN_POLL_TIMEOUT_MS = 180000;
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+const getSeftMwsForPattern = (pattern, blockPatterns) => {
+  if (!pattern?.stressId) return { mwsIds: [], mwsIntensities: {} };
+  const stress = (blockPatterns?.stresses || []).find((s) => s.id === pattern.stressId);
+  if (!stress) return { mwsIds: [], mwsIntensities: {} };
+  if (Array.isArray(stress.mws)) {
+    const mwsIds = [];
+    const mwsIntensities = {};
+    for (const item of stress.mws) {
+      if (item?.id == null) continue;
+      const id = String(item.id);
+      mwsIds.push(id);
+      if (item.intensity != null) mwsIntensities[id] = item.intensity;
+    }
+    return { mwsIds, mwsIntensities };
+  }
+  return { mwsIds: stress.mws_ids || [], mwsIntensities: {} };
 };
 
 const formatCategoryLabel = (category) => category.replace(/_/g, ' ');
@@ -609,60 +622,37 @@ const KYLLeftSidebar = ({
                 })
               )
             
-                ) : patternsHealthStatus === 'checking' ||
-		patternsHealthStatus === 'preparing' ? (
-		  <div className="flex flex-col items-center
-    		  justify-center py-8 px-4 text-center
-    		  rounded-lg border border-indigo-100
-    		  bg-indigo-50/50 gap-2">
-    		    <Loader2 className="w-5 h-5 text-indigo-500
-                    animate-spin" />
-                    <p className="text-xs font-semibold
-                    text-indigo-700">
-                      {patternsHealthStatus === 'checking' ?
-                      'Checking pattern service…' : 'Preparing
-                      block patterns…'}
+                ) : patternsHealthStatus === 'checking' || patternsHealthStatus === 'preparing' ? (
+                  <div className="flex flex-col items-center justify-center py-8 px-4 text-center rounded-lg border border-indigo-100 bg-indigo-50/50 gap-2">
+                    <Loader2 className="w-5 h-5 text-indigo-500 animate-spin" />
+                    <p className="text-xs font-semibold text-indigo-700">
+                      {patternsHealthStatus === 'checking' ? 'Checking pattern service…' : 'Preparing block patterns…'}
                     </p>
-                    <p className="text-[11px]
-                    text-indigo-600/80">
-
-Resume with -c (or command below):
-agy --conversation=af9bb72f-5fe4-4609-99b7-5ef9b980a337
-
+                    <p className="text-[11px] text-indigo-600/80">
                       {patternsHealthStatus === 'checking'
-    			? 'Verifying SEFT service health'
-    			: 'Fetching active patterns and MWSs for
-    			this tehsil'}
+                        ? 'Verifying SEFT service health'
+                        : 'Fetching active patterns and MWSs for this tehsil'}
                     </p>
-    		  </div>
+                  </div>
                 ) : patternsHealthStatus !== 'ready' ? (
-    		  <div className="flex flex-col items-start
-    		  gap-2.5 px-3 py-3 rounded-lg border bg-red-50
-    		  border-red-200">
+                  <div className="flex flex-col items-start gap-2.5 px-3 py-3 rounded-lg border bg-red-50 border-red-200">
                     <div className="flex items-start gap-2">
-                      <WifiOff className="w-4 h-4 mt-0.5
-                      shrink-0 text-red-500" />
+                      <WifiOff className="w-4 h-4 mt-0.5 shrink-0 text-red-500" />
                       <div>
-    			<p className="text-xs font-semibold
-    			leading-snug text-red-800">Pattern
-    			service unavailable</p>
-    			<p className="text-[11px] leading-snug
-    			mt-0.5 text-red-800/80">
-                          {patternsHealthError || 'SEFT service
-                          is not ready.'}
-    			</p>
+                        <p className="text-xs font-semibold leading-snug text-red-800">Pattern service unavailable</p>
+                        <p className="text-[11px] leading-snug mt-0.5 text-red-800/80">
+                          {patternsHealthError || 'SEFT service is not ready.'}
+                        </p>
                       </div>
                     </div>
                     <button
                       type="button"
                       onClick={verifyPatternsHealth}
-                      className="text-xs font-semibold px-3
-                      py-1.5 rounded-md bg-red-600 text-white
-                      hover:bg-red-700 transition-colors"
+                      className="text-xs font-semibold px-3 py-1.5 rounded-md bg-red-600 text-white hover:bg-red-700 transition-colors"
                     >
                       Retry
                     </button>
-    		  </div>
+                  </div>
                 ) : (
               <div className="space-y-1.5">
                 {(getAllPatternTypes?.() || []).map((category) => {
@@ -701,11 +691,11 @@ agy --conversation=af9bb72f-5fe4-4609-99b7-5ef9b980a337
                                 {isSubOpen && (
                                   <div className="px-3 pb-3 space-y-3">
                                     {getPatternsForSubcategory?.(category, subcategory).map((pattern, index) => {
-                                      const mwsIds = getSeftMwsIdsForPattern(pattern, blockPatternsData);
+                                      const { mwsIds, mwsIntensities } = getSeftMwsForPattern(pattern, blockPatternsData);
                                       return (
                                         <KYLPatternDisplay
                                           key={`${pattern.stressId || subcategory}::${pattern.name || index}`}
-                                          pattern={{ ...pattern, mws_ids: mwsIds }}
+                                          pattern={{ ...pattern, mws_ids: mwsIds, mws_intensities: mwsIntensities }}
                                           isDisabled={isDisabled}
                                           isSelected={isPatternSelected?.(pattern.name, patternSelections)}
                                           onPatternSelect={handlePatternSelection}

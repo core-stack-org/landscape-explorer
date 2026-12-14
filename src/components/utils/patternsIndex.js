@@ -149,7 +149,13 @@ export function getFormattedSelectedPatterns(patternSelections) {
 
         const base = PATTERN_BY_NAME.get(name);
         const pattern = base
-          ? (Array.isArray(selectedPattern?.mws_ids) ? { ...base, mws_ids: selectedPattern.mws_ids } : base)
+          ? (Array.isArray(selectedPattern?.mws_ids)
+            ? {
+                ...base,
+                mws_ids: selectedPattern.mws_ids,
+                ...(selectedPattern.mws_intensities ? { mws_intensities: selectedPattern.mws_intensities } : {}),
+              }
+            : base)
           : selectedPattern;
         if (pattern) result.push(pattern);
     }
