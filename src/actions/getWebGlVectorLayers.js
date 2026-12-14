@@ -112,7 +112,11 @@ async function parseGeoServerResponse(response, layer_name, layer_store) {
 
 // ─── Main function ────────────────────────────────────────────────────────────
 
-export default async function getWebGlPolygonLayers(layer_store, layer_name) {
+// featureProjection is the projection of the map view the layer will be shown
+// in. GeoServer returns lon/lat, so the default keeps 4326 maps unchanged; a
+// map in EPSG:3857 (the KYL dashboard) must pass its own projection, or the
+// features are drawn at their raw lon/lat values.
+export default async function getWebGlPolygonLayers(layer_store, layer_name, featureProjection = 'EPSG:4326') {
   // ── Config guard ──────────────────────────────────────────────────────────
   if (!process.env.REACT_APP_GEOSERVER_URL) {
     const err = new LayerLoadError(
@@ -177,7 +181,7 @@ export default async function getWebGlPolygonLayers(layer_store, layer_name) {
   // ── Feature read ──────────────────────────────────────────────────────────
   let features;
   try {
-    features = new GeoJSON().readFeatures(json);
+    features = new GeoJSON().readFeatures(json, { featureProjection });
   } catch (readError) {
     const err = new LayerLoadError(
       `Failed to read features for ${layer_name}: ${readError.message}`,

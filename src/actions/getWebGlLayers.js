@@ -79,7 +79,7 @@ function buildUrl(layer_store, layer_name) {
  * @param {Object}   colorConfig
  * @returns {Promise<boolean>} true on success
  */
-async function loadPointFeatures(url, layer_name, layer_store, vectorSource, extent, colorConfig) {
+async function loadPointFeatures(url, layer_name, layer_store, vectorSource, extent, colorConfig, projection) {
   // ── Network ─────────────────────────────────────────────────────────────
   let response;
   try {
@@ -90,7 +90,7 @@ async function loadPointFeatures(url, layer_name, layer_store, vectorSource, ext
       layerName: layer_name,
       store: layer_store,
       originalError: networkError,
-      retryFn: () => loadPointFeatures(url, layer_name, layer_store, vectorSource, extent, colorConfig),
+      retryFn: () => loadPointFeatures(url, layer_name, layer_store, vectorSource, extent, colorConfig, projection),
     });
     vectorSource.removeLoadedExtent(extent);
     return false;
@@ -104,7 +104,7 @@ async function loadPointFeatures(url, layer_name, layer_store, vectorSource, ext
       store: layer_store,
       httpStatus: response.status,
       originalError: new Error(`HTTP ${response.status} for ${layer_name}`),
-      retryFn: () => loadPointFeatures(url, layer_name, layer_store, vectorSource, extent, colorConfig),
+      retryFn: () => loadPointFeatures(url, layer_name, layer_store, vectorSource, extent, colorConfig, projection),
     });
     vectorSource.removeLoadedExtent(extent);
     return false;
@@ -120,7 +120,7 @@ async function loadPointFeatures(url, layer_name, layer_store, vectorSource, ext
       layerName: layer_name,
       store: layer_store,
       originalError: parseError,
-      retryFn: () => loadPointFeatures(url, layer_name, layer_store, vectorSource, extent, colorConfig),
+      retryFn: () => loadPointFeatures(url, layer_name, layer_store, vectorSource, extent, colorConfig, projection),
     });
     vectorSource.removeLoadedExtent(extent);
     return false;
@@ -128,7 +128,7 @@ async function loadPointFeatures(url, layer_name, layer_store, vectorSource, ext
 
   // ── Add features ─────────────────────────────────────────────────────────
   try {
-    const features = vectorSource.getFormat().readFeatures(json).map((item) => {
+    const features = vectorSource.getFormat().readFeatures(json, { featureProjection: projection }).map((item) => {
       if (layer_store === 'nrega_assets') {
         // const fieldValue = item.values_[colorConfig.field];
         const properties = item.getProperties();
@@ -192,7 +192,7 @@ export default async function getWebGlLayers(layer_store, layer_name) {
     loader: function (extent, resolution, projection) {
       // OL's loader is synchronous — we use a void IIFE to run async code
       // without making the loader itself async (which OL does not support).
-      void loadPointFeatures(url, layer_name, layer_store, vectorSource, extent, colorConfig);
+      void loadPointFeatures(url, layer_name, layer_store, vectorSource, extent, colorConfig, projection);
     },
   });
 

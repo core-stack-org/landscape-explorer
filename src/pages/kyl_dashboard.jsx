@@ -21,6 +21,8 @@ import { defaults as defaultControls } from "ol/control/defaults.js";
 import { Map, View } from "ol";
 import { Stroke, Style } from "ol/style.js";
 import GeoJSON from "ol/format/GeoJSON";
+import { fromLonLat, toLonLat } from "ol/proj";
+import { getCenter } from "ol/extent";
 
 import LandingNavbar from "../components/landing_navbar.jsx";
 import getStates from "../actions/getStates.js";
@@ -61,6 +63,12 @@ import { createFeatureStyleFn } from "../components/utils/styleRegistry.js";
 
 // import dummyData from "../components/data/dummy.json";
 // import village_dummy_data from "../components/data/village_dummy.json";
+
+// The map view is in Web Mercator, the projection of the Google base map and
+// the farm-boundary PMTiles, so neither has to be reprojected on the fly.
+// GeoServer layers arrive in lon/lat and are transformed into it when read.
+const MAP_PROJECTION = "EPSG:3857";
+const INDIA_CENTER = fromLonLat([78.9, 23.6], MAP_PROJECTION);
 
 const DEFAULT_LOADER = {
   fetch: 'vector',
@@ -197,7 +205,6 @@ const KYLDashboardPage = () => {
 
   const [dataJsonError, setDataJsonError] = useState(null);
   const [villageJsonError, setVillageJsonError] = useState(null);
-  const INDIA_CENTER = [78.9, 23.6];
   const INDIA_ZOOM = 5;
   const { errors: layerErrors, dismiss: dismissLayerError, retry: retryLayerError } = useLayerErrors();
   const [visualisedPattern, setVisualisedPattern] = useState(null);
@@ -227,7 +234,12 @@ const KYLDashboardPage = () => {
   const { selectedMWS, villageIdList, patternScores } = derivedSelection;
 
   // ─── Contour interval based on zoom resolution ───────────────────────────────
-  const getContourInterval = (resolution) => {
+  // The thresholds below are in degrees per pixel, from when the view was in
+  // EPSG:4326. Dividing the Web Mercator resolution (metres per pixel) by
+  // 111319.49 (the 3857/4326 resolution ratio at the same zoom level) keeps
+  // each threshold on the same zoom as before.
+  const getContourInterval = (mapResolution) => {
+    const resolution = mapResolution / 111319.49079327357;
     if (resolution < 0.00005) return 10;   // zoom 15+  → 10m  (street level)
     if (resolution < 0.0001) return 20;   // zoom 14   → 20m
     if (resolution < 0.0002) return 25;   // zoom 13   → 25m
@@ -536,8 +548,7 @@ const KYLDashboardPage = () => {
                   try {
                     const geom = f.getGeometry();
                     if (!geom) return 0;
-                    const extent = geom.getExtent();
-                    return (extent[1] + extent[3]) / 2; // center Y = latitude
+                    return toLonLat(getCenter(geom.getExtent()), MAP_PROJECTION)[1];
                   } catch (_) { return 0; }
                 })(),
                 longitude: (() => {
@@ -547,8 +558,7 @@ const KYLDashboardPage = () => {
                   try {
                     const geom = f.getGeometry();
                     if (!geom) return 0;
-                    const extent = geom.getExtent();
-                    return (extent[0] + extent[2]) / 2; // center X = longitude
+                    return toLonLat(getCenter(geom.getExtent()), MAP_PROJECTION)[0];
                   } catch (_) { return 0; }
                 })(),
                 waterbody_type: p.waterbody_type,
@@ -784,7 +794,7 @@ const KYLDashboardPage = () => {
     try {
       if (!mwsLayerRef.current) {
         const layerName = `deltaG_well_depth_${transformName(district.label)}_${transformName(block.label)}`;
-        const mwsLayer = await getWebGlPolygonLayers("mws_layers", layerName);
+        const mwsLayer = await getWebGlPolygonLayers("mws_layers", layerName, MAP_PROJECTION);
         if (mapRef.current) {
           mapRef.current.removeLayer(boundaryLayerRef.current);
           mapRef.current.addLayer(mwsLayer);
@@ -837,7 +847,8 @@ const KYLDashboardPage = () => {
 
       const drainageLayer = await getWebGlPolygonLayers(
         "drainage",
-        `${dist}_${blk}`
+        `${dist}_${blk}`,
+        MAP_PROJECTION
       );
       mapRef.current.addLayer(drainageLayer);
       await waitForFeatures(drainageLayer.getSource(), "Drainage");
@@ -1165,7 +1176,7 @@ const KYLDashboardPage = () => {
     const blk = transformName(block.label);
     const layerName = `surface_waterbodies_${dist}_${blk}`;
 
-    const wbLayer = await getWebGlPolygonLayers("swb", layerName);
+    const wbLayer = await getWebGlPolygonLayers("swb", layerName, MAP_PROJECTION);
     if (!wbLayer) { console.warn("Failed loading waterbodies"); return; }
 
     wbLayer.setStyle({
@@ -1320,11 +1331,13 @@ const KYLDashboardPage = () => {
       const [boundaryLayer, mwsLayer] = await Promise.all([
         getWebGlPolygonLayers(
           "panchayat_boundaries",
-          `${transformName(districtName)}_${transformName(blockName)}`
+          `${transformName(districtName)}_${transformName(blockName)}`,
+          MAP_PROJECTION
         ),
         getWebGlPolygonLayers(
           "mws",
-          `mws_${transformName(district.label)}_${transformName(block.label)}`
+          `mws_${transformName(district.label)}_${transformName(block.label)}`,
+          MAP_PROJECTION
         ),
       ]);
 
@@ -2209,9 +2222,9 @@ const KYLDashboardPage = () => {
         layers: [baseLayer],
         controls: defaultControls().extend([new GoogleLogoControl()]),
         view: new View({
-          center: [78.9, 23.6],
+          center: INDIA_CENTER,
           zoom: 5,
-          projection: 'EPSG:4326',
+          projection: MAP_PROJECTION,
           constrainResolution: true,
           smoothExtentConstraint: true,
           smoothResolutionConstraint: true,
@@ -2491,7 +2504,7 @@ const KYLDashboardPage = () => {
       const fullFeature = {
         type: "Feature",
         properties: props,
-        geometry: geojson.writeGeometryObject(wbFeature.getGeometry()),
+        geometry: geojson.writeGeometryObject(wbFeature.getGeometry(), { featureProjection: MAP_PROJECTION }),
       };
 
       setSelectedWaterbodyForTehsil(fullFeature);
@@ -2501,7 +2514,7 @@ const KYLDashboardPage = () => {
         id: wb_id,
         dashboardUrl: `/rwb?type=tehsil&state=${state.label}&district=${district.label}&block=${block.label}&waterbody=${wb_id}`,
         properties: props,
-        geometry: geojson.writeGeometryObject(wbFeature.getGeometry()),
+        geometry: geojson.writeGeometryObject(wbFeature.getGeometry(), { featureProjection: MAP_PROJECTION }),
       });
 
       let matchedMws = [];
@@ -2523,7 +2536,7 @@ const KYLDashboardPage = () => {
         localStorage.setItem(
           "matched_mws_features",
           JSON.stringify(matchedMws.map((m) =>
-            geojsonWriter.writeFeatureObject(m, { dataProjection: "EPSG:4326", featureProjection: "EPSG:4326" })
+            geojsonWriter.writeFeatureObject(m, { dataProjection: "EPSG:4326", featureProjection: MAP_PROJECTION })
           ))
         );
       } else {
