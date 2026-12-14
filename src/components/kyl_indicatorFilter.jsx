@@ -1,5 +1,6 @@
+import { Info } from "lucide-react";
 import ToggleButton from "./buttons/toggle_button_kyl";
-import { toast, Toaster } from "react-hot-toast";
+import { toast } from "react-hot-toast";
 
 const KYLIndicatorFilter = ({
     filter,
@@ -25,10 +26,10 @@ const KYLIndicatorFilter = ({
     return (
         <div className="space-y-3">
             <div className="flex items-center justify-between gap-2 pb-2 border-b border-gray-200">
-                <div className="flex items-center gap-1.5 min-w-0">
-                    <h3 className="text-sm font-semibold text-gray-900 leading-snug">
-                        {filter.label}
-                    </h3>
+                <h3 className="flex-1 min-w-0 text-[12.5px] font-semibold text-gray-900 leading-tight">
+                    {filter.label}
+                </h3>
+                <div className="flex items-center gap-1.5 shrink-0">
                     {filter.description && (
                         <button
                             type="button"
@@ -40,17 +41,15 @@ const KYLIndicatorFilter = ({
                             aria-label={`About ${filter.label}`}
                             aria-expanded={!!isInfoOpen}
                             title="About this filter"
-                            className={`w-5 h-5 rounded-full border-[1.5px] text-[11px] font-bold inline-grid place-items-center shrink-0 transition-all cursor-pointer focus:outline-none ${
+                            className={`w-5 h-5 rounded-full inline-flex items-center justify-center transition-all cursor-pointer focus:outline-none ${
                                 isInfoOpen
-                                    ? "bg-indigo-600 border-indigo-600 text-white shadow-[0_0_0_3px_rgba(79,70,229,0.16)]"
-                                    : "bg-indigo-50 border-indigo-200 text-indigo-600 hover:bg-indigo-600 hover:border-indigo-600 hover:text-white hover:shadow-[0_0_0_3px_rgba(79,70,229,0.16)]"
+                                    ? "bg-indigo-600 text-white shadow-[0_0_0_2px_rgba(79,70,229,0.2)]"
+                                    : "text-indigo-500 hover:bg-indigo-50 hover:text-indigo-700"
                             }`}
                         >
-                            i
+                            <Info className="w-3.5 h-3.5" />
                         </button>
                     )}
-                </div>
-                <div className="shrink-0">
                     <ToggleButton 
                         isOn={toggleStates[filter.name]} 
                         toggleSwitch={() => {
@@ -65,24 +64,26 @@ const KYLIndicatorFilter = ({
                 </div>
             </div>
             <div className="space-y-2 pt-1">
-                {filter.values.map((option) => {
-                    return (
-                        <label 
-                            key={option.label}
-                            className="flex items-center gap-2 text-sm cursor-pointer hover:bg-gray-100 p-2 rounded transition-colors"
-                        >
-                            <input
-                                type="checkbox"
-                                name={filter.name}
-                                checked={isOptionSelected(option)}
-                                onChange={(e) => onFilterChange(filter.name, option, e.target.checked)}
-                                disabled={isDisabled}
-                                className="w-4 h-4 border-gray-300 text-indigo-600 focus:ring-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed"
-                            />
-                            <span className="text-gray-700">{option.label}</span>
-                        </label>
-                    );
-                })}
+                {filter.values.map((option) => (
+                    <label
+                        key={option.label}
+                        className={`flex items-center gap-2 text-sm p-2 rounded transition-colors ${
+                            isDisabled
+                                ? "opacity-50 cursor-not-allowed"
+                                : "cursor-pointer hover:bg-gray-100"
+                        }`}
+                    >
+                        <input
+                            type="checkbox"
+                            name={filter.name}
+                            checked={isOptionSelected(option)}
+                            onChange={(e) => onFilterChange(filter.name, option, e.target.checked)}
+                            disabled={isDisabled}
+                            className="w-4 h-4 border-gray-300 text-indigo-600 focus:ring-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed"
+                        />
+                        <span className="text-gray-700">{option.label}</span>
+                    </label>
+                ))}
             </div>
         </div>
     );
