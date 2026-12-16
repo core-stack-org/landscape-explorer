@@ -2247,7 +2247,7 @@ const sheet5Count =
     (pattern) =>
       pattern.level === 0 &&
       (Array.isArray(pattern.mws_ids)
-        ? pattern.mws_ids.some((id) => String(id) === String(mapHits.mws.uid))
+        ? pattern.mws_ids.some((id) => String(id) === String(mwsUid))
         : (pattern.root && evaluateNode(clickedMwsRecord, pattern.root)))
   );
 }, [mwsUid, mwsIndex, villageIndex, getFormattedSelectedPatterns]);
@@ -2334,6 +2334,10 @@ const sheet5Count =
   }, [multiMwsSelected, setPanelView, setAskChat, setAnalyzeSessions]);
 
   const mwsBundle = {
+    // The MWS the panel is about, resolved from the selection rather than the
+    // raw click (panelMwsUid). Everything downstream -- the analyse session
+    // key, the chat, the report link -- has to agree on this one id.
+    uid: mwsUid,
     record: mwsRecord,
     view: viewFor('mws', mwsUid),
     onSelectView: selectView('mws', mwsUid),
