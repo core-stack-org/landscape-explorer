@@ -56,7 +56,7 @@ import Overlay from "ol/Overlay";
 import ScaleLine from "ol/control/ScaleLine";
 
 import { FILTER_BY_NAME, getFormattedSelectedFilters as getFormattedFilters } from "../components/utils/filtersIndex.js";
-import { getAllPatternTypes, getSubcategoriesForCategory, getPathwaysForSubcategory, getPatternsForSubcategory, getFormattedSelectedPatterns as getFormattedPatterns } from "../components/utils/patternsIndex.js";
+import { getAllPatternTypes, getSubcategoriesForCategory, getPathwaysForSubcategory, getFormattedSelectedPatterns as getFormattedPatterns } from "../components/utils/patternsIndex.js";
 import { selectPattern, isPatternSelected } from "../components/utils/patternSelectionLogic.js";
 import { buildMWSIndex, buildVillageIndex, deriveSelection, buildVillageNameIndex } from "../components/utils/dataIndexes.js";
 import { createFeatureStyleFn } from "../components/utils/styleRegistry.js";
@@ -1120,13 +1120,6 @@ const KYLDashboardPage = () => {
       feature.set("scoreNorm", norm, true);
     });
 
-    console.log("[visualise]", {
-      patternName,
-      scoresSize: scores.size,
-      firstScoreKey: scores.keys().next().value,
-      firstFeatureUid: source.getFeatures()[0]?.get("uid"),
-      featuresWithScore: source.getFeatures().filter((f) => f.get("scoreNorm") >= 0).length,
-    });
     source.changed();
 
     mwsLayerRef.current.setStyle({
@@ -2364,23 +2357,6 @@ const KYLDashboardPage = () => {
     else if (setter === setDistrict) { setBlock(null); }
   };
 
-  // const handlePatternRemoval = (pattern) => {
-  //   setManualSelectedMWS([]);
-  //   const key = pattern.patternName || pattern.name;
-  //   if (pattern.level) {
-  //     setPatternSelections((prev) => ({
-  //       ...prev,
-  //       selectedVillagePatterns: { ...prev.selectedVillagePatterns, [key]: null },
-  //     }));
-  //   } else {
-  //     setPatternSelections((prev) => ({
-  //       ...prev,
-  //       selectedMWSPatterns: { ...prev.selectedMWSPatterns, [key]: null },
-  //     }));
-  //   }
-  // };
-
-
   const handlePatternRemoval = (pattern) => {
     setManualSelectedMWS([]);
 
@@ -2854,7 +2830,6 @@ const KYLDashboardPage = () => {
           handlePatternRemoval={handlePatternRemoval}
           getSubcategoriesForCategory={getSubcategoriesForCategory}
           getPathwaysForSubcategory={getPathwaysForSubcategory}
-          getPatternsForSubcategory={getPatternsForSubcategory}
           patternSelections={patternSelections}
           handlePatternSelection={handlePatternSelection}
           isPatternSelected={isPatternSelected}

@@ -1,20 +1,12 @@
 // Dynamically populated from SEFT GET /v1/patterns:
 // production_systems -> observed_stresses -> pathways -> patterns.
-export const CATEGORIES = [];
+const CATEGORIES = [];
 const SUBCATS_BY_CATEGORY = new Map();
 const PATHWAYS_BY_KEY = new Map();
-const PATTERNS_BY_KEY = new Map();
-export const PATTERN_BY_NAME = new Map();
+const PATTERN_BY_NAME = new Map();
 let catalogLoaded = false;
 
-const LEVEL_CODE = { mws: 0, village: 1 };
-
-export const PATTERN_VALUE_MAP = {
-  soge_class: {'safe': 0},
-  aquifer_class: {'Hard Rock': 0},
-  river_available: {'False': 0, 'True': 1},
-  canal_available: {'False': 0, 'True': 1},
-};
+const MWS_LEVEL = 0;
 
 function flattenApiSignals(signals) {
   if (!signals || typeof signals !== 'object') return [];
@@ -25,7 +17,7 @@ function flattenApiSignals(signals) {
   ];
 }
 
-function buildPattern(category, subcategory, stressId, pathwayLabel, p) {
+function buildPattern(category, subcategory, stressId, p) {
   const flatSignals = flattenApiSignals(p.signals);
   const descriptions = Object.fromEntries(
     flatSignals.filter((s) => s?.id).map((s) => [s.id, s.label ?? s.id])
@@ -33,18 +25,12 @@ function buildPattern(category, subcategory, stressId, pathwayLabel, p) {
   return {
     category,
     subcategory,
-    pathwayLabel,
     name: p.id,
     stressId,
     patternCategory: p.label,
-    patternType: p.type ?? null,
-    severeAt: p.severe_at ?? null,
-    confidence: p.confidence ?? null,
     characteristics: p.interpretation ?? '',
     comment: p.public_note ?? '',
-    signals: p.signals ?? { system: [], stress: [], context: [] },
-    level: LEVEL_CODE.mws,
-    conditions: [],
+    level: MWS_LEVEL,
     descriptions,
   };
 }
@@ -62,7 +48,6 @@ export function setPatternsCatalog(apiData) {
   CATEGORIES.length = 0;
   SUBCATS_BY_CATEGORY.clear();
   PATHWAYS_BY_KEY.clear();
-  PATTERNS_BY_KEY.clear();
   PATTERN_BY_NAME.clear();
 
   for (const system of systems) {
@@ -80,7 +65,7 @@ export function setPatternsCatalog(apiData) {
         const groupLabel = pw.group_label ?? null;
         const group = pw.group ?? groupLabel;
         const patterns = (pw.patterns || []).map((p) =>
-          buildPattern(category, subcategory, stress.id ?? null, groupLabel, p)
+          buildPattern(category, subcategory, stress.id ?? null, p)
         );
         return { group, groupLabel, patterns };
       });
@@ -88,7 +73,6 @@ export function setPatternsCatalog(apiData) {
       const key = `${category}::${subcategory}`;
       const flatPatterns = pathways.flatMap((pw) => pw.patterns);
       PATHWAYS_BY_KEY.set(key, pathways);
-      PATTERNS_BY_KEY.set(key, flatPatterns);
       for (const pattern of flatPatterns) {
         PATTERN_BY_NAME.set(pattern.name, pattern);
       }
@@ -109,10 +93,6 @@ export function getSubcategoriesForCategory(category) {
 
 export function getPathwaysForSubcategory(category, subcategory) {
   return PATHWAYS_BY_KEY.get(`${category}::${subcategory}`) || [];
-}
-
-export function getPatternsForSubcategory(category, subcategory) {
-  return PATTERNS_BY_KEY.get(`${category}::${subcategory}`) || [];
 }
 
 export function getFormattedSelectedPatterns(patternSelections) {
