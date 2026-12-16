@@ -29,6 +29,46 @@ function humanize(raw) {
   return spaced.charAt(0).toUpperCase() + spaced.slice(1).toLowerCase();
 }
 
+// Most of this layer's fields carry the literal string "NA" rather than being
+// absent, so a plain falsy check would let "NA" through to the panel.
+function present(value) {
+  if (value === null || value === undefined) return false;
+  const text = String(value).trim();
+  return text !== '' && text.toUpperCase() !== 'NA';
+}
+
+// The layer encodes lists three different ways: pipe-joined
+// (mws_uid_list: "12_355341|12_355643"), a JSON array inside a string
+// (intersecting_villages: "[\"Goasol\",\"Sugapahari\"]") and comma-joined
+// (village_name: "Goasol, Sugapahari").
+export function parseList(raw) {
+  if (!present(raw)) return [];
+  const text = String(raw).trim();
+
+  if (text.startsWith('[')) {
+    try {
+      const parsed = JSON.parse(text);
+      if (Array.isArray(parsed)) {
+        return parsed.map((item) => String(item).trim()).filter(present);
+      }
+    } catch {
+      // Not JSON after all; fall through and split on the separators.
+    }
+  }
+
+  return text.split(/[|,]/).map((part) => part.trim()).filter(present);
+}
+
+// Snake-cased values from the layer: "lower_ganga" -> "Lower Ganga".
+function titleize(raw) {
+  return String(raw)
+    .replace(/_/g, ' ')
+    .trim()
+    .split(/\s+/)
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
+    .join(' ');
+}
+
 const POSITION_LABELS = { onriver: 'On river', offriver: 'Off river' };
 function positionLabel(wbCategory) {
   if (!wbCategory) return null;
@@ -39,6 +79,22 @@ const DRAINAGE_LABELS = { ondrainage: 'On the drainage line', offdrainage: 'Off 
 function drainageLabel(wbDrainage) {
   if (!wbDrainage) return null;
   return DRAINAGE_LABELS[String(wbDrainage).toLowerCase()] ?? humanize(wbDrainage);
+}
+
+// on_drainage_line says the same thing as wbDrainage, but as a real boolean,
+// so it is read first and the enum is the fallback. Tolerates the string form
+// a vector tile may deliver it in.
+function drainageFromFlag(raw) {
+  if (raw === true || String(raw).toLowerCase() === 'true') return DRAINAGE_LABELS.ondrainage;
+  if (raw === false || String(raw).toLowerCase() === 'false') return DRAINAGE_LABELS.offdrainage;
+  return null;
+}
+
+// Hectares, trimmed: 3.690000057220459 -> "3.69", 0.5 -> "0.5", 1324.47 -> "1,324".
+function formatHectares(value) {
+  const number = Number(value);
+  if (number >= 100) return Math.round(number).toLocaleString('en-IN');
+  return number.toFixed(2).replace(/\.?0+$/, '');
 }
 
 function Row({ label, value }) {
@@ -116,12 +172,32 @@ export default function WaterbodyTab({ waterbody, view = 'overview', onSelectVie
   useEffect(() => {
     setSeasonModalOpen(false);
   }, [uid]);
-  const mwsUid = p.MWS_UID;
-  const sizeLabel = p.wbSizeCategory
-    ? `${humanize(p.wbSizeCategory)}${p.category_sq_m ? ` · ${p.category_sq_m}` : ''}`
-    : null;
+  // A waterbody can span several micro-watersheds, which the layer gives as a
+  // pipe-joined list. MWS_UID is kept as a fallback for any record that still
+  // carries the older single-value field.
+  const mwsUids = present(p.MWS_UID) ? [String(p.MWS_UID).trim()] : parseList(p.mws_uid_list);
+
+  // intersecting_villages is the structured one; the other two are the same
+  // names already joined for display.
+  const intersectingVillages = parseList(p.intersecting_villages);
+  const villages = intersectingVillages.length
+    ? intersectingVillages
+    : parseList(p.covering_village_names || p.village_name);
+
+  // waterbody_type_name is the waterbody's own name where the layer has one
+  // ("Numbil Oraumil"); for most records it is "NA".
+  const name = present(p.waterbody_type_name) ? String(p.waterbody_type_name).trim() : null;
+  const typeLabel = present(p.waterbody_type) ? titleize(p.waterbody_type) : null;
+  const basinLabel = present(p.basin) ? titleize(p.basin) : null;
+
+  const sizeCategory = present(p.wbSizeCategory) ? humanize(p.wbSizeCategory) : null;
+  const sizeBand = present(p.category_sq_m) ? `${String(p.category_sq_m).trim()} m²` : null;
+  const sizeLabel = sizeCategory && sizeBand ? `${sizeCategory} · ${sizeBand}` : (sizeCategory || sizeBand);
+
   const position = positionLabel(p.wbCategory);
-  const drainage = drainageLabel(p.wbDrainage);
+  const drainage = drainageFromFlag(p.on_drainage_line) ?? drainageLabel(p.wbDrainage);
+  const streamOrder = isValid(p.max_stream_order) ? String(Number(p.max_stream_order)) : null;
+  const catchment = isValid(p.max_catchment_area) ? `${formatHectares(p.max_catchment_area)} ha` : null;
 
   // k_YY/kr_YY/krz_YY are already 0-100 (e.g. k=93.33, kr=78.67, krz=2) — not
   // 0-1 shares, so no scaling. Each is the % of water still present going
@@ -158,15 +234,24 @@ export default function WaterbodyTab({ waterbody, view = 'overview', onSelectVie
             </svg>
           </div>
           <div className="min-w-0">
-            <div className="text-[13px] font-bold" style={{ color: colorInk }}>Waterbody</div>
-            <div className="text-[11px] truncate break-words" style={{ color: colorMuted }}>{uid || '--'}</div>
+            <div className="text-[13px] font-bold break-words" style={{ color: colorInk }}>{name || 'Waterbody'}</div>
+            <div className="text-[11px] truncate break-words" style={{ color: colorMuted }}>
+              {name && typeLabel ? `${typeLabel} · ${uid || '--'}` : (uid || '--')}
+            </div>
           </div>
         </div>
 
         <div>
+          {!name && typeLabel && <Row label="Type" value={typeLabel} />}
           {sizeLabel && <Row label="Size" value={sizeLabel} />}
           {position && <Row label="Position" value={position} />}
           {drainage && <Row label="Drainage" value={drainage} />}
+          {streamOrder && <Row label="Stream order" value={streamOrder} />}
+          {catchment && <Row label="Catchment area" value={catchment} />}
+          {basinLabel && <Row label="Basin" value={basinLabel} />}
+          {villages.length > 0 && (
+            <Row label={villages.length === 1 ? 'Village' : 'Villages'} value={villages.join(', ')} />
+          )}
         </div>
 
         {dashboardUrl && (
@@ -224,9 +309,9 @@ export default function WaterbodyTab({ waterbody, view = 'overview', onSelectVie
         zeroZaidYears={zeroZaidYears}
       />
 
-      {mwsUid && (
+      {mwsUids.length > 0 && (
         <p className="text-[11px] px-1" style={{ color: colorMuted }}>
-          In micro-watershed {mwsUid}.
+          In micro-watershed{mwsUids.length === 1 ? '' : 's'} {mwsUids.join(', ')}.
         </p>
       )}
     </div>

@@ -8,9 +8,16 @@
 // the viewport in CSS pixels covers display scaling, browser zoom and small
 // laptops in one number, unlike devicePixelRatio, which also reads 2 on a
 // retina screen at 100% where nothing needs scaling.
-export const FULL_WIDTH = 1500;
-export const MIN_WIDTH = 1000;
-export const MIN_SCALE = 0.75;
+// Tuned against the chrome's real cost: the two sidebars are 360 CSS px each,
+// 720 before scaling, plus 64 of padding and gaps that never scale. These
+// three numbers are the ramp that keeps the map at roughly 55% of the window
+// from 1024 CSS px upward -- which covers 720p, a 1440 laptop, and a 1920
+// screen at 125%, 150% or 175%, all of which the earlier 1500/1000/0.75 ramp
+// left with less than half the window (1536, the 125% case, scored a flat 1
+// and was not scaled at all).
+export const FULL_WIDTH = 1750;
+export const MIN_WIDTH = 1025;
+export const MIN_SCALE = 0.55;
 
 // 1 at FULL_WIDTH and wider, MIN_SCALE at MIN_WIDTH and narrower, linear
 // between. Rounded to whole percents so a drag-resize does not reflow on every

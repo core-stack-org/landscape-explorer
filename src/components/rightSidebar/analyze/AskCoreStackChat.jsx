@@ -11,7 +11,7 @@ const MAX_LENGTH = 1000;
 
 // The analysis itself is run without an LLM opinion, which keeps it fast. This
 // is how to get one: an ordinary question, asked of the finished analysis.
-const OPINION_QUESTION = 'Do you agree with what the rules found here?';
+const OPINION_QUESTION = 'Does AI agree with what CoRE Stack found about this microwatershed?';
 
 const SUGGESTIONS = [
   'Why is water short here?',

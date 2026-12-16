@@ -10,6 +10,23 @@ it('floors the scale once the viewport is genuinely narrow', () => {
   expect(uiScaleFor(800)).toBe(MIN_SCALE);
 });
 
+it('scales the common mid widths that used to fall outside the ramp', () => {
+  // 1920 at 125%, a 1440 laptop and 720p: none of these are wide enough for
+  // the chrome to cost nothing, and 1536 previously scored a flat 1.
+  expect(uiScaleFor(1536)).toBeLessThan(1);
+  expect(uiScaleFor(1440)).toBeLessThan(1);
+  expect(uiScaleFor(1280)).toBeLessThan(1);
+});
+
+it('leaves the map at least 54% of the window at every width it scales', () => {
+  // The two sidebars are 360 CSS px each before scaling, plus 64 of gaps and
+  // padding that never scale.
+  [1920, 1536, 1440, 1280, 1097, 1024].forEach((width) => {
+    const mapWidth = width - (720 * uiScaleFor(width) + 64);
+    expect(mapWidth / width).toBeGreaterThan(0.54);
+  });
+});
+
 it('scales in between, so 150% and 175% display scaling land apart', () => {
   // A 1920px screen reports these CSS widths at 150% and 175% scaling.
   const at150 = uiScaleFor(1280);
