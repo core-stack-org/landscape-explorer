@@ -2,6 +2,20 @@ import { render, screen } from '@testing-library/react';
 import { RecoilRoot } from 'recoil';
 import AnalyzePanel from './AnalyzePanel';
 import { analyzeSessionsAtom } from '../atoms';
+import { checkHealth, createSession } from '../../../actions/askCoreStack';
+
+// Opening the panel now calls the service by itself, so the client is stubbed:
+// `checkHealth` never settles, which parks every auto-started run on the
+// loading screen instead of letting it reach the network.
+jest.mock('../../../actions/askCoreStack', () => ({
+  checkHealth: jest.fn(() => new Promise(() => {})),
+  createSession: jest.fn(() => new Promise(() => {})),
+  getSession: jest.fn(() => new Promise(() => {})),
+  postFollowUps: jest.fn(() => new Promise(() => {})),
+  postDiagnose: jest.fn(() => new Promise(() => {})),
+}));
+
+beforeEach(() => jest.clearAllMocks());
 
 // Trimmed from API.md's example Analysis for micro-watershed 12_313813.
 const analysis = {
@@ -97,10 +111,16 @@ function renderPanel(session, { kind = 'mws', entityId = '12_313813' } = {}) {
   );
 }
 
-it('offers the run, with the opinion as an opt-in, before anything has been analysed', () => {
+it('runs the analysis as soon as the view opens, with no button to press', () => {
   renderPanel(null);
-  expect(screen.getByText('Analyze this Micro-watershed')).toBeTruthy();
-  expect(screen.getByText('Include an LLM opinion')).toBeTruthy();
+  expect(checkHealth).toHaveBeenCalled();
+  expect(screen.queryByText('Analyze this Micro-watershed')).toBeNull();
+  expect(screen.getByText('Reaching the analysis service')).toBeTruthy();
+});
+
+it('never asks for an LLM opinion, which the chat now covers instead', () => {
+  renderPanel(null);
+  expect(screen.queryByText('Include an LLM opinion')).toBeNull();
 });
 
 it('asks for a tehsil rather than running without one', () => {
@@ -109,12 +129,14 @@ it('asks for a tehsil rather than running without one', () => {
       <AnalyzePanel kind="mws" entityId="12_313813" scope={{}} chatOpen={false} onOpenChat={() => {}} />
     </RecoilRoot>,
   );
-  expect(screen.getByText('Pick a state, district and tehsil first.')).toBeTruthy();
+  expect(screen.getByText(/Pick a state, district and tehsil first/)).toBeTruthy();
+  expect(checkHealth).not.toHaveBeenCalled();
+  expect(createSession).not.toHaveBeenCalled();
 });
 
 it('shows which step is running while the session prepares', () => {
-  renderPanel({ phase: 'preparing', startedAt: Date.now(), includeLlmOpinion: true });
-  expect(screen.getByText("Preparing this block's data and writing the AI opinion")).toBeTruthy();
+  renderPanel({ phase: 'preparing', startedAt: Date.now() });
+  expect(screen.getByText("Preparing this block's data")).toBeTruthy();
 });
 
 it('offers Try again when the run failed', () => {
@@ -123,8 +145,8 @@ it('offers Try again when the run failed', () => {
   expect(screen.getByText('Try again')).toBeTruthy();
 });
 
-it('renders the analysis: stresses, questions, interventions, schemes and the opinion', () => {
-  renderPanel({ phase: 'ready', sessionId: 'abc', analysis, includeLlmOpinion: true, turns: [] });
+it('renders the analysis: stresses, questions, interventions and schemes', () => {
+  renderPanel({ phase: 'ready', sessionId: 'abc', analysis, turns: [] });
 
   expect(screen.getByText(/A micro-watershed of 1,324 ha/)).toBeTruthy();
   expect(screen.getByText('Water security issues')).toBeTruthy();
@@ -132,21 +154,18 @@ it('renders the analysis: stresses, questions, interventions, schemes and the op
   expect(screen.getByText(/Where does most of the water for rabi/)).toBeTruthy();
   expect(screen.getByText('Village crop-water budgeting and water security plans')).toBeTruthy();
   expect(screen.getByText('VB-G RAM G - natural resource management works')).toBeTruthy();
-  expect(screen.getByText('Does the AI agree with the rules?')).toBeTruthy();
-  // The opinion is credited to the provider and the exact model behind it.
-  expect(screen.getByText(/A second opinion on the CoRE Stack landscape diagnosis, written by Gemini \(gemini-3\.5-flash-lite\)/)).toBeTruthy();
   expect(screen.getByText('Ask CoRE Stack')).toBeTruthy();
   // Nothing is submittable until an answer is picked.
   expect(screen.getByText('Pick an answer to re-run')).toBeTruthy();
+  expect(screen.getByText('Run again')).toBeTruthy();
 });
 
-it('shows the service error in place of the opinion when only the opinion failed', () => {
-  renderPanel({
-    phase: 'ready',
-    sessionId: 'abc',
-    analysis: { ...analysis, llm_opinion: null, llm_opinion_available: false, llm_opinion_error: 'The LLM opinion could not be written' },
-  });
-  expect(screen.getByText('The LLM opinion could not be written')).toBeTruthy();
+it('renders no opinion section, even when the response still carries one', () => {
+  renderPanel({ phase: 'ready', sessionId: 'abc', analysis, turns: [] });
+
+  expect(screen.queryByText('LLM opinion')).toBeNull();
+  expect(screen.queryByText('Does the AI agree with the rules?')).toBeNull();
+  expect(screen.queryByText(/A second opinion on the CoRE Stack landscape diagnosis/)).toBeNull();
 });
 
 // Trimmed from the live response for waterbody 4328051. A waterbody session
@@ -235,9 +254,10 @@ const waterbodyAnalysis = {
 
 const asWaterbody = { kind: 'waterbody', entityId: '4328051' };
 
-it('offers the waterbody run under its own wording', () => {
+it('auto-runs a waterbody under its own wording', () => {
   renderPanel(null, asWaterbody);
-  expect(screen.getByText('Analyze this Waterbody')).toBeTruthy();
+  expect(checkHealth).toHaveBeenCalled();
+  expect(screen.getByText('Running the rules for this waterbody')).toBeTruthy();
 });
 
 it('renders a waterbody analysis, whose patterns arrive flat with no stress groups', () => {
@@ -355,10 +375,10 @@ const villageAnalysis = {
 
 const asVillage = { kind: 'village', entityId: '404344' };
 
-it('offers the village run without promising questions it has none of', () => {
+it('auto-runs a village under its own wording', () => {
   renderPanel(null, asVillage);
-  expect(screen.getByText('Analyze this Village')).toBeTruthy();
-  expect(screen.queryByText(/Questions only you can answer/)).toBeNull();
+  expect(checkHealth).toHaveBeenCalled();
+  expect(screen.getByText('Running the rules for this village')).toBeTruthy();
 });
 
 it('renders a village analysis from its own fields: development, services and the micro-watersheds it spans', () => {

@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react';
-import { AlertTriangle, ArrowRight, Sparkles } from 'lucide-react';
-import Markdown from './Markdown';
+import { AlertTriangle, ArrowRight } from 'lucide-react';
 import { Section, BandPill, SeverityPill, Collapsible, MiniLabel, PrimaryButton } from './analyzeUi';
 import {
   colorInk, colorMuted, colorBorderSoft, colorSurface, colorTrack,
@@ -299,7 +298,7 @@ export function StressesSection({ analysis, changedPatternIds, highlightPatternI
   );
 }
 
-export function QuestionsSection({ analysis, changed, pending, error, includeLlmOpinion, onSubmit }) {
+export function QuestionsSection({ analysis, changed, pending, error, onSubmit }) {
   const questions = useMemo(() => analysis.questions || [], [analysis.questions]);
   const [selections, setSelections] = useState({});
   const [showAll, setShowAll] = useState(false);
@@ -384,12 +383,6 @@ export function QuestionsSection({ analysis, changed, pending, error, includeLlm
             ? 'Running the rules again…'
             : pendingCount === 0 ? 'Pick an answer to re-run' : `Submit ${pendingCount} ${pendingCount === 1 ? 'answer' : 'answers'} and re-run`}
         </PrimaryButton>
-
-        {pending && includeLlmOpinion && (
-          <p className="text-[10px]" style={{ color: colorMuted }}>
-            The AI opinion is being rewritten too, so this takes up to a minute.
-          </p>
-        )}
 
         {error && (
           <p className="text-[10px]" style={{ color: colorBad }}>{error}</p>
@@ -490,70 +483,14 @@ export function SchemesSection({ analysis }) {
   );
 }
 
-// "Claude (claude-haiku-5-5)" from the provider and model the service reports.
-// Either field can be missing, so the credit degrades to whichever is present.
-function modelCredit({ provider, model }) {
-  const name = provider ? provider.charAt(0).toUpperCase() + provider.slice(1) : null;
-  if (name && model) return `${name} (${model})`;
-  return name || model || null;
-}
-
-export function LlmOpinionSection({ analysis }) {
-  const [openKey, setOpenKey] = useState('seft_review');
-  const opinion = analysis.llm_opinion;
-
-  if (analysis.llm_opinion_error) {
-    return (
-      <Section title="LLM opinion">
-        <p className="text-[11px]" style={{ color: colorBad }}>{analysis.llm_opinion_error}</p>
-        <p className="text-[10px] mt-1" style={{ color: colorMuted }}>
-          The rules above ran fine. Answering a question re-runs the opinion as well, so it may succeed then.
-        </p>
-      </Section>
-    );
-  }
-
-  if (!opinion) return null;
-
-  const blocks = [
-    { key: 'seft_review', title: 'Does the AI agree with the rules?', text: opinion.seft_review },
-    { key: 'independent_assessment', title: "The AI's own reading of the data", text: opinion.independent_assessment },
-  ].filter((block) => block.text);
-
-  return (
-    <Section title="LLM opinion">
-      <p className="text-[10px] mb-2.5" style={{ color: colorMuted }}>
-        A second opinion on the CoRE Stack landscape diagnosis{modelCredit(opinion) && `, written by ${modelCredit(opinion)}`}.
-      </p>
-      <div className="space-y-2">
-        {blocks.map((block) => (
-          <Collapsible
-            key={block.key}
-            open={openKey === block.key}
-            onToggle={() => setOpenKey(openKey === block.key ? null : block.key)}
-            header={
-              <span className="flex items-center gap-1.5">
-                <Sparkles size={13} style={{ color: colorPrimary }} aria-hidden="true" />
-                <span className="text-[11px] font-semibold" style={{ color: colorInk }}>{block.title}</span>
-              </span>
-            }
-          >
-            <Markdown text={block.text} size={10} />
-          </Collapsible>
-        ))}
-      </div>
-    </Section>
-  );
-}
-
-export function AnalysisFooter({ analysis, onStartOver }) {
+export function AnalysisFooter({ analysis, onRunAgain }) {
   return (
     <div className="flex items-center justify-between gap-2 pt-1">
       <span className="text-[9px]" style={{ color: colorMuted }}>
         SEFT {analysis.versions?.library} · knowledge {analysis.versions?.knowledge}
       </span>
-      <button type="button" onClick={onStartOver} className="text-[11px] font-semibold" style={{ color: colorPrimaryHover }}>
-        Start over
+      <button type="button" onClick={onRunAgain} className="text-[11px] font-semibold" style={{ color: colorPrimaryHover }}>
+        Run again
       </button>
     </div>
   );

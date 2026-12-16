@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, Check, Loader2, MessageSquare, RefreshCw, Sparkles } from 'lucide-react';
+import { AlertTriangle, Check, Loader2, MessageSquare, RefreshCw } from 'lucide-react';
 import useAnalyzeSession, { canAskQuestions } from './useAnalyzeSession';
 import { Section, PrimaryButton, GhostButton } from './analyzeUi';
 import {
   PlaceSummary, StressesSection, QuestionsSection, InterventionsSection,
-  SchemesSection, LlmOpinionSection, AnalysisFooter,
+  SchemesSection, AnalysisFooter,
 } from './analyzeSections';
 import VillageSections from './villageSections';
 import {
@@ -13,73 +13,20 @@ import {
 } from '../sidebarTokens';
 
 const NOUNS = { mws: 'micro-watershed', waterbody: 'waterbody', village: 'village' };
-const RUN_LABELS = {
-  mws: 'Analyze this Micro-watershed',
-  waterbody: 'Analyze this Waterbody',
-  village: 'Analyze this Village',
-};
 
-function whatYouGet(kind) {
-  return [
-    'The stresses the rules find here, with how sure they are',
-    kind === 'village' ? null : 'Questions only you can answer, which sharpen the result',
-    'Interventions suited to this place, and the schemes that fund them',
-  ].filter(Boolean);
-}
-
-function Intro({ kind, scopeReady, onStart }) {
-  const [includeLlmOpinion, setIncludeLlmOpinion] = useState(false);
-
+// The only thing that can stop the analysis running by itself: without a tehsil
+// there is nothing to ask the service about.
+function NeedsScope({ kind }) {
   return (
     <Section title="Analyze">
-      <p className="text-[11px] mb-2.5" style={{ color: colorInk, lineHeight: 1.55 }}>
-        SEFT runs its rules over this {NOUNS[kind]}'s data and reports what is under stress,
-        what can be done about it, and which schemes can pay for it.
+      <p className="text-[11px]" style={{ color: colorInk, lineHeight: 1.55 }}>
+        Pick a state, district and tehsil first — the rules are run over this {NOUNS[kind]}'s block.
       </p>
-
-      <ul className="space-y-1 mb-3">
-        {whatYouGet(kind).map((item) => (
-          <li key={item} className="flex items-start gap-1.5 text-[10px]" style={{ color: colorInk }}>
-            <Check size={12} className="flex-shrink-0 mt-0.5" style={{ color: colorPrimary }} aria-hidden="true" />
-            <span>{item}</span>
-          </li>
-        ))}
-      </ul>
-
-      <label
-        className="flex items-start gap-2 rounded-lg p-2.5 mb-3 cursor-pointer"
-        style={{ background: colorTrack }}
-      >
-        <input
-          type="checkbox"
-          checked={includeLlmOpinion}
-          onChange={(event) => setIncludeLlmOpinion(event.target.checked)}
-          className="mt-0.5 flex-shrink-0"
-          style={{ accentColor: colorPrimaryHover }}
-        />
-        <span>
-          <span className="block text-[11px] font-semibold" style={{ color: colorInk }}>Include an LLM opinion</span>
-          <span className="block text-[10px]" style={{ color: colorMuted }}>
-            An AI model reads the same data and says whether it agrees with the rules. Adds 10–60 seconds,
-            here and on every re-run.
-          </span>
-        </span>
-      </label>
-
-      <PrimaryButton onClick={() => onStart({ includeLlmOpinion })} disabled={!scopeReady} icon={Sparkles}>
-        {RUN_LABELS[kind]}
-      </PrimaryButton>
-
-      {!scopeReady && (
-        <p className="text-[10px] mt-2" style={{ color: colorMuted }}>
-          Pick a state, district and tehsil first.
-        </p>
-      )}
     </Section>
   );
 }
 
-function Running({ kind, phase, startedAt, includeLlmOpinion }) {
+function Running({ kind, phase, startedAt }) {
   const [elapsed, setElapsed] = useState(0);
 
   useEffect(() => {
@@ -92,7 +39,7 @@ function Running({ kind, phase, startedAt, includeLlmOpinion }) {
   const steps = [
     { key: 'checking', label: 'Reaching the analysis service' },
     { key: 'creating', label: `Running the rules for this ${NOUNS[kind]}` },
-    { key: 'preparing', label: includeLlmOpinion ? "Preparing this block's data and writing the AI opinion" : "Preparing this block's data" },
+    { key: 'preparing', label: "Preparing this block's data" },
   ];
   const activeIndex = steps.findIndex((step) => step.key === phase);
 
@@ -147,7 +94,7 @@ function Failed({ error, onRetry }) {
   );
 }
 
-function Result({ kind, session, chatOpen, onOpenChat, onSubmitAnswers, onStartOver }) {
+function Result({ kind, session, chatOpen, onOpenChat, onSubmitAnswers, onRunAgain }) {
   const { analysis } = session;
 
   const changedPatternIds = useMemo(
@@ -201,13 +148,11 @@ function Result({ kind, session, chatOpen, onOpenChat, onSubmitAnswers, onStartO
         changed={session.changed}
         pending={session.followUpPending}
         error={session.followUpError}
-        includeLlmOpinion={session.includeLlmOpinion}
         onSubmit={onSubmitAnswers}
       />
       <InterventionsSection analysis={analysis} />
       <SchemesSection analysis={analysis} />
-      <LlmOpinionSection analysis={analysis} />
-      <AnalysisFooter analysis={analysis} onStartOver={onStartOver} />
+      <AnalysisFooter analysis={analysis} onRunAgain={onRunAgain} />
     </div>
   );
 }
@@ -216,7 +161,15 @@ export default function AnalyzePanel({ kind = 'mws', entityId, scope, chatOpen, 
   const { session, phase, start, retry, submitAnswers, reset } = useAnalyzeSession({ kind, entityId }, scope);
   const scopeReady = !!(scope?.state && scope?.district && scope?.block);
 
-  if (phase === 'idle') return <Intro kind={kind} scopeReady={scopeReady} onStart={start} />;
+  // Opening the Analyze view is the request: there is no button to press. Only
+  // `idle` starts a run, so a finished or failed one is never restarted behind
+  // the user's back, and `start` guards against a second run for the same
+  // entity before its first await.
+  useEffect(() => {
+    if (phase === 'idle' && scopeReady) start();
+  }, [phase, scopeReady, start]);
+
+  if (phase === 'idle') return scopeReady ? <Running kind={kind} phase="checking" /> : <NeedsScope kind={kind} />;
   if (phase === 'failed') return <Failed error={session.error} onRetry={retry} />;
   if (phase === 'ready' && session.analysis) {
     return (
@@ -226,16 +179,11 @@ export default function AnalyzePanel({ kind = 'mws', entityId, scope, chatOpen, 
         chatOpen={chatOpen}
         onOpenChat={onOpenChat}
         onSubmitAnswers={submitAnswers}
-        onStartOver={reset}
+        // Dropping the session returns the panel to `idle`, which the effect
+        // above immediately turns into a fresh run.
+        onRunAgain={reset}
       />
     );
   }
-  return (
-    <Running
-      kind={kind}
-      phase={phase}
-      startedAt={session?.startedAt}
-      includeLlmOpinion={session?.includeLlmOpinion}
-    />
-  );
+  return <Running kind={kind} phase={phase} startedAt={session?.startedAt} />;
 }
