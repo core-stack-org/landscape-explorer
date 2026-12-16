@@ -4,16 +4,19 @@ import GeoJSON from 'ol/format/GeoJSON';
 import { Style, Stroke, Fill, Circle as CircleStyle ,Icon} from "ol/style";
 import Feature from "ol/Feature";
 import Point from "ol/geom/Point";
+import { fromLonLat } from "ol/proj";
 import VectorLayer from "ol/layer/Vector";
 import VectorSource from "ol/source/Vector";
 import { useNavigate } from "react-router-dom";
 import React,{useEffect} from "react";
+import ReactDOM from "react-dom";
 import { ArrowLeft, Loader2, Table, FileText, FileSpreadsheet, X, ChevronRight, CheckCircle2,Layers3,Users } from 'lucide-react';
 import KYLMWSProfilePanel from "./kyl_MWSProfilePanel.jsx";
 import KYLWaterbodyPanel from "./kyl_waterbodypanel.jsx";
 import ScopePanel from "./rightSidebar/ScopePanel.jsx";
 import RightSidebar from "./rightSidebar/RightSidebar.jsx";
-import { mapHitsAtom, activeTabAtom } from "./rightSidebar/atoms.js";
+import { mapHitsAtom, activeTabAtom, panelViewAtom, analyzeSessionsAtom } from "./rightSidebar/atoms.js";
+import { panelMwsUid } from "./rightSidebar/useMapHits";
 import { trackEvent } from "../services/analytics.js";
 import { useRecoilState, useRecoilValue, useSetRecoilState } from "recoil";
 import jsPDF from 'jspdf';
@@ -78,6 +81,7 @@ const KYLRightSidebar = ({
   showFarmBoundaries,
   setShowFarmBoundaries,
   mwsIndex,
+  villageIndex,
   villageNameIndex,
   setManualSelectedMWS,
   handleRemoveMWS,
@@ -246,7 +250,7 @@ const KYLRightSidebar = ({
         const kmlFormat = new KML({ writeStyles: true });
         output = kmlFormat.writeFeatures(features, {
           dataProjection: 'EPSG:4326',
-          featureProjection: 'EPSG:4326',
+          featureProjection: mapRef.current?.getView().getProjection() ?? 'EPSG:4326',
         });
         output = output.replace(
           '<Document>',
@@ -259,7 +263,7 @@ const KYLRightSidebar = ({
         const geojsonObj = JSON.parse(
           geojsonFormat.writeFeatures(features, {
             dataProjection: 'EPSG:4326',
-            featureProjection: 'EPSG:4326',
+            featureProjection: mapRef.current?.getView().getProjection() ?? 'EPSG:4326',
           })
         );
 
@@ -702,10 +706,10 @@ const KYLRightSidebar = ({
       )
       .map((plan) => {
         const feature = new Feature({
-          geometry: new Point([
-            Number(plan.longitude),
-            Number(plan.latitude),
-          ]),
+          geometry: new Point(fromLonLat(
+            [Number(plan.longitude), Number(plan.latitude)],
+            mapRef.current.getView().getProjection(),
+          )),
         });
 
         feature.set("plan", plan);
@@ -768,10 +772,10 @@ const KYLRightSidebar = ({
         }
 
     const feature = new Feature({
-    geometry: new Point([
-      Number(firstPlan.longitude),
-      Number(firstPlan.latitude),
-    ]),
+    geometry: new Point(fromLonLat(
+      [Number(firstPlan.longitude), Number(firstPlan.latitude)],
+      mapRef.current.getView().getProjection(),
+    )),
   });
       feature.set("stewardDetails", steward); 
       feature.setStyle(STEWARD_DOT_DEFAULT());
@@ -1766,7 +1770,10 @@ const sheet5Count =
       }))
     : mwsData;
 
-    return (
+    // Portalled to the body: the sidebar is zoomed (ui-scaled) and
+    // scrolls, and a full-screen overlay cannot size itself to the viewport
+    // from inside either.
+    return ReactDOM.createPortal(
       <div
         className="fixed inset-0 bg-black/60 backdrop-blur-[2px] flex items-center justify-center z-50"
         onClick={() => setShowSelectionPopup(false)}
@@ -2129,7 +2136,8 @@ const sheet5Count =
             </button>
           </div>
         </div>
-      </div>
+      </div>,
+      document.body,
     );
   };
 
@@ -2169,6 +2177,8 @@ const sheet5Count =
   const mapHits = useRecoilValue(mapHitsAtom);
   const setMapHits = useSetRecoilState(mapHitsAtom);
   const [activeTab, setActiveTab] = useRecoilState(activeTabAtom);
+  const [panelView, setPanelView] = useRecoilState(panelViewAtom);
+  const setAnalyzeSessions = useSetRecoilState(analyzeSessionsAtom);
 
   const clearDetail = () => {
     setMapHits((prev) => ({ ...prev, mws: null, village: null, farm: null, waterbody: null, plan: null, steward: null }));
@@ -2209,7 +2219,30 @@ const sheet5Count =
     waterbodyUrl: (id) => `/rwb?type=tehsil&state=${state?.label}&district=${district?.label}&block=${block?.label}&waterbody=${id}`,
   };
 
-  const mwsRecord = mapHits.mws ? dataJson?.find((item) => String(item.mws_id) === String(mapHits.mws.uid)) ?? null : null;
+  // Which MWS the panel is about. `mapHits.mws` is the last one *clicked*, and
+  // a click on an already-selected MWS deselects it — so after deselecting one
+  // of two, mapHits still names the MWS that was just removed while the one
+  // left selected is the one actually on screen. The selection is the truth
+  // whenever there is exactly one, which is the only case the MWS panel shows
+  // a single place at all.
+  const selectedMwsIds = manualSelectedMWS ?? [];
+  const singleMwsSelected = selectedMwsIds.length === 1;
+  const mwsUid = panelMwsUid(selectedMwsIds, mapHits.mws?.uid);
+
+  const appliedStressPatterns = React.useMemo(() => {
+    if (mwsUid == null) {
+      return [];
+    }
+
+    return (getFormattedSelectedPatterns?.() || []).filter(
+      (pattern) =>
+        pattern.level === 0 &&
+        Array.isArray(pattern.mws_ids) &&
+        pattern.mws_ids.some((id) => String(id) === String(mwsUid))
+    );
+  }, [mwsUid, getFormattedSelectedPatterns]);
+
+  const mwsRecord = mwsUid != null ? dataJson?.find((item) => String(item.mws_id) === String(mwsUid)) ?? null : null;
 
   // Villages intersecting every currently-selected MWS (allSelectedMWSIds —
   // the same union mwsVillageIntersections is already built from), not just
@@ -2245,11 +2278,54 @@ const sheet5Count =
     villages: currentMwsVillages,
     onSelectVillage: handleSelectVillage,
     selectedMwsCount: allSelectedMWSIds.length,
-    mwsUid: mapHits.mws?.uid ?? null,
+    mwsUid,
   };
 
+  // Both the pill and the chat carry the entity they belong to, so a different
+  // one starts on Overview with the chat closed without an effect to reset
+  // them. The analyse run itself is kept per entity in analyzeSessionsAtom, so
+  // switching away and back shows it again.
+  const waterbodyUid = mapHits.waterbody?.id ?? null;
+  const analyzeScope = { state: state?.label, district: district?.label, block: block?.label };
+  const viewFor = (tab, id) => (
+    id != null && String(panelView[tab]?.id) === String(id) ? panelView[tab].view : 'overview'
+  );
+  const selectView = (tab, id) => (view) => setPanelView((prev) => ({ ...prev, [tab]: { id, view } }));
+
+  // Going into multi-select ends the Analyze episode outright: the pill goes
+  // back to Overview, the chat closes and every stored MWS run is dropped, so
+  // coming back to a single selection can never show the previous MWS's
+  // analysis. Keyed on the transition, so it runs once per episode.
+  const multiMwsSelected = selectedMwsIds.length > 1;
+  useEffect(() => {
+    if (!multiMwsSelected) return;
+    setPanelView((prev) => {
+      if (!prev.mws) return prev;
+      const next = { ...prev };
+      delete next.mws;
+      return next;
+    });
+    setAnalyzeSessions((prev) => {
+      const next = {};
+      let changed = false;
+      Object.entries(prev).forEach(([key, value]) => {
+        if (key.startsWith('mws:')) changed = true;
+        else next[key] = value;
+      });
+      return changed ? next : prev;
+    });
+  }, [multiMwsSelected, setPanelView, setAnalyzeSessions]);
+
   const mwsBundle = {
+    // The MWS the panel is about, resolved from the selection rather than the
+    // raw click (panelMwsUid). Everything downstream -- the analyse session
+    // key, the chat, the report link -- has to agree on this one id.
+    uid: mwsUid,
     record: mwsRecord,
+    view: viewFor('mws', mwsUid),
+    onSelectView: selectView('mws', mwsUid),
+    analyzeScope,
+      appliedStressPatterns,
     selectedMws: manualSelectedMWS ?? [],
     intersectingVillages: displayVillages,
     onRemoveMws: handleRemoveMWS,
@@ -2261,6 +2337,12 @@ const sheet5Count =
     onViewSelection: () => setShowSelectionPopup(true),
     onViewTable: () => setShowSelectionPopup(true),
     buildVillageReportUrl,
+  };
+
+  const waterbodyPanelBundle = {
+    view: viewFor('waterbody', waterbodyUid),
+    onSelectView: selectView('waterbody', waterbodyUid),
+    analyzeScope,
   };
 
   const farmBundle = {
@@ -2282,13 +2364,17 @@ const sheet5Count =
     buildVillageReportUrl,
     onBackToList: handleBackToVillageList,
     selectedMwsCount: allSelectedMWSIds.length,
+    view: viewFor('village', mapHits.village?.id ?? null),
+    onSelectView: selectView('village', mapHits.village?.id ?? null),
+    analyzeScope,
   };
 
   const layersOn = { mws: true, village: true, farm: showFarmBoundaries, waterbody: showWB, plan: showPlans, steward: showStewards };
 
 
   return (
-    <div className="w-[360px] shrink-0 h-full flex flex-col gap-2 overflow-y-auto pr-1 custom-scrollbar">
+    <div className="w-[360px] ui-scaled shrink-0 h-full flex gap-2">
+      <div className="w-[360px] shrink-0 h-full flex flex-col gap-2 overflow-y-auto pr-1 custom-scrollbar">
       <SelectionPopup />
       <RightSidebar
         hits={mapHits}
@@ -2301,9 +2387,11 @@ const sheet5Count =
         mws={mwsBundle}
         village={villageBundle}
         villageList={villageListBundle}
+        waterbodyPanel={waterbodyPanelBundle}
         farm={farmBundle}
         ctx={ctx}
       />
+      </div>
     </div>
   );
 };

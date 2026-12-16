@@ -1,0 +1,62 @@
+import { uiScaleFor, applyUiScale, FULL_WIDTH, MIN_WIDTH, MIN_SCALE } from './uiScale';
+
+it('leaves the chrome alone when there is width to spare', () => {
+  expect(uiScaleFor(1920)).toBe(1);
+  expect(uiScaleFor(FULL_WIDTH)).toBe(1);
+});
+
+it('floors the scale once the viewport is genuinely narrow', () => {
+  expect(uiScaleFor(MIN_WIDTH)).toBe(MIN_SCALE);
+  expect(uiScaleFor(800)).toBe(MIN_SCALE);
+});
+
+it('scales the common mid widths that used to fall outside the ramp', () => {
+  // 1920 at 125%, a 1440 laptop and 720p: none of these are wide enough for
+  // the chrome to cost nothing, and 1536 previously scored a flat 1.
+  expect(uiScaleFor(1536)).toBeLessThan(1);
+  expect(uiScaleFor(1440)).toBeLessThan(1);
+  expect(uiScaleFor(1280)).toBeLessThan(1);
+});
+
+it('leaves the map at least 54% of the window at every width it scales', () => {
+  // The two sidebars are 360 CSS px each before scaling, plus 64 of gaps and
+  // padding that never scale.
+  [1920, 1536, 1440, 1280, 1097, 1024].forEach((width) => {
+    const mapWidth = width - (720 * uiScaleFor(width) + 64);
+    expect(mapWidth / width).toBeGreaterThan(0.54);
+  });
+});
+
+it('scales in between, so 150% and 175% display scaling land apart', () => {
+  // A 1920px screen reports these CSS widths at 150% and 175% scaling.
+  const at150 = uiScaleFor(1280);
+  const at175 = uiScaleFor(1097);
+  expect(at150).toBeGreaterThan(at175);
+  expect(at150).toBeLessThan(1);
+  expect(at175).toBeGreaterThanOrEqual(MIN_SCALE);
+});
+
+it('is monotonic and never leaves the bounds', () => {
+  let previous = 0;
+  for (let width = 600; width <= 2200; width += 37) {
+    const scale = uiScaleFor(width);
+    expect(scale).toBeGreaterThanOrEqual(MIN_SCALE);
+    expect(scale).toBeLessThanOrEqual(1);
+    expect(scale).toBeGreaterThanOrEqual(previous);
+    previous = scale;
+  }
+});
+
+it('ignores a width it cannot measure rather than shrinking everything', () => {
+  expect(uiScaleFor(0)).toBe(1);
+  expect(uiScaleFor(NaN)).toBe(1);
+  expect(uiScaleFor(undefined)).toBe(1);
+});
+
+it('writes the scale onto the document root', () => {
+  const root = { style: { setProperty: jest.fn() } };
+  const win = { innerWidth: 1280, document: { documentElement: root } };
+
+  expect(applyUiScale(win)).toBe(uiScaleFor(1280));
+  expect(root.style.setProperty).toHaveBeenCalledWith('--ui-scale', String(uiScaleFor(1280)));
+});
