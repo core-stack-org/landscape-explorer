@@ -2242,20 +2242,6 @@ const sheet5Count =
     );
   }, [mwsUid, getFormattedSelectedPatterns]);
 
-  const clickedMwsRecord = Array.from(enrichedMwsIndex.byId.entries())
-    .find(([id]) => String(id) === String(mwsUid))?.[1];
-
-  if (!clickedMwsRecord) return [];
-
-  return (getFormattedSelectedPatterns?.() || []).filter(
-    (pattern) =>
-      pattern.level === 0 &&
-      (Array.isArray(pattern.mws_ids)
-        ? pattern.mws_ids.some((id) => String(id) === String(mwsUid))
-        : (pattern.root && evaluateNode(clickedMwsRecord, pattern.root)))
-  );
-}, [mwsUid, mwsIndex, villageIndex, getFormattedSelectedPatterns]);
-
   const mwsRecord = mwsUid != null ? dataJson?.find((item) => String(item.mws_id) === String(mwsUid)) ?? null : null;
 
   // Villages intersecting every currently-selected MWS (allSelectedMWSIds —
