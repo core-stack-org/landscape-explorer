@@ -15,8 +15,9 @@ import KYLMWSProfilePanel from "./kyl_MWSProfilePanel.jsx";
 import KYLWaterbodyPanel from "./kyl_waterbodypanel.jsx";
 import ScopePanel from "./rightSidebar/ScopePanel.jsx";
 import RightSidebar from "./rightSidebar/RightSidebar.jsx";
-import { mapHitsAtom, activeTabAtom, panelViewAtom, analyzeSessionsAtom } from "./rightSidebar/atoms.js";
+import { mapHitsAtom, activeTabAtom, panelViewAtom, askChatAtom, analyzeSessionsAtom } from "./rightSidebar/atoms.js";
 import { panelMwsUid } from "./rightSidebar/useMapHits";
+import AskCoreStackChat from "./rightSidebar/analyze/AskCoreStackChat.jsx";
 import { trackEvent } from "../services/analytics.js";
 import { useRecoilState, useRecoilValue, useSetRecoilState } from "recoil";
 import jsPDF from 'jspdf';
@@ -2178,6 +2179,7 @@ const sheet5Count =
   const setMapHits = useSetRecoilState(mapHitsAtom);
   const [activeTab, setActiveTab] = useRecoilState(activeTabAtom);
   const [panelView, setPanelView] = useRecoilState(panelViewAtom);
+  const [askChat, setAskChat] = useRecoilState(askChatAtom);
   const setAnalyzeSessions = useSetRecoilState(analyzeSessionsAtom);
 
   const clearDetail = () => {
@@ -2291,6 +2293,12 @@ const sheet5Count =
     id != null && String(panelView[tab]?.id) === String(id) ? panelView[tab].view : 'overview'
   );
   const selectView = (tab, id) => (view) => setPanelView((prev) => ({ ...prev, [tab]: { id, view } }));
+  // The Analyze view, and so its chat, only exists while exactly one MWS is
+  // selected; selecting another closes the chat and narrows the sidebar again.
+  const chatOpen = askChat.open
+    && mwsUid != null
+    && singleMwsSelected
+    && String(askChat.mwsId) === String(mwsUid);
 
   // Going into multi-select ends the Analyze episode outright: the pill goes
   // back to Overview, the chat closes and every stored MWS run is dropped, so
@@ -2305,6 +2313,7 @@ const sheet5Count =
       delete next.mws;
       return next;
     });
+    setAskChat({ mwsId: null, open: false });
     setAnalyzeSessions((prev) => {
       const next = {};
       let changed = false;
@@ -2314,7 +2323,7 @@ const sheet5Count =
       });
       return changed ? next : prev;
     });
-  }, [multiMwsSelected, setPanelView, setAnalyzeSessions]);
+  }, [multiMwsSelected, setPanelView, setAskChat, setAnalyzeSessions]);
 
   const mwsBundle = {
     // The MWS the panel is about, resolved from the selection rather than the
@@ -2325,6 +2334,8 @@ const sheet5Count =
     view: viewFor('mws', mwsUid),
     onSelectView: selectView('mws', mwsUid),
     analyzeScope,
+    chatOpen,
+    onOpenChat: () => setAskChat({ mwsId: mwsUid, open: true }),
       appliedStressPatterns,
     selectedMws: manualSelectedMWS ?? [],
     intersectingVillages: displayVillages,
@@ -2372,8 +2383,18 @@ const sheet5Count =
   const layersOn = { mws: true, village: true, farm: showFarmBoundaries, waterbody: showWB, plan: showPlans, steward: showStewards };
 
 
+  // Opening the chat widens the whole sidebar area and puts the chat beside the
+  // panel, rather than covering it — the answers are meant to be read against
+  // the analysis they came from.
   return (
-    <div className="w-[360px] ui-scaled shrink-0 h-full flex gap-2">
+    <div className={`${chatOpen ? 'w-[720px]' : 'w-[360px]'} ui-scaled shrink-0 h-full flex gap-2`}>
+      {chatOpen && (
+        <AskCoreStackChat
+          mwsId={mwsUid}
+          scope={analyzeScope}
+          onClose={() => setAskChat({ mwsId: null, open: false })}
+        />
+      )}
       <div className="w-[360px] shrink-0 h-full flex flex-col gap-2 overflow-y-auto pr-1 custom-scrollbar">
       <SelectionPopup />
       <RightSidebar

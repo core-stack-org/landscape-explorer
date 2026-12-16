@@ -37,6 +37,11 @@ export const panelViewAtom = atom({
   default: {},
 });
 
+export const askChatAtom = atom({
+  key: 'rightSidebar/askChat',
+  default: { mwsId: null, open: false },
+});
+
 export const farmTimeseriesAtom = atom({
   key: 'rightSidebar/farmTimeseries',
   default: { clickId: 0, annual: null, monthly: null, loading: false, error: null },

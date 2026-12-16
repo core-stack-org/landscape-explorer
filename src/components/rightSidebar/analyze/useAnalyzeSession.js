@@ -1,7 +1,7 @@
 import { useCallback, useRef } from 'react';
 import { useRecoilState } from 'recoil';
 import { analyzeSessionsAtom } from '../atoms';
-import { checkHealth, createSession, getSession, postFollowUps } from '../../../actions/askCoreStack';
+import { checkHealth, createSession, getSession, postFollowUps, postDiagnose } from '../../../actions/askCoreStack';
 
 const POLL_FAST_MS = 4000;
 const POLL_SLOW_MS = 15000;
@@ -24,9 +24,7 @@ export function sessionKey(kind, entityId) {
   return entityId == null ? null : `${kind}:${entityId}`;
 }
 
-// Ask CoRE Stack is held back from this release; when it returns, `/diagnose`
-// only works on micro-watershed sessions (API.md §3.4), so this still decides
-// where the "coming soon" notice belongs.
+// `/diagnose` only works on micro-watershed sessions (API.md §3.4).
 export function canAskQuestions(kind) {
   return kind === 'mws';
 }
@@ -63,6 +61,7 @@ export default function useAnalyzeSession({ kind, entityId }, scope) {
           phase: 'ready',
           analysis: view.analysis,
           answers: view.answers || {},
+          turns: view.turns || [],
         });
         return;
       }
@@ -94,6 +93,9 @@ export default function useAnalyzeSession({ kind, entityId }, scope) {
       sessionId: null,
       answers: {},
       changed: [],
+      turns: [],
+      chatPending: false,
+      chatError: null,
       followUpPending: false,
       followUpError: null,
     });
@@ -176,6 +178,35 @@ export default function useAnalyzeSession({ kind, entityId }, scope) {
     }
   }, [key, patch]);
 
+  const ask = useCallback(async (question) => {
+    const id = key;
+    const current = sessionsRef.current[id];
+    const text = question.trim();
+    if (!current?.sessionId || current.chatPending || !text) return;
+
+    patch(id, (prev) => ({
+      chatPending: true,
+      chatError: null,
+      turns: [...(prev.turns || []), { role: 'user', text, at: new Date().toISOString() }],
+    }));
+
+    try {
+      const response = await postDiagnose(current.sessionId, text);
+      patch(id, (prev) => ({
+        chatPending: false,
+        turns: [...(prev.turns || []), {
+          role: 'assistant',
+          text: response.reply.answer,
+          at: new Date().toISOString(),
+          pattern_ids: response.reply.pattern_ids || [],
+          in_scope: response.reply.in_scope,
+        }],
+      }));
+    } catch (err) {
+      patch(id, { chatPending: false, chatError: err.message });
+    }
+  }, [key, patch]);
+
   const reset = useCallback(() => {
     const id = key;
     if (!id || running.has(id)) return;
@@ -186,5 +217,5 @@ export default function useAnalyzeSession({ kind, entityId }, scope) {
     });
   }, [key, setSessions]);
 
-  return { session, phase: analyzePhase(session), start, retry, submitAnswers, reset };
+  return { session, phase: analyzePhase(session), start, retry, submitAnswers, ask, reset };
 }
