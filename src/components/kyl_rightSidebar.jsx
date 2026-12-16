@@ -15,7 +15,8 @@ import KYLMWSProfilePanel from "./kyl_MWSProfilePanel.jsx";
 import KYLWaterbodyPanel from "./kyl_waterbodypanel.jsx";
 import ScopePanel from "./rightSidebar/ScopePanel.jsx";
 import RightSidebar from "./rightSidebar/RightSidebar.jsx";
-import { mapHitsAtom, activeTabAtom, panelViewAtom, askChatAtom } from "./rightSidebar/atoms.js";
+import { mapHitsAtom, activeTabAtom, panelViewAtom, askChatAtom, analyzeSessionsAtom } from "./rightSidebar/atoms.js";
+import { panelMwsUid } from "./rightSidebar/useMapHits";
 import AskCoreStackChat from "./rightSidebar/analyze/AskCoreStackChat.jsx";
 import { trackEvent } from "../services/analytics.js";
 import { useRecoilState, useRecoilValue, useSetRecoilState } from "recoil";
@@ -2179,6 +2180,7 @@ const sheet5Count =
   const [activeTab, setActiveTab] = useRecoilState(activeTabAtom);
   const [panelView, setPanelView] = useRecoilState(panelViewAtom);
   const [askChat, setAskChat] = useRecoilState(askChatAtom);
+  const setAnalyzeSessions = useSetRecoilState(analyzeSessionsAtom);
 
   const clearDetail = () => {
     setMapHits((prev) => ({ ...prev, mws: null, village: null, farm: null, waterbody: null, plan: null, steward: null }));
@@ -2219,15 +2221,25 @@ const sheet5Count =
     waterbodyUrl: (id) => `/rwb?type=tehsil&state=${state?.label}&district=${district?.label}&block=${block?.label}&waterbody=${id}`,
   };
 
+  // Which MWS the panel is about. `mapHits.mws` is the last one *clicked*, and
+  // a click on an already-selected MWS deselects it — so after deselecting one
+  // of two, mapHits still names the MWS that was just removed while the one
+  // left selected is the one actually on screen. The selection is the truth
+  // whenever there is exactly one, which is the only case the MWS panel shows
+  // a single place at all.
+  const selectedMwsIds = manualSelectedMWS ?? [];
+  const singleMwsSelected = selectedMwsIds.length === 1;
+  const mwsUid = panelMwsUid(selectedMwsIds, mapHits.mws?.uid);
+
   const appliedStressPatterns = React.useMemo(() => {
-  if (!mapHits.mws || !mwsIndex?.byId || !villageIndex?.byId) {
+  if (mwsUid == null || !mwsIndex?.byId || !villageIndex?.byId) {
     return [];
   }
 
   const enrichedMwsIndex = addVillageAggregates(mwsIndex, villageIndex);
 
   const clickedMwsRecord = Array.from(enrichedMwsIndex.byId.entries())
-    .find(([id]) => String(id) === String(mapHits.mws.uid))?.[1];
+    .find(([id]) => String(id) === String(mwsUid))?.[1];
 
   if (!clickedMwsRecord) return [];
 
@@ -2237,9 +2249,9 @@ const sheet5Count =
       pattern.root &&
       evaluateNode(clickedMwsRecord, pattern.root)
   );
-}, [mapHits.mws?.uid, mwsIndex, villageIndex, getFormattedSelectedPatterns]);
+}, [mwsUid, mwsIndex, villageIndex, getFormattedSelectedPatterns]);
 
-  const mwsRecord = mapHits.mws ? dataJson?.find((item) => String(item.mws_id) === String(mapHits.mws.uid)) ?? null : null;
+  const mwsRecord = mwsUid != null ? dataJson?.find((item) => String(item.mws_id) === String(mwsUid)) ?? null : null;
 
   // Villages intersecting every currently-selected MWS (allSelectedMWSIds —
   // the same union mwsVillageIntersections is already built from), not just
@@ -2275,14 +2287,13 @@ const sheet5Count =
     villages: currentMwsVillages,
     onSelectVillage: handleSelectVillage,
     selectedMwsCount: allSelectedMWSIds.length,
-    mwsUid: mapHits.mws?.uid ?? null,
+    mwsUid,
   };
 
   // Both the pill and the chat carry the entity they belong to, so a different
   // one starts on Overview with the chat closed without an effect to reset
   // them. The analyse run itself is kept per entity in analyzeSessionsAtom, so
   // switching away and back shows it again.
-  const mwsUid = mapHits.mws?.uid ?? null;
   const waterbodyUid = mapHits.waterbody?.id ?? null;
   const analyzeScope = { state: state?.label, district: district?.label, block: block?.label };
   const viewFor = (tab, id) => (
@@ -2291,11 +2302,35 @@ const sheet5Count =
   const selectView = (tab, id) => (view) => setPanelView((prev) => ({ ...prev, [tab]: { id, view } }));
   // The Analyze view, and so its chat, only exists while exactly one MWS is
   // selected; selecting another closes the chat and narrows the sidebar again.
-  const singleMwsSelected = (manualSelectedMWS ?? []).length === 1;
   const chatOpen = askChat.open
     && mwsUid != null
     && singleMwsSelected
     && String(askChat.mwsId) === String(mwsUid);
+
+  // Going into multi-select ends the Analyze episode outright: the pill goes
+  // back to Overview, the chat closes and every stored MWS run is dropped, so
+  // coming back to a single selection can never show the previous MWS's
+  // analysis. Keyed on the transition, so it runs once per episode.
+  const multiMwsSelected = selectedMwsIds.length > 1;
+  useEffect(() => {
+    if (!multiMwsSelected) return;
+    setPanelView((prev) => {
+      if (!prev.mws) return prev;
+      const next = { ...prev };
+      delete next.mws;
+      return next;
+    });
+    setAskChat({ mwsId: null, open: false });
+    setAnalyzeSessions((prev) => {
+      const next = {};
+      let changed = false;
+      Object.entries(prev).forEach(([key, value]) => {
+        if (key.startsWith('mws:')) changed = true;
+        else next[key] = value;
+      });
+      return changed ? next : prev;
+    });
+  }, [multiMwsSelected, setPanelView, setAskChat, setAnalyzeSessions]);
 
   const mwsBundle = {
     record: mwsRecord,

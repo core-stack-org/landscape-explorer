@@ -9,6 +9,10 @@ import {
 
 const MAX_LENGTH = 1000;
 
+// The analysis itself is run without an LLM opinion, which keeps it fast. This
+// is how to get one: an ordinary question, asked of the finished analysis.
+const OPINION_QUESTION = 'Do you agree with what the rules found here?';
+
 const SUGGESTIONS = [
   'Why is water short here?',
   'What should we do first, and why?',
@@ -37,6 +41,9 @@ export default function AskCoreStackChat({ mwsId, scope, onClose }) {
   const turns = session?.turns || [];
   const pending = !!session?.chatPending;
   const ready = session?.phase === 'ready';
+  // Once the conversation has started the suggestion list is gone, so the
+  // opinion stays reachable from above the composer until it has been asked.
+  const opinionAsked = turns.some((turn) => turn.role === 'user' && turn.text === OPINION_QUESTION);
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ block: 'end' });
@@ -78,6 +85,24 @@ export default function AskCoreStackChat({ mwsId, scope, onClose }) {
               Ask about water, soil, crops, drought or schemes in this micro-watershed. Answers come from its
               analysis only, so there is nothing here about prices or the weather forecast.
             </p>
+
+            {/* The second opinion on the rules, which the analysis no longer
+                carries. Deliberately louder than the rest of the list. */}
+            <button
+              type="button"
+              onClick={() => ask(OPINION_QUESTION)}
+              className="w-full text-left px-2.5 py-2 rounded-lg flex items-start gap-2"
+              style={{ background: colorPrimaryHover, color: '#FFFFFF' }}
+            >
+              <Sparkles size={13} className="flex-shrink-0 mt-0.5" aria-hidden="true" />
+              <span className="min-w-0">
+                <span className="block text-[11px] font-semibold">{OPINION_QUESTION}</span>
+                <span className="block text-[9px]" style={{ opacity: 0.85 }}>
+                  An AI reads the same data and says where it agrees. Takes 10–60 seconds.
+                </span>
+              </span>
+            </button>
+
             <div className="space-y-1.5">
               {SUGGESTIONS.map((suggestion) => (
                 <button
@@ -134,6 +159,19 @@ export default function AskCoreStackChat({ mwsId, scope, onClose }) {
       </div>
 
       <div className="p-2.5 flex-shrink-0" style={{ background: colorSurface, borderTop: `1px solid ${colorBorder}` }}>
+        {ready && turns.length > 0 && !opinionAsked && (
+          <button
+            type="button"
+            onClick={() => ask(OPINION_QUESTION)}
+            disabled={pending}
+            className="w-full text-left text-[10px] font-semibold px-2.5 py-1.5 rounded-lg mb-2 flex items-center gap-1.5"
+            style={{ background: colorPrimaryLight, color: colorPrimaryHover }}
+          >
+            <Sparkles size={12} className="flex-shrink-0" aria-hidden="true" />
+            {OPINION_QUESTION}
+          </button>
+        )}
+
         <div className="flex items-end gap-2">
           <textarea
             value={draft}

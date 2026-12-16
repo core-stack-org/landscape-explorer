@@ -1,4 +1,4 @@
-import { collectHits, applyClickToHits } from './useMapHits';
+import { collectHits, applyClickToHits, panelMwsUid } from './useMapHits';
 
 describe('applyClickToHits', () => {
   const empty = { clickId: 0, mws: null, village: null, farm: null, waterbody: null, plan: null, steward: null };
@@ -175,5 +175,34 @@ describe('collectHits', () => {
   it('never queries the village layer — village has no click interaction', () => {
     const hits = collectHits({ getLayers: () => ({ getArray: () => [] }) }, evt, registry({}));
     expect('village' in hits).toBe(false);
+  });
+});
+
+describe('panelMwsUid', () => {
+  const emptyHits = { clickId: 0, mws: null, village: null, farm: null, waterbody: null, plan: null, steward: null };
+
+  it('uses the one selected MWS, not the last one clicked', () => {
+    // Select x, then y, then click x again to drop it: the hit is x (the click
+    // that deselected it) while the selection left behind is y.
+    const afterDeselectingX = applyClickToHits(
+      { ...emptyHits, mws: { uid: 'y' } },
+      { farmsOn: false, mws: { uid: 'x' } },
+    );
+    expect(afterDeselectingX.mws.uid).toBe('x');
+    expect(panelMwsUid(['y'], afterDeselectingX.mws.uid)).toBe('y');
+  });
+
+  it('follows the hit while several are selected, when no single place is shown', () => {
+    expect(panelMwsUid(['x', 'y'], 'x')).toBe('x');
+  });
+
+  it('falls back to the hit when nothing is manually selected', () => {
+    expect(panelMwsUid([], 'x')).toBe('x');
+    expect(panelMwsUid(undefined, 'x')).toBe('x');
+  });
+
+  it('is null when there is neither a selection nor a hit', () => {
+    expect(panelMwsUid([], undefined)).toBeNull();
+    expect(panelMwsUid([], null)).toBeNull();
   });
 });
