@@ -146,6 +146,6 @@ export function postDiagnose(sessionId, question, { signal } = {}) {
     method: 'POST',
     signal,
     timeoutMs: LLM_TIMEOUT_MS,
-    body: { question, include_commons_connect: false },
+    body: { question, include_commons_connect: false, provider: "claude" },
   });
 }
