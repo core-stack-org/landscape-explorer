@@ -2246,8 +2246,9 @@ const sheet5Count =
   return (getFormattedSelectedPatterns?.() || []).filter(
     (pattern) =>
       pattern.level === 0 &&
-      pattern.root &&
-      evaluateNode(clickedMwsRecord, pattern.root)
+      (Array.isArray(pattern.mws_ids)
+        ? pattern.mws_ids.some((id) => String(id) === String(mapHits.mws.uid))
+        : (pattern.root && evaluateNode(clickedMwsRecord, pattern.root)))
   );
 }, [mwsUid, mwsIndex, villageIndex, getFormattedSelectedPatterns]);
 

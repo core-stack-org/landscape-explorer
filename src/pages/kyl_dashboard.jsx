@@ -56,7 +56,7 @@ import Overlay from "ol/Overlay";
 import ScaleLine from "ol/control/ScaleLine";
 
 import { FILTER_BY_NAME, getFormattedSelectedFilters as getFormattedFilters } from "../components/utils/filtersIndex.js";
-import { getAllPatternTypes, getSubcategoriesForCategory, getPatternsForSubcategory, getFormattedSelectedPatterns as getFormattedPatterns } from "../components/utils/patternsIndex.js";
+import { getAllPatternTypes, getSubcategoriesForCategory, getPathwaysForSubcategory, getPatternsForSubcategory, getFormattedSelectedPatterns as getFormattedPatterns } from "../components/utils/patternsIndex.js";
 import { selectPattern, isPatternSelected } from "../components/utils/patternSelectionLogic.js";
 import { buildMWSIndex, buildVillageIndex, deriveSelection, buildVillageNameIndex } from "../components/utils/dataIndexes.js";
 import { createFeatureStyleFn } from "../components/utils/styleRegistry.js";
@@ -208,6 +208,11 @@ const KYLDashboardPage = () => {
   const INDIA_ZOOM = 5;
   const { errors: layerErrors, dismiss: dismissLayerError, retry: retryLayerError } = useLayerErrors();
   const [visualisedPattern, setVisualisedPattern] = useState(null);
+  const [blockPatternsData, setBlockPatternsData] = useState(null);
+
+  useEffect(() => {
+    setBlockPatternsData(null);
+  }, [state?.label, district?.label, block?.label]);
 
   const getFormattedSelectedFilters = () => getFormattedFilters(filterSelections);
   const getFormattedSelectedPatterns = () => getFormattedPatterns(patternSelections);
@@ -2848,6 +2853,7 @@ const KYLDashboardPage = () => {
           getAllPatternTypes={getAllPatternTypes}
           handlePatternRemoval={handlePatternRemoval}
           getSubcategoriesForCategory={getSubcategoriesForCategory}
+          getPathwaysForSubcategory={getPathwaysForSubcategory}
           getPatternsForSubcategory={getPatternsForSubcategory}
           patternSelections={patternSelections}
           handlePatternSelection={handlePatternSelection}
@@ -2856,6 +2862,9 @@ const KYLDashboardPage = () => {
           showConnectivityRef={showConnectivityRef}
           onVisualise={handleVisualisePattern}
           visualisedPattern={visualisedPattern}
+          selectedLocation={{ state: state?.label, district: district?.label, block: block?.label }}
+          blockPatternsData={blockPatternsData}
+          onBlockPatternsLoaded={setBlockPatternsData}
         />
         </div>
 

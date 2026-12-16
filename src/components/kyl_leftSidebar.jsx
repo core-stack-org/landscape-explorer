@@ -5,11 +5,35 @@ import KYLPatternDisplay from './kyl_patternDisplay';
 import { ChevronRight, ChevronDown, ArrowLeft, AlertCircle, WifiOff, FileX, Loader2, X } from 'lucide-react';
 
 import { getFiltersByCategory, CATEGORIES_BY_SECTION, FILTER_BY_NAME } from '../components/utils/filtersIndex.js';
+import { hasPatternsCatalog, setPatternsCatalog } from '../components/utils/patternsIndex.js';
+import { checkHealth, createBlockPatternsSession, getPatterns, getSession } from '../actions/askCoreStack';
 
 const NAMESPACE_TO_SECTION = {
   MWS: 'Micro watershed',
   Village: 'Village',
   Waterbody: 'Waterbody',
+};
+
+const PATTERN_POLL_MS = 2000;
+const PATTERN_POLL_TIMEOUT_MS = 180000;
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+const getSeftMwsForPattern = (pattern, blockPatterns) => {
+  if (!pattern?.stressId) return { mwsIds: [], mwsIntensities: {} };
+  const stress = (blockPatterns?.stresses || []).find((s) => s.id === pattern.stressId);
+  if (!stress) return { mwsIds: [], mwsIntensities: {} };
+  if (Array.isArray(stress.mws)) {
+    const mwsIds = [];
+    const mwsIntensities = {};
+    for (const item of stress.mws) {
+      if (item?.id == null) continue;
+      const id = String(item.id);
+      mwsIds.push(id);
+      if (item.intensity != null) mwsIntensities[id] = item.intensity;
+    }
+    return { mwsIds, mwsIntensities };
+  }
+  return { mwsIds: stress.mws_ids || [], mwsIntensities: {} };
 };
 
 const formatCategoryLabel = (category) => category.replace(/_/g, ' ');
@@ -113,6 +137,7 @@ const KYLLeftSidebar = ({
   getAllPatternTypes,
   handlePatternRemoval,
   getSubcategoriesForCategory,
+  getPathwaysForSubcategory,
   getPatternsForSubcategory,
   patternSelections,
   handlePatternSelection,
@@ -121,10 +146,17 @@ const KYLLeftSidebar = ({
   isLayerSelecting,
   showConnectivityRef,
   onVisualise,
-  visualisedPattern
+  visualisedPattern,
+  selectedLocation,
+  blockPatternsData,
+  onBlockPatternsLoaded,
 }) => {
   const [activeTab, setActiveTab] = useState('Filters');
   const [selectedSubcategory, setSelectedSubcategory] = useState(null);
+  const [patternsHealthStatus, setPatternsHealthStatus] = useState('idle'); // 'idle' | 'checking' | 'preparing' | 'ready' | 'error'
+  const [patternsHealthError, setPatternsHealthError] = useState(null);
+  const healthRequestIdRef = useRef(0);
+  const patternsAbortRef = useRef(null);
   const [activeFilterSection, setActiveFilterSection] = useState(
     ORDERED_FILTER_SECTIONS[0]?.[0] || 'Micro watershed'
   );
@@ -226,10 +258,111 @@ const KYLLeftSidebar = ({
     ...filterSelections.selectedWaterbodyValues,
   };
 
+  useEffect(() => {
+    return () => {
+      patternsAbortRef.current?.abort();
+    };
+  }, []);
+
+  const verifyPatternsHealth = useCallback(async () => {
+    patternsAbortRef.current?.abort();
+    const controller = new AbortController();
+    patternsAbortRef.current = controller;
+
+    const requestId = ++healthRequestIdRef.current;
+    setPatternsHealthStatus('checking');
+    setPatternsHealthError(null);
+    try {
+      const res = await checkHealth({ signal: controller.signal });
+      if (healthRequestIdRef.current !== requestId) return;
+      const status = String(res?.status || '').toLowerCase();
+      if (status !== 'ok' && status !== 'ready') {
+        setPatternsHealthStatus('error');
+        setPatternsHealthError(
+          res?.status ? `Service is not ready (status: ${res.status}).` : 'Pattern service is not ready.'
+        );
+        return;
+      }
+
+      const { state, district, block } = selectedLocation || {};
+      if (!state || !district || !block) {
+        setPatternsHealthStatus('error');
+        setPatternsHealthError('Please select a state, district, and tehsil first.');
+        return;
+      }
+
+      setPatternsHealthStatus('preparing');
+      const [catalog, created] = await Promise.all([
+        hasPatternsCatalog() ? Promise.resolve(null) : getPatterns({ signal: controller.signal }),
+        createBlockPatternsSession(
+          { state, district, block },
+          { signal: controller.signal },
+        ),
+      ]);
+      if (healthRequestIdRef.current !== requestId) return;
+
+      if (catalog) {
+        setPatternsCatalog(catalog);
+      }
+
+      if (created?.status === 'ready') {
+        onBlockPatternsLoaded?.(created.block_patterns || null);
+        setPatternsHealthStatus('ready');
+        return;
+      }
+      if (created?.status === 'failed') {
+        setPatternsHealthStatus('error');
+        setPatternsHealthError(created?.error || 'Failed to prepare block patterns.');
+        return;
+      }
+
+      const sessionId = created?.session_id;
+      if (!sessionId) {
+        setPatternsHealthStatus('error');
+        setPatternsHealthError('Session ID missing from SEFT response.');
+        return;
+      }
+
+      const started = Date.now();
+      while (healthRequestIdRef.current === requestId && !controller.signal.aborted) {
+        await sleep(PATTERN_POLL_MS);
+        if (healthRequestIdRef.current !== requestId || controller.signal.aborted) return;
+
+        const view = await getSession(sessionId, { signal: controller.signal });
+        if (healthRequestIdRef.current !== requestId) return;
+
+        if (view?.status === 'ready') {
+          onBlockPatternsLoaded?.(view.block_patterns || null);
+          setPatternsHealthStatus('ready');
+          return;
+        }
+        if (view?.status === 'failed') {
+          setPatternsHealthStatus('error');
+          setPatternsHealthError(view?.error || 'Failed to prepare block patterns.');
+          return;
+        }
+        if (Date.now() - started > PATTERN_POLL_TIMEOUT_MS) {
+          setPatternsHealthStatus('error');
+          setPatternsHealthError('Preparing block patterns took too long. Please retry.');
+          return;
+        }
+      }
+    } catch (err) {
+      if (controller.signal.aborted || healthRequestIdRef.current !== requestId) return;
+      setPatternsHealthStatus('error');
+      setPatternsHealthError(err?.message || 'Could not reach the SEFT service.');
+    }
+  }, [selectedLocation, onBlockPatternsLoaded]);
+
   const handleTabChange = (tab) => {
     setActiveTab(tab);
     setIndicatorType(null);
     setSelectedSubcategory(null);
+    if (tab === 'Patterns') {
+      verifyPatternsHealth();
+    } else {
+      patternsAbortRef.current?.abort();
+    }
   };
 
   const isDisabled = !filtersEnabled || isFilterProcessing;
@@ -401,7 +534,7 @@ const KYLLeftSidebar = ({
               <VillageFiltersBanner reasonKey={villageReasonKey} />
             )}
 
-            {activeTab === 'Patterns' && (
+            {activeTab === 'Patterns' && patternsHealthStatus === 'ready' && (
               <p className="text-[11px] text-indigo-600 bg-indigo-50 px-3 py-2 rounded-lg mb-3 border border-indigo-100">
                 Select a pattern category to explore
               </p>
@@ -497,7 +630,39 @@ const KYLLeftSidebar = ({
                   );
                 })
               )
-            ) : (
+            
+                ) : patternsHealthStatus === 'checking' || patternsHealthStatus === 'preparing' ? (
+                  <div className="flex flex-col items-center justify-center py-8 px-4 text-center rounded-lg border border-indigo-100 bg-indigo-50/50 gap-2">
+                    <Loader2 className="w-5 h-5 text-indigo-500 animate-spin" />
+                    <p className="text-xs font-semibold text-indigo-700">
+                      {patternsHealthStatus === 'checking' ? 'Checking pattern service…' : 'Preparing block patterns…'}
+                    </p>
+                    <p className="text-[11px] text-indigo-600/80">
+                      {patternsHealthStatus === 'checking'
+                        ? 'Verifying SEFT service health'
+                        : 'Fetching active patterns and MWSs for this tehsil'}
+                    </p>
+                  </div>
+                ) : patternsHealthStatus !== 'ready' ? (
+                  <div className="flex flex-col items-start gap-2.5 px-3 py-3 rounded-lg border bg-red-50 border-red-200">
+                    <div className="flex items-start gap-2">
+                      <WifiOff className="w-4 h-4 mt-0.5 shrink-0 text-red-500" />
+                      <div>
+                        <p className="text-xs font-semibold leading-snug text-red-800">Pattern service unavailable</p>
+                        <p className="text-[11px] leading-snug mt-0.5 text-red-800/80">
+                          {patternsHealthError || 'SEFT service is not ready.'}
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={verifyPatternsHealth}
+                      className="text-xs font-semibold px-3 py-1.5 rounded-md bg-red-600 text-white hover:bg-red-700 transition-colors"
+                    >
+                      Retry
+                    </button>
+                  </div>
+                ) : (
               <div className="space-y-1.5">
                 {(getAllPatternTypes?.() || []).map((category) => {
                   const isCatOpen = !!openNodes[category];
@@ -533,19 +698,55 @@ const KYLLeftSidebar = ({
                                 </button>
 
                                 {isSubOpen && (
-                                  <div className="px-3 pb-3 space-y-3">
-                                    {getPatternsForSubcategory?.(category, subcategory).map((pattern, index) => (
-                                      <KYLPatternDisplay
-                                        key={pattern.name || index}
-                                        pattern={pattern}
-                                        isDisabled={isDisabled}
-                                        isSelected={isPatternSelected?.(pattern.name, patternSelections)}
-                                        onPatternSelect={handlePatternSelection}
-                                        handlePatternRemoval={handlePatternRemoval}
-                                        onVisualise={onVisualise}
-                                        isVisualised={visualisedPattern === pattern.name}
-                                      />
-                                    ))}
+                                  <div className="px-3 pb-3 space-y-2">
+                                    {(getPathwaysForSubcategory?.(category, subcategory) || [
+                                      { group: null, groupLabel: null, patterns: getPatternsForSubcategory?.(category, subcategory) || [] },
+                                    ]).map((pathway, pwIdx) => {
+                                      const renderPatterns = (patterns) =>
+                                        patterns.map((pattern, index) => {
+                                          const { mwsIds, mwsIntensities } = getSeftMwsForPattern(pattern, blockPatternsData);
+                                          return (
+                                            <KYLPatternDisplay
+                                              key={`${pattern.stressId || subcategory}::${pathway.group || 'direct'}::${pattern.name || index}`}
+                                              pattern={{ ...pattern, mws_ids: mwsIds, mws_intensities: mwsIntensities }}
+                                              isDisabled={isDisabled}
+                                              isSelected={isPatternSelected?.(pattern.name, patternSelections)}
+                                              onPatternSelect={handlePatternSelection}
+                                              handlePatternRemoval={handlePatternRemoval}
+                                              onVisualise={onVisualise}
+                                              isVisualised={visualisedPattern === pattern.name}
+                                            />
+                                          );
+                                        });
+
+                                      if (!pathway.groupLabel) {
+                                        return (
+                                          <div key={`${subKey}::direct::${pwIdx}`} className="space-y-3">
+                                            {renderPatterns(pathway.patterns || [])}
+                                          </div>
+                                        );
+                                      }
+
+                                      const pwKey = `${subKey}::${pathway.group || pathway.groupLabel}`;
+                                      const isPwOpen = !!openNodes[pwKey];
+                                      return (
+                                        <div key={pwKey} className="rounded-lg border border-gray-200 bg-white overflow-hidden">
+                                          <button
+                                            onClick={() => toggleNode(pwKey)}
+                                            disabled={isDisabled}
+                                            className="w-full flex items-center justify-between px-3 py-2 text-xs font-medium text-left text-gray-600 hover:bg-indigo-50 hover:text-indigo-700 transition-all focus:outline-none"
+                                          >
+                                            <span className="flex-1">{pathway.groupLabel}</span>
+                                            {isPwOpen ? <ChevronDown className="w-4 h-4 text-gray-400 shrink-0" /> : <ChevronRight className="w-4 h-4 text-gray-400 shrink-0" />}
+                                          </button>
+                                          {isPwOpen && (
+                                            <div className="px-3 pb-3 space-y-3">
+                                              {renderPatterns(pathway.patterns || [])}
+                                            </div>
+                                          )}
+                                        </div>
+                                      );
+                                    })}
                                   </div>
                                 )}
                               </div>
