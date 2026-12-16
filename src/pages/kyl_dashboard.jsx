@@ -56,7 +56,7 @@ import Overlay from "ol/Overlay";
 import ScaleLine from "ol/control/ScaleLine";
 
 import { FILTER_BY_NAME, getFormattedSelectedFilters as getFormattedFilters } from "../components/utils/filtersIndex.js";
-import { getAllPatternTypes, getSubcategoriesForCategory, getPatternsForSubcategory, getFormattedSelectedPatterns as getFormattedPatterns } from "../components/utils/patternsIndex.js";
+import { getAllPatternTypes, getSubcategoriesForCategory, getPathwaysForSubcategory, getPatternsForSubcategory, getFormattedSelectedPatterns as getFormattedPatterns } from "../components/utils/patternsIndex.js";
 import { selectPattern, isPatternSelected } from "../components/utils/patternSelectionLogic.js";
 import { buildMWSIndex, buildVillageIndex, deriveSelection, buildVillageNameIndex } from "../components/utils/dataIndexes.js";
 import { createFeatureStyleFn } from "../components/utils/styleRegistry.js";
@@ -2853,6 +2853,7 @@ const KYLDashboardPage = () => {
           getAllPatternTypes={getAllPatternTypes}
           handlePatternRemoval={handlePatternRemoval}
           getSubcategoriesForCategory={getSubcategoriesForCategory}
+          getPathwaysForSubcategory={getPathwaysForSubcategory}
           getPatternsForSubcategory={getPatternsForSubcategory}
           patternSelections={patternSelections}
           handlePatternSelection={handlePatternSelection}

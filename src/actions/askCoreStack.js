@@ -74,6 +74,10 @@ export function checkHealth({ signal } = {}) {
   return request('/health', { signal, timeoutMs: 8000, headers: false });
 }
 
+export function getPatterns({ signal } = {}) {
+  return request('/v1/patterns', { signal });
+}
+
 // Each kind carries its id under its own key, and the other two are left out
 // (API.md §3.1).
 const ID_FIELD = { mws: 'mws_id', waterbody: 'waterbody_id', village: 'village_id' };

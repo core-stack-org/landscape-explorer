@@ -5,7 +5,8 @@ import KYLPatternDisplay from './kyl_patternDisplay';
 import { ChevronRight, ChevronDown, ArrowLeft, AlertCircle, WifiOff, FileX, Loader2, X } from 'lucide-react';
 
 import { getFiltersByCategory, CATEGORIES_BY_SECTION, FILTER_BY_NAME } from '../components/utils/filtersIndex.js';
-import { checkHealth, createBlockPatternsSession, getSession } from '../actions/askCoreStack';
+import { hasPatternsCatalog, setPatternsCatalog } from '../components/utils/patternsIndex.js';
+import { checkHealth, createBlockPatternsSession, getPatterns, getSession } from '../actions/askCoreStack';
 
 const NAMESPACE_TO_SECTION = {
   MWS: 'Micro watershed',
@@ -136,6 +137,7 @@ const KYLLeftSidebar = ({
   getAllPatternTypes,
   handlePatternRemoval,
   getSubcategoriesForCategory,
+  getPathwaysForSubcategory,
   getPatternsForSubcategory,
   patternSelections,
   handlePatternSelection,
@@ -290,11 +292,18 @@ const KYLLeftSidebar = ({
       }
 
       setPatternsHealthStatus('preparing');
-      const created = await createBlockPatternsSession(
-        { state, district, block },
-        { signal: controller.signal },
-      );
+      const [catalog, created] = await Promise.all([
+        hasPatternsCatalog() ? Promise.resolve(null) : getPatterns({ signal: controller.signal }),
+        createBlockPatternsSession(
+          { state, district, block },
+          { signal: controller.signal },
+        ),
+      ]);
       if (healthRequestIdRef.current !== requestId) return;
+
+      if (catalog) {
+        setPatternsCatalog(catalog);
+      }
 
       if (created?.status === 'ready') {
         onBlockPatternsLoaded?.(created.block_patterns || null);
@@ -689,20 +698,53 @@ const KYLLeftSidebar = ({
                                 </button>
 
                                 {isSubOpen && (
-                                  <div className="px-3 pb-3 space-y-3">
-                                    {getPatternsForSubcategory?.(category, subcategory).map((pattern, index) => {
-                                      const { mwsIds, mwsIntensities } = getSeftMwsForPattern(pattern, blockPatternsData);
+                                  <div className="px-3 pb-3 space-y-2">
+                                    {(getPathwaysForSubcategory?.(category, subcategory) || [
+                                      { group: null, groupLabel: null, patterns: getPatternsForSubcategory?.(category, subcategory) || [] },
+                                    ]).map((pathway, pwIdx) => {
+                                      const renderPatterns = (patterns) =>
+                                        patterns.map((pattern, index) => {
+                                          const { mwsIds, mwsIntensities } = getSeftMwsForPattern(pattern, blockPatternsData);
+                                          return (
+                                            <KYLPatternDisplay
+                                              key={`${pattern.stressId || subcategory}::${pathway.group || 'direct'}::${pattern.name || index}`}
+                                              pattern={{ ...pattern, mws_ids: mwsIds, mws_intensities: mwsIntensities }}
+                                              isDisabled={isDisabled}
+                                              isSelected={isPatternSelected?.(pattern.name, patternSelections)}
+                                              onPatternSelect={handlePatternSelection}
+                                              handlePatternRemoval={handlePatternRemoval}
+                                              onVisualise={onVisualise}
+                                              isVisualised={visualisedPattern === pattern.name}
+                                            />
+                                          );
+                                        });
+
+                                      if (!pathway.groupLabel) {
+                                        return (
+                                          <div key={`${subKey}::direct::${pwIdx}`} className="space-y-3">
+                                            {renderPatterns(pathway.patterns || [])}
+                                          </div>
+                                        );
+                                      }
+
+                                      const pwKey = `${subKey}::${pathway.group || pathway.groupLabel}`;
+                                      const isPwOpen = !!openNodes[pwKey];
                                       return (
-                                        <KYLPatternDisplay
-                                          key={`${pattern.stressId || subcategory}::${pattern.name || index}`}
-                                          pattern={{ ...pattern, mws_ids: mwsIds, mws_intensities: mwsIntensities }}
-                                          isDisabled={isDisabled}
-                                          isSelected={isPatternSelected?.(pattern.name, patternSelections)}
-                                          onPatternSelect={handlePatternSelection}
-                                          handlePatternRemoval={handlePatternRemoval}
-                                          onVisualise={onVisualise}
-                                          isVisualised={visualisedPattern === pattern.name}
-                                        />
+                                        <div key={pwKey} className="rounded-lg border border-gray-200 bg-white overflow-hidden">
+                                          <button
+                                            onClick={() => toggleNode(pwKey)}
+                                            disabled={isDisabled}
+                                            className="w-full flex items-center justify-between px-3 py-2 text-xs font-medium text-left text-gray-600 hover:bg-indigo-50 hover:text-indigo-700 transition-all focus:outline-none"
+                                          >
+                                            <span className="flex-1">{pathway.groupLabel}</span>
+                                            {isPwOpen ? <ChevronDown className="w-4 h-4 text-gray-400 shrink-0" /> : <ChevronRight className="w-4 h-4 text-gray-400 shrink-0" />}
+                                          </button>
+                                          {isPwOpen && (
+                                            <div className="px-3 pb-3 space-y-3">
+                                              {renderPatterns(pathway.patterns || [])}
+                                            </div>
+                                          )}
+                                        </div>
                                       );
                                     })}
                                   </div>
