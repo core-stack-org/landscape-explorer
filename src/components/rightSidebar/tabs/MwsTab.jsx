@@ -63,8 +63,6 @@ export default function MwsTab({
   view = 'overview',
   onSelectView,
   analyzeScope,
-  chatOpen,
-  onOpenChat,
 }) {
   const [showAllSelected, setShowAllSelected] = useState(false);
   const selectedCount = selectedMws.length;
@@ -77,7 +75,7 @@ export default function MwsTab({
     return (
       <div className="space-y-4">
         <ViewPills view={view} onSelectView={onSelectView} />
-        <AnalyzePanel kind="mws" entityId={uid} scope={analyzeScope} chatOpen={chatOpen} onOpenChat={onOpenChat} />
+        <AnalyzePanel kind="mws" entityId={uid} scope={analyzeScope} />
       </div>
     );
   }

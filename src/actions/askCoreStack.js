@@ -140,12 +140,3 @@ export function postFollowUps(sessionId, answers, { signal } = {}) {
     },
   });
 }
-
-export function postDiagnose(sessionId, question, { signal } = {}) {
-  return request(`/v1/sessions/${encodeURIComponent(sessionId)}/diagnose`, {
-    method: 'POST',
-    signal,
-    timeoutMs: LLM_TIMEOUT_MS,
-    body: { question, include_commons_connect: false, provider: "claude" },
-  });
-}

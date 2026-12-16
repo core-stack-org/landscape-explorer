@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, Check, Loader2, MessageSquare, RefreshCw } from 'lucide-react';
 import useAnalyzeSession, { canAskQuestions } from './useAnalyzeSession';
-import { Section, PrimaryButton, GhostButton } from './analyzeUi';
+import { Section, PrimaryButton } from './analyzeUi';
 import {
   PlaceSummary, StressesSection, QuestionsSection, InterventionsSection,
   SchemesSection, AnalysisFooter,
@@ -9,7 +9,7 @@ import {
 import VillageSections from './villageSections';
 import {
   colorInk, colorMuted, colorBorder, colorTrack,
-  colorPrimary, colorPrimaryHover, colorPrimaryLight, colorBad,
+  colorPrimary, colorPrimaryHover, colorBad,
 } from '../sidebarTokens';
 
 const NOUNS = { mws: 'micro-watershed', waterbody: 'waterbody', village: 'village' };
@@ -94,20 +94,13 @@ function Failed({ error, onRetry }) {
   );
 }
 
-function Result({ kind, session, chatOpen, onOpenChat, onSubmitAnswers, onRunAgain }) {
+function Result({ kind, session, onSubmitAnswers, onRunAgain }) {
   const { analysis } = session;
 
   const changedPatternIds = useMemo(
     () => new Set((session.changed || []).map((change) => change.pattern_id)),
     [session.changed],
   );
-
-  // The patterns the last chat answer was about, so the matching stress cards
-  // stand out while the chat is open beside the panel.
-  const highlightPatternIds = useMemo(() => {
-    const lastAnswer = [...(session.turns || [])].reverse().find((turn) => turn.role === 'assistant');
-    return new Set(lastAnswer?.pattern_ids || []);
-  }, [session.turns]);
 
   // A village with no patterns has nothing to put here, and the section's empty
   // state ("answering the questions can change that") would be wrong — it has
@@ -116,16 +109,16 @@ function Result({ kind, session, chatOpen, onOpenChat, onSubmitAnswers, onRunAga
 
   return (
     <div className="space-y-3.5">
-      {/* The service only answers free-text questions about a micro-watershed. */}
+      {/* Ask CoRE Stack is held back from this release. The service only ever
+          answered free-text questions about a micro-watershed, so the notice
+          appears where the chat will return and nowhere else. */}
       {canAskQuestions(kind) && (
-        <div className="rounded-xl p-2.5 flex items-center gap-2" style={{ background: colorPrimaryLight }}>
+        <div className="rounded-xl p-2.5 flex items-center gap-2" style={{ background: colorTrack }}>
+          <MessageSquare size={14} className="flex-shrink-0" style={{ color: colorMuted }} aria-hidden="true" />
           <div className="flex-1 min-w-0">
-            <div className="text-[11px] font-semibold" style={{ color: colorInk }}>Questions about this place?</div>
-            <div className="text-[10px]" style={{ color: colorMuted }}>Answers use only this analysis.</div>
+            <div className="text-[11px] font-semibold" style={{ color: colorInk }}>Ask CoRE Stack</div>
+            <div className="text-[10px]" style={{ color: colorMuted }}>Coming soon.</div>
           </div>
-          <GhostButton onClick={onOpenChat} disabled={chatOpen} icon={MessageSquare}>
-            {chatOpen ? 'Chat open' : 'Ask CoRE Stack'}
-          </GhostButton>
         </div>
       )}
 
@@ -137,11 +130,7 @@ function Result({ kind, session, chatOpen, onOpenChat, onSubmitAnswers, onRunAga
       <VillageSections village={analysis.village} />
 
       {showStresses && (
-        <StressesSection
-          analysis={analysis}
-          changedPatternIds={changedPatternIds}
-          highlightPatternIds={highlightPatternIds}
-        />
+        <StressesSection analysis={analysis} changedPatternIds={changedPatternIds} />
       )}
       <QuestionsSection
         analysis={analysis}
@@ -157,7 +146,7 @@ function Result({ kind, session, chatOpen, onOpenChat, onSubmitAnswers, onRunAga
   );
 }
 
-export default function AnalyzePanel({ kind = 'mws', entityId, scope, chatOpen, onOpenChat }) {
+export default function AnalyzePanel({ kind = 'mws', entityId, scope }) {
   const { session, phase, start, retry, submitAnswers, reset } = useAnalyzeSession({ kind, entityId }, scope);
   const scopeReady = !!(scope?.state && scope?.district && scope?.block);
 
@@ -176,8 +165,6 @@ export default function AnalyzePanel({ kind = 'mws', entityId, scope, chatOpen, 
       <Result
         kind={kind}
         session={session}
-        chatOpen={chatOpen}
-        onOpenChat={onOpenChat}
         onSubmitAnswers={submitAnswers}
         // Dropping the session returns the panel to `idle`, which the effect
         // above immediately turns into a fresh run.
