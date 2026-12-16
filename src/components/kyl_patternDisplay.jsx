@@ -13,18 +13,14 @@ const KYLPatternDisplay = ({
     isVisualised
 }) => {
     const [showTooltip, setShowTooltip] = useState(false);
-        const [showInfoBox, setShowInfoBox] = useState(false);
+    const [showInfoBox, setShowInfoBox] = useState(false);
     const [tooltipPosition, setTooltipPosition] = useState({
         top: 0,
         left: 0
     });
 
     const signalLabels = pattern.descriptions ?? {};
-    const sigIds = pattern.triggerExp
-        ? Object.keys(signalLabels).filter((id) =>
-              new RegExp(`\\b${id}\\b`).test(pattern.triggerExp)
-          )
-        : Object.keys(signalLabels);
+    const sigIds = Object.keys(signalLabels);
     const hideTimeoutRef = useRef(null);
 
     const handleApplyClick = () => {
@@ -39,7 +35,6 @@ const KYLPatternDisplay = ({
         clearTimeout(hideTimeoutRef.current);
 
         const rect = event.currentTarget.getBoundingClientRect();
-        console.log({ rectTop: rect.top, rectBottom: rect.bottom, rectLeft: rect.left, innerHeight: window.innerHeight, innerWidth: window.innerWidth });
 
         const tooltipWidth = Math.min(360, window.innerWidth - 24);
         const estimatedHeight = 120;
@@ -66,7 +61,7 @@ const KYLPatternDisplay = ({
         }, 150);
     };
 
-    const hasTooltipContent = pattern.triggerExp || pattern.comment;
+    const hasTooltipContent = Boolean(pattern.characteristics || sigIds.length > 0 || pattern.comment);
 
     return (
         <div className="bg-white rounded-lg border border-gray-200 p-4">
@@ -105,60 +100,27 @@ const KYLPatternDisplay = ({
                     }}
                     className="rounded-lg bg-gray-800 text-white p-4 shadow-2xl"
                 >
-                    {pattern.triggerExp ? (
-                        <div>
-                            <p className="text-[11px] font-semibold mb-1">Trigger Expression</p>
-                            <p className="text-[11px] leading-relaxed break-words whitespace-pre-wrap text-gray-300">
-                                {pattern.triggerExp}
+                    <div>
+                        {pattern.characteristics && (
+                            <p className="text-[11px] leading-relaxed break-words text-gray-200">
+                                {pattern.characteristics}
                             </p>
+                        )}
+                        {sigIds.length > 0 && (
+                            <div className={pattern.characteristics ? 'mt-3 pt-3 border-t border-gray-600' : ''}>
+                                <p className="text-[11px] font-semibold mb-2">Signals</p>
+                                <ul className="list-disc pl-4 space-y-1.5">
+                                    {sigIds.map((id) => (
+                                        <li key={id} className="text-[11px] leading-snug break-words text-gray-200">
+                                            {signalLabels[id] ?? 'Description not available'}
+                                        </li>
+                                    ))}
+                                </ul>
+                            </div>
+                        )}
+                    </div>
 
-                            {sigIds.length > 0 && (
-                                <div className="mt-3 pt-3 border-t border-gray-600">
-                                    <p className="text-[11px] font-semibold mb-2">What each signal means</p>
-                                    <ul className="list-disc pl-4 space-y-1.5">
-                                        {sigIds.map((id) => (
-                                            <li key={id} className="text-[11px] leading-snug break-words text-gray-200">
-                                                {signalLabels[id] ?? 'Description not available'}
-                                            </li>
-                                        ))}
-                                    </ul>
-                                </div>
-                            )}
-                        </div>
-                    ) : (
-                        <div>
-                            {pattern.characteristics && (
-                                <p className="text-[11px] leading-relaxed break-words text-gray-200">
-                                    {pattern.characteristics}
-                                </p>
-                            )}
-                            {sigIds.length > 0 && (
-                                <div className={pattern.characteristics ? 'mt-3 pt-3 border-t border-gray-600' : ''}>
-                                    <p className="text-[11px] font-semibold mb-2">Signals</p>
-                                    <ul className="list-disc pl-4 space-y-1.5">
-                                        {sigIds.map((id) => (
-                                            <li key={id} className="text-[11px] leading-snug break-words text-gray-200">
-                                                {signalLabels[id] ?? 'Description not available'}
-                                            </li>
-                                        ))}
-                                    </ul>
-                                </div>
-                            )}
-                        </div>
-                    )}
-
-                    {/* {pattern.comment && (
-                        <div>
-                            <p className="text-[11px] font-semibold mb-1">
-                                Comment
-                            </p>
-                            <p className="text-[11px] leading-relaxed break-words whitespace-pre-wrap">
-                                {pattern.comment}
-                            </p>
-                        </div>
-                    )} */}
-
-                                        {pattern.comment && (
+                    {pattern.comment && (
                         <button
                             type="button"
                             onClick={() => { setShowTooltip(false); setShowInfoBox(true); }}
@@ -171,7 +133,7 @@ const KYLPatternDisplay = ({
                 document.body
             )}
 
-                        {showInfoBox && createPortal(
+            {showInfoBox && createPortal(
                 <div
                     onClick={() => setShowInfoBox(false)}
                     style={{ position: 'fixed', inset: 0, zIndex: 99999 }}

@@ -24,7 +24,7 @@ import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import XLSX from 'xlsx-js-style';
 import toast from 'react-hot-toast';
-import { buildIntersections, addVillageAggregates, evaluateNode } from '../components/utils/dataIndexes.js';
+import { buildIntersections } from '../components/utils/dataIndexes.js';
 import { FILTER_BY_NAME } from '../components/utils/filtersIndex.js';
 import StewardIcon from "../assets/steward_icon_final.png";
 import planIcon from "../assets/plan_icon_final.png";
@@ -2232,25 +2232,17 @@ const sheet5Count =
   const mwsUid = panelMwsUid(selectedMwsIds, mapHits.mws?.uid);
 
   const appliedStressPatterns = React.useMemo(() => {
-  if (mwsUid == null || !mwsIndex?.byId || !villageIndex?.byId) {
-    return [];
-  }
+    if (mwsUid == null) {
+      return [];
+    }
 
-  const enrichedMwsIndex = addVillageAggregates(mwsIndex, villageIndex);
-
-  const clickedMwsRecord = Array.from(enrichedMwsIndex.byId.entries())
-    .find(([id]) => String(id) === String(mwsUid))?.[1];
-
-  if (!clickedMwsRecord) return [];
-
-  return (getFormattedSelectedPatterns?.() || []).filter(
-    (pattern) =>
-      pattern.level === 0 &&
-      (Array.isArray(pattern.mws_ids)
-        ? pattern.mws_ids.some((id) => String(id) === String(mapHits.mws.uid))
-        : (pattern.root && evaluateNode(clickedMwsRecord, pattern.root)))
-  );
-}, [mwsUid, mwsIndex, villageIndex, getFormattedSelectedPatterns]);
+    return (getFormattedSelectedPatterns?.() || []).filter(
+      (pattern) =>
+        pattern.level === 0 &&
+        Array.isArray(pattern.mws_ids) &&
+        pattern.mws_ids.some((id) => String(id) === String(mwsUid))
+    );
+  }, [mwsUid, getFormattedSelectedPatterns]);
 
   const mwsRecord = mwsUid != null ? dataJson?.find((item) => String(item.mws_id) === String(mwsUid)) ?? null : null;
 
