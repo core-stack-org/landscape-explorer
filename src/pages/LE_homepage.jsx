@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from "react";
-import { useNavigate } from "react-router";
+import React, { useEffect, useRef } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import { useRecoilState } from "recoil";
 import {
   stateDataAtom,
@@ -18,9 +18,18 @@ import {
 } from "../services/analytics";
 import Footer from "../components/footer.jsx";
 import LandingNavbar from "../components/landing_navbar.jsx";
+import {
+  ROUTES,
+  buildExploreDataUrl,
+  buildKylDashboardUrl,
+  parseAdminScopeParams,
+  resolveAdminHierarchy,
+} from "../deepLinks";
 
 export default function KYLHomePage() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const hydratedFromUrlRef = useRef(false);
 
   const [statesData, setStatesData] = useRecoilState(stateDataAtom);
   const [state, setState] = useRecoilState(stateAtom);
@@ -31,14 +40,43 @@ export default function KYLHomePage() {
     initializeAnalytics();
     trackPageView("/kyl_home");
 
+    const urlScope = parseAdminScopeParams(location.search);
+    const hasUrlTehsil = Boolean(urlScope.tehsil || urlScope.blockId);
+
     const fetchStates = async () => {
       const data = await getStates();
       setStatesData(data);
     };
 
     fetchStates();
-    setBlock(null);
+    if (!hasUrlTehsil) {
+      setBlock(null);
+    }
   }, []);
+
+  useEffect(() => {
+    if (hydratedFromUrlRef.current || !Array.isArray(statesData) || statesData.length === 0) {
+      return;
+    }
+    const urlScope = parseAdminScopeParams(location.search);
+    const hasAnyUrlScope = Boolean(
+      urlScope.state ||
+        urlScope.district ||
+        urlScope.tehsil ||
+        urlScope.stateId ||
+        urlScope.districtId ||
+        urlScope.blockId
+    );
+    if (!hasAnyUrlScope) {
+      hydratedFromUrlRef.current = true;
+      return;
+    }
+    const resolved = resolveAdminHierarchy(statesData, urlScope);
+    if (resolved.state) setState(resolved.state);
+    if (resolved.district) setDistrict(resolved.district);
+    if (resolved.block) setBlock(resolved.block);
+    hydratedFromUrlRef.current = true;
+  }, [location.search, setBlock, setDistrict, setState, statesData]);
 
   const handleItemSelect = (setter, value) => {
     if (setter === setState) {
@@ -57,13 +95,20 @@ export default function KYLHomePage() {
   };
 
   const handleNavigate = (path, buttonName) => {
-    if(buttonName === "Jaltol App"){
+    if (buttonName === "Jaltol App") {
       window.open(path, "_blank", "noopener,noreferrer");
+      return;
     }
-    else{
-      trackEvent("Navigation", "button_click", buttonName);
-      navigate(path);
+    trackEvent("Navigation", "button_click", buttonName);
+    if (path === ROUTES.KYL_DASHBOARD) {
+      navigate(buildKylDashboardUrl({ state, district, block }));
+      return;
     }
+    if (path === ROUTES.EXPLORE_DATA) {
+      navigate(buildExploreDataUrl({ state, district, block }));
+      return;
+    }
+    navigate(path);
   };
 
   return (
