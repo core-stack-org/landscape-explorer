@@ -390,10 +390,43 @@ const KYLRightSidebar = ({
   const manualSelectionDetails = React.useMemo(() => {
     if (!manualSelectedMWS?.length || !dataJson?.length) return [];
 
+    const mwsById = new Map(dataJson.map((item) => [String(item.mws_id), item]));
+    const villageById = new Map();
+    if (Array.isArray(villageJson)) {
+      for (const v of villageJson) {
+        if (v?.village_id != null) {
+          villageById.set(
+            String(v.village_id),
+            v.village_name || v.vill_name || v.name || ""
+          );
+        }
+      }
+    }
+
+    let boundaryNameById = null;
+    const getBoundaryName = (villageId) => {
+      if (boundaryNameById === null) {
+        boundaryNameById = new Map();
+        if (boundaryLayerRef?.current) {
+          try {
+            for (const feat of boundaryLayerRef.current.getSource().getFeatures()) {
+              const p = feat.getProperties();
+              const id = p.vill_ID ?? p.village_id;
+              if (id != null) {
+                boundaryNameById.set(
+                  String(id),
+                  p.vill_name || p.village_name || p.name || ""
+                );
+              }
+            }
+          } catch (_) {}
+        }
+      }
+      return boundaryNameById.get(villageId) || "";
+    };
+
     return manualSelectedMWS.map((mwsId) => {
-      const mwsRecord = dataJson.find(
-        (item) => String(item.mws_id) === String(mwsId)
-      );
+      const mwsRecord = mwsById.get(String(mwsId));
 
       if (!mwsRecord) {
         return {
@@ -403,49 +436,19 @@ const KYLRightSidebar = ({
         };
       }
 
-  const villages = (mwsRecord.mws_intersect_villages || []).map((villageId) => {
-    let villageName = "";
+      const villages = (mwsRecord.mws_intersect_villages || []).map((villageId) => {
+        const vid = String(villageId);
+        const villageName =
+          villageById.get(vid) ||
+          villageNameIndex?.get?.(vid) ||
+          getBoundaryName(vid) ||
+          "Unknown";
 
-    // Try villageJson
-    const village = villageJson.find(
-      (v) => String(v.village_id) === String(villageId)
-    );
-
-    if (village) {
-      villageName =
-        village.village_name ||
-        village.vill_name ||
-        village.name ||
-        "";
-    }
-
-    // Fallback to boundary layer
-    if (!villageName && boundaryLayerRef?.current) {
-      try {
-        const feature = boundaryLayerRef.current
-          .getSource()
-          .getFeatures()
-          .find((feat) => {
-            const p = feat.getProperties();
-            return String(p.vill_ID ?? p.village_id) === String(villageId);
-          });
-
-        if (feature) {
-          const p = feature.getProperties();
-          villageName =
-            p.vill_name ||
-            p.village_name ||
-            p.name ||
-            "";
-        }
-      } catch (_) {}
-    }
-
-    return {
-      villageId: String(villageId),
-      villageName: villageName || "Unknown",
-    };
-  });
+        return {
+          villageId: vid,
+          villageName,
+        };
+      });
 
       const waterbodies = (mwsRecord.mws_intersect_swb || []).map((swb) => ({
         swbId: String(swb?.swbId ?? swb?.id ?? swb),
@@ -458,7 +461,7 @@ const KYLRightSidebar = ({
         waterbodies,
       };
     });
-  }, [manualSelectedMWS, dataJson, villageJson]);
+  }, [manualSelectedMWS, dataJson, villageJson, villageNameIndex]);
 
   const mwsVillageIntersections = React.useMemo(
     () => buildIntersections(allSelectedMWSIds, mwsIndex, villageNameIndex),
@@ -1494,7 +1497,7 @@ const PLAN_ICON_DEFAULT = (status = "in_progress") => [
         const sheet1Data = mwsData.map(item => {
           const row = { "MICRO-WATERSHED ID": item.name };
           if (dataJson && Array.isArray(dataJson)) {
-            const mRecord = dataJson.find(m => String(m.mws_id) === String(item.name));
+            const mRecord = dataJson?.find(m => String(m.mws_id) === String(item.name));
             if (mRecord) {
               mwsFilters.forEach(f => {
                 let val = mRecord[f.name];
@@ -1514,7 +1517,7 @@ const PLAN_ICON_DEFAULT = (status = "in_progress") => [
         const sheet2Data = villageData.map(item => {
           const row = { "VILLAGE ID": item.villageId, "VILLAGE NAME": item.villageName };
           if (villageJson && Array.isArray(villageJson)) {
-            const vRecord = villageJson.find(v => String(v.village_id || v.vill_ID) === String(item.villageId));
+            const vRecord = villageJson?.find(v => String(v.village_id || v.vill_ID) === String(item.villageId));
             if (vRecord) {
               villageFilters.forEach(f => {
                 let val = vRecord[f.name];

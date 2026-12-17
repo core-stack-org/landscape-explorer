@@ -19,7 +19,7 @@ import DashboardBasemap from "./dashboard_basemap.jsx";
 import { useGlobalWaterData } from "../store/useGlobalWaterData";
 import { getWaterbodyData } from "../actions/getWaterbodyData";
 import {getRainfallByYear,calculateImpactYear,normalizeYear} from "../components/utils/impactYear.js";
-import { waterGeoDataAtom, waterMwsDataAtom, zoiFeaturesAtom,selectedWaterbodyForTehsilAtom,tehsilZoiFeaturesAtom,tehsilDroughtDataAtom } from "../store/locationStore.jsx";
+import { waterGeoDataAtom, waterMwsDataAtom, zoiFeaturesAtom, selectedWaterbodyForTehsilAtom, matchedMwsFeaturesAtom, tehsilZoiFeaturesAtom, tehsilDroughtDataAtom } from "../store/locationStore.jsx";
 import * as XLSX from "xlsx";
 import { saveAs } from "file-saver";
 import DownloadIcon from "@mui/icons-material/Download";
@@ -42,7 +42,7 @@ const WaterProjectDashboard = () => {
   const [organization, setOrganization] = useState(null);
   const [loadingData, setLoadingData] = useState(true);
   const [tehsilGeoData, setTehsilGeoData] = useState(null);
-  const [mwsFromLocalStorage, setMwsFromLocalStorage] = useState(null);
+  const [matchedMwsFeatures, setMatchedMwsFeatures] = useRecoilState(matchedMwsFeaturesAtom);
   const [extractedSeasonalYears, setExtractedSeasonalYears] = useState([]);
   const [timeoutReached, setTimeoutReached] = useState(false);
   const [selectedWaterbodyForTehsil, setSelectedWaterbodyForTehsil] = useRecoilState(selectedWaterbodyForTehsilAtom);
@@ -90,22 +90,6 @@ const WaterProjectDashboard = () => {
     setInfoAnchor(null);
   };
 
-  useEffect(() => {
-    const stored = localStorage.getItem("selectedWaterbody");
-    if (stored) {
-      const parsed = JSON.parse(stored);
-      setSelectedWaterbodyForTehsil(parsed);
-    }
-  }, []);
-
-  useEffect(() => {
-    const raw = localStorage.getItem("matched_mws_features");
-    if (!raw) return;
-    const parsed = JSON.parse(raw);
-    setMwsFromLocalStorage(
-      Array.isArray(parsed) ? parsed : [parsed]
-    );  }, []);
-
     useEffect(() => {
       if (typeParam === "tehsil") {
         setShowMap(true);
@@ -128,13 +112,11 @@ const WaterProjectDashboard = () => {
     
         if (result?.waterbody?.geojson) {
           setSelectedWaterbodyForTehsil(result.waterbody.geojson);
-          localStorage.setItem("selectedWaterbody", JSON.stringify(result.waterbody.geojson));
         }
     
         if (Array.isArray(result?.mws) && result.mws.length) {
           const allGeo = result.mws.map(o => o.geojson);
-          setMwsFromLocalStorage(allGeo);
-          localStorage.setItem("matched_mws_features", JSON.stringify(allGeo));
+          setMatchedMwsFeatures(allGeo);
         }
         setTehsilPageLoading(false);
       };
@@ -148,23 +130,20 @@ const WaterProjectDashboard = () => {
     ]);
 
     useEffect(() => {
-      localStorage.removeItem("selectedWaterbody");
-      localStorage.removeItem("matched_mws_features");
-    
       setSelectedWaterbodyForTehsil(null);
-      setMwsFromLocalStorage(null);
+      setMatchedMwsFeatures(null);
     }, [waterbodyParam]);
     
   const matchedMwsOlFeatures = useMemo(() => {
-    if (!mwsFromLocalStorage?.length) return [];
+    if (!matchedMwsFeatures?.length) return [];
     const reader = new GeoJSON();
-    return mwsFromLocalStorage.map(f =>
+    return matchedMwsFeatures.map(f =>
       reader.readFeature(f, {
         dataProjection: "EPSG:4326",
         featureProjection: "EPSG:4326",
       })
     );
-  }, [mwsFromLocalStorage]);
+  }, [matchedMwsFeatures]);
   
   
   useEffect(() => {
