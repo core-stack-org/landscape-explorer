@@ -1,0 +1,176 @@
+import { useEffect, useMemo, useState } from 'react';
+import { AlertTriangle, Check, Loader2, MessageSquare, RefreshCw } from 'lucide-react';
+import useAnalyzeSession, { canAskQuestions } from './useAnalyzeSession';
+import { Section, PrimaryButton } from './analyzeUi';
+import {
+  PlaceSummary, StressesSection, QuestionsSection, InterventionsSection,
+  SchemesSection, AnalysisFooter,
+} from './analyzeSections';
+import VillageSections from './villageSections';
+import {
+  colorInk, colorMuted, colorBorder, colorTrack,
+  colorPrimary, colorPrimaryHover, colorBad,
+} from '../sidebarTokens';
+
+const NOUNS = { mws: 'micro-watershed', waterbody: 'waterbody', village: 'village' };
+
+// The only thing that can stop the analysis running by itself: without a tehsil
+// there is nothing to ask the service about.
+function NeedsScope({ kind }) {
+  return (
+    <Section title="Analyze">
+      <p className="text-[11px]" style={{ color: colorInk, lineHeight: 1.55 }}>
+        Pick a state, district and tehsil first — the rules are run over this {NOUNS[kind]}'s block.
+      </p>
+    </Section>
+  );
+}
+
+function Running({ kind, phase, startedAt }) {
+  const [elapsed, setElapsed] = useState(0);
+
+  useEffect(() => {
+    const tick = () => setElapsed(Math.round((Date.now() - (startedAt || Date.now())) / 1000));
+    tick();
+    const timer = setInterval(tick, 1000);
+    return () => clearInterval(timer);
+  }, [startedAt]);
+
+  const steps = [
+    { key: 'checking', label: 'Reaching the analysis service' },
+    { key: 'creating', label: `Running the rules for this ${NOUNS[kind]}` },
+    { key: 'preparing', label: "Preparing this block's data" },
+  ];
+  const activeIndex = steps.findIndex((step) => step.key === phase);
+
+  return (
+    <Section title="Analyzing">
+      <div className="space-y-2.5">
+        {steps.map((step, index) => {
+          const done = index < activeIndex;
+          const active = index === activeIndex;
+          return (
+            <div key={step.key} className="flex items-start gap-2.5">
+              <span className="flex-shrink-0 mt-0.5">
+                {done && <Check size={14} style={{ color: colorPrimary }} aria-hidden="true" />}
+                {active && <Loader2 size={14} className="animate-spin" style={{ color: colorPrimaryHover }} aria-hidden="true" />}
+                {!done && !active && (
+                  <span className="block w-3.5 h-3.5 rounded-full" style={{ border: `1.5px solid ${colorBorder}` }} aria-hidden="true" />
+                )}
+              </span>
+              <span
+                className="text-[11px]"
+                style={{ color: active ? colorInk : colorMuted, fontWeight: active ? 600 : 400 }}
+              >
+                {step.label}
+              </span>
+            </div>
+          );
+        })}
+      </div>
+
+      <div className="mt-3 rounded-lg p-2.5" style={{ background: colorTrack }}>
+        <p className="text-[10px]" style={{ color: colorMuted }}>
+          {elapsed}s elapsed. The first analysis in a block has to download its data, which can take a few minutes.
+          You can keep using the map — this keeps running.
+        </p>
+      </div>
+    </Section>
+  );
+}
+
+function Failed({ error, onRetry }) {
+  return (
+    <Section title="Analyze">
+      <div className="flex items-start gap-2 rounded-lg p-2.5 mb-3" style={{ background: '#FEE2E2' }}>
+        <AlertTriangle size={14} className="flex-shrink-0 mt-0.5" style={{ color: colorBad }} aria-hidden="true" />
+        <p className="text-[11px]" style={{ color: colorBad }}>{error || 'The analysis could not be run.'}</p>
+      </div>
+      <p className="text-[10px] mb-3" style={{ color: colorMuted }}>
+        A failed download is retried only after about five minutes, so if this happens again, try once more in a few minutes.
+      </p>
+      <PrimaryButton onClick={onRetry} icon={RefreshCw}>Try again</PrimaryButton>
+    </Section>
+  );
+}
+
+function Result({ kind, session, onSubmitAnswers, onRunAgain }) {
+  const { analysis } = session;
+
+  const changedPatternIds = useMemo(
+    () => new Set((session.changed || []).map((change) => change.pattern_id)),
+    [session.changed],
+  );
+
+  // A village with no patterns has nothing to put here, and the section's empty
+  // state ("answering the questions can change that") would be wrong — it has
+  // no questions either.
+  const showStresses = (analysis.patterns || []).length > 0 || !analysis.village;
+
+  return (
+    <div className="space-y-3.5">
+      {/* Ask CoRE Stack is held back from this release. The service only ever
+          answered free-text questions about a micro-watershed, so the notice
+          appears where the chat will return and nowhere else. */}
+      {canAskQuestions(kind) && (
+        <div className="rounded-xl p-2.5 flex items-center gap-2" style={{ background: colorTrack }}>
+          <MessageSquare size={14} className="flex-shrink-0" style={{ color: colorMuted }} aria-hidden="true" />
+          <div className="flex-1 min-w-0">
+            <div className="text-[11px] font-semibold" style={{ color: colorInk }}>Ask CoRE Stack</div>
+            <div className="text-[10px]" style={{ color: colorMuted }}>Coming soon.</div>
+          </div>
+        </div>
+      )}
+
+      <PlaceSummary analysis={analysis} />
+
+      {/* A village reports no patterns of its own: its stresses come from the
+          micro-watersheds it spans, and the rest of its analysis is Mission
+          Antyodaya's development data. */}
+      <VillageSections village={analysis.village} />
+
+      {showStresses && (
+        <StressesSection analysis={analysis} changedPatternIds={changedPatternIds} />
+      )}
+      <QuestionsSection
+        analysis={analysis}
+        changed={session.changed}
+        pending={session.followUpPending}
+        error={session.followUpError}
+        onSubmit={onSubmitAnswers}
+      />
+      <InterventionsSection analysis={analysis} />
+      <SchemesSection analysis={analysis} />
+      <AnalysisFooter analysis={analysis} onRunAgain={onRunAgain} />
+    </div>
+  );
+}
+
+export default function AnalyzePanel({ kind = 'mws', entityId, scope }) {
+  const { session, phase, start, retry, submitAnswers, reset } = useAnalyzeSession({ kind, entityId }, scope);
+  const scopeReady = !!(scope?.state && scope?.district && scope?.block);
+
+  // Opening the Analyze view is the request: there is no button to press. Only
+  // `idle` starts a run, so a finished or failed one is never restarted behind
+  // the user's back, and `start` guards against a second run for the same
+  // entity before its first await.
+  useEffect(() => {
+    if (phase === 'idle' && scopeReady) start();
+  }, [phase, scopeReady, start]);
+
+  if (phase === 'idle') return scopeReady ? <Running kind={kind} phase="checking" /> : <NeedsScope kind={kind} />;
+  if (phase === 'failed') return <Failed error={session.error} onRetry={retry} />;
+  if (phase === 'ready' && session.analysis) {
+    return (
+      <Result
+        kind={kind}
+        session={session}
+        onSubmitAnswers={submitAnswers}
+        // Dropping the session returns the panel to `idle`, which the effect
+        // above immediately turns into a fresh run.
+        onRunAgain={reset}
+      />
+    );
+  }
+  return <Running kind={kind} phase={phase} startedAt={session?.startedAt} />;
+}

@@ -122,6 +122,20 @@ export function applyClickToHits(prev, hits) {
   };
 }
 
+// Which MWS the sidebar panel is about.
+//
+// `mapHits.mws` is the last MWS *clicked*, which is not the same thing: a click
+// on an already-selected MWS deselects it, and the hit still names it. So after
+// selecting x then y and clicking x again to drop it, the hit says x while the
+// selection — and the map highlight — is y. Whenever exactly one MWS is
+// selected that one is the panel's subject; with none or several, there is no
+// single place to show and the raw hit is as good an answer as any.
+export function panelMwsUid(selectedMwsIds, hitUid) {
+  const selected = selectedMwsIds || [];
+  if (selected.length === 1) return selected[0];
+  return hitUid ?? null;
+}
+
 // Mount once where the map exists. Writes mapHitsAtom on every click.
 //
 // Deliberately 'click', not 'singleclick': kyl_dashboard's own MWS/waterbody

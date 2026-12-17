@@ -1,21 +1,16 @@
 import { FILTER_BY_NAME, ALL_FILTERS } from './filtersIndex';
-import { PATTERN_BY_NAME } from './patternsIndex';
 
 // Backend sentinel values meaning "no data" — excluded from range matching.
 const MISSING_VALUE_SENTINELS = new Set([-1, -9999]);
 
-function collectIndexedFields(source, patternLevel) {
+function collectIndexedFields(source) {
   const fields = new Set();
   for (const f of ALL_FILTERS) if (f.source === source) fields.add(f.name);
-  for (const p of PATTERN_BY_NAME.values()) {
-    if (p.level !== patternLevel) continue;
-    for (const c of p.conditions) fields.add(c.key);
-  }
   return fields;
 }
 
-const MWS_INDEXED_FIELDS = collectIndexedFields('mws', 0);
-const VILLAGE_INDEXED_FIELDS = collectIndexedFields('village', 1);
+const MWS_INDEXED_FIELDS = collectIndexedFields('mws');
+const VILLAGE_INDEXED_FIELDS = collectIndexedFields('village');
 
 // At this dataset size (hundreds to ~1600 records), a plain scan per range
 // filter is sub-millisecond — no benefit from pre-sorting. Only exact-match
@@ -45,7 +40,8 @@ function buildFieldIndexes(records, idField, fields) {
 }
 
 export function buildMWSIndex(dataJson) {
-  const { byId, fieldIndex } = buildFieldIndexes(dataJson, 'mws_id', MWS_INDEXED_FIELDS);
+  const records = dataJson || [];
+  const { byId, fieldIndex } = buildFieldIndexes(records, 'mws_id', MWS_INDEXED_FIELDS);
 
   const mwsToVillages = new Map();
   const mwsToSWB = new Map();
@@ -62,8 +58,13 @@ export function buildMWSIndex(dataJson) {
   return { byId, fieldIndex, mwsToVillages, mwsToSWB };
 }
 
+// export function buildVillageIndex(villageJson) {
+//   return buildFieldIndexes(villageJson, 'village_id', VILLAGE_INDEXED_FIELDS);
+// }
+
 export function buildVillageIndex(villageJson) {
-  return buildFieldIndexes(villageJson, 'village_id', VILLAGE_INDEXED_FIELDS);
+  const records = villageJson || [];
+  return buildFieldIndexes(records, 'village_id', VILLAGE_INDEXED_FIELDS);
 }
 
 function inRange(record, field, lower, upper) {
@@ -98,29 +99,24 @@ function matchFilters(selections, index) {
   return result;
 }
 
-function conditionMatches(record, condition) {
-  if (condition.type === 2) return inRange(record, condition.key, condition.value.lower, condition.value.upper);
-  if (condition.type === 1) return String(record[condition.key]) === String(condition.value);
-  if (condition.type === 3) return String(record[condition.key]) !== String(condition.value);
-  return false;
-}
-
-// OR across a pattern's own conditions, AND across selected patterns —
-// confirmed intentional (screening heuristic: "any condition true enough
-// to flag this MWS/village").
-function matchPatterns(selections, byId) {
+function matchPatterns(selections, scoreSink) {
   let result = null;
   for (const pattern of Object.values(selections || {})) {
-    if (!pattern) continue;
+    if (!pattern || !Array.isArray(pattern.mws_ids)) continue;
 
-    const matched = new Set();
-    for (const [id, record] of byId) {
-      const isMatch = pattern.logic === 'AND'
-        ? pattern.conditions.every((c) => conditionMatches(record, c))
-        : pattern.conditions.some((c) => conditionMatches(record, c));
-      if (isMatch) matched.add(id);
+    // SEFT /v1/sessions patterns provide pre-computed mws_ids (and intensities) directly.
+    const matched = new Set(pattern.mws_ids);
+    if (scoreSink && pattern.mws_intensities) {
+      const patternScores = new Map();
+      for (const [id, intensity] of Object.entries(pattern.mws_intensities)) {
+        if (intensity != null) {
+          patternScores.set(String(id), { id: String(id), score: intensity, max: 100 });
+        }
+      }
+      if (patternScores.size > 0) {
+        scoreSink.set(pattern.name, patternScores);
+      }
     }
-
     result = result === null ? matched : new Set([...result].filter((id) => matched.has(id)));
   }
   return result;
@@ -131,6 +127,7 @@ export function deriveSelection({ filterSelections, patternSelections, manualSel
     const villageIdList = new Set();
     const selectedWaterbodyIds = new Set();
     for (const mwsId of manualSelectedMWS) {
+      console.log(mwsIndex.byId.values().next().value);
       (mwsIndex.mwsToVillages.get(mwsId) || []).forEach((v) => villageIdList.add(v));
       (mwsIndex.mwsToSWB.get(mwsId) || []).forEach((swb) => selectedWaterbodyIds.add(swb.swbId));
     }
@@ -138,7 +135,8 @@ export function deriveSelection({ filterSelections, patternSelections, manualSel
   }
 
   const mwsFilterResult = matchFilters(filterSelections.selectedMWSValues, mwsIndex);
-  const mwsPatternResult = matchPatterns(patternSelections.selectedMWSPatterns, mwsIndex.byId);
+  const patternScores = new Map();
+  const mwsPatternResult = matchPatterns(patternSelections.selectedMWSPatterns, patternScores);
   const hasMwsSelection = mwsFilterResult !== null || mwsPatternResult !== null;
 
   const selectedMWSSet = !hasMwsSelection
@@ -159,7 +157,7 @@ export function deriveSelection({ filterSelections, patternSelections, manualSel
   }
 
   const villageFilterResult = matchFilters(filterSelections.selectedVillageValues, villageIndex);
-  const villagePatternResult = matchPatterns(patternSelections.selectedVillagePatterns, villageIndex.byId);
+  const villagePatternResult = matchPatterns(patternSelections.selectedVillagePatterns);
   const hasVillageSelection = villageFilterResult !== null || villagePatternResult !== null;
 
   let villageIdList;
@@ -185,7 +183,7 @@ export function deriveSelection({ filterSelections, patternSelections, manualSel
     }
   }
 
-  return { selectedMWS, villageIdList, selectedWaterbodyIds };
+  return { selectedMWS, villageIdList, selectedWaterbodyIds ,patternScores};
 }
 
 // Village names live in three places depending on data availability:

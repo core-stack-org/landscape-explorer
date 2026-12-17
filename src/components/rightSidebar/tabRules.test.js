@@ -2,7 +2,8 @@ import { deriveTabs, shouldShowTabStrip, nextActiveTab, missingLayerTypes, hasAn
 
 describe('deriveTabs', () => {
   it('keeps the fixed order regardless of object key order', () => {
-    expect(deriveTabs({ waterbody: {}, mws: {}, farm: {} })).toEqual(['mws', 'farm', 'waterbody']);
+    // village rides along with mws: it is shown whenever one is selected.
+    expect(deriveTabs({ waterbody: {}, mws: {}, farm: {} })).toEqual(['mws', 'village', 'farm', 'waterbody']);
   });
   it('ignores null hits', () => {
     expect(deriveTabs({ mws: null, farm: null })).toEqual([]);
@@ -42,7 +43,7 @@ describe('nextActiveTab', () => {
 
 describe('missingLayerTypes', () => {
   it('lists only off layers that have no hit', () => {
-    expect(missingLayerTypes(['mws'], { farm: false, waterbody: true })).toEqual(['farm']);
+    expect(missingLayerTypes(['mws'], { village: true, farm: false, waterbody: true })).toEqual(['farm']);
   });
 });
 

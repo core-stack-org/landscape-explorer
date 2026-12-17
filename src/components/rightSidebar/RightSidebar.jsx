@@ -22,17 +22,22 @@ export default function RightSidebar({
   mws,
   village,
   villageList,
+  waterbodyPanel,
   farm,
   ctx,
 }) {
   const anyHit = hasAnyHit(hits);
   if (!anyHit) return <div className="flex flex-col gap-2">{scope}</div>;
 
-  const mwsUid = hits.mws?.uid;
+  // Which MWS the panel is about is resolved by the parent (panelMwsUid): it
+  // is not always the last one clicked, because clicking an already-selected
+  // MWS deselects it while still registering as a hit on it. The raw hit is
+  // only a fallback for callers that do not pass one.
+  const mwsUid = mws?.uid ?? hits.mws?.uid;
   const placeName = mwsUid ? `Micro-watershed ${mwsUid}` : 'Selected location';
 
   const renderBody = (type) => {
-    if (type === 'mws' && hits.mws) return <MwsTab {...mws} uid={hits.mws.uid} />;
+    if (type === 'mws' && hits.mws) return <MwsTab {...mws} uid={mwsUid} />;
     if (type === 'village') {
       if (hits.village) return <VillageTab {...village} />;
       return <VillageListPanel {...villageList} />;
@@ -49,7 +54,12 @@ export default function RightSidebar({
     }
     if (type === 'waterbody' && hits.waterbody) {
       const wb = hits.waterbody;
-      return <WaterbodyTab waterbody={{ id: wb.id, properties: wb.properties, dashboardUrl: ctx.waterbodyUrl?.(wb.id) }} />;
+      return (
+        <WaterbodyTab
+          {...waterbodyPanel}
+          waterbody={{ id: wb.id, properties: wb.properties, dashboardUrl: ctx.waterbodyUrl?.(wb.id) }}
+        />
+      );
     }
     return null;
   };
