@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useMemo } from "react";
-import { useRecoilState, useRecoilValue } from "recoil";
+import { useRecoilState, useRecoilValue, useSetRecoilState } from "recoil";
 import {
   stateDataAtom,
   stateAtom,
@@ -8,7 +8,8 @@ import {
   filterSelectionsAtom,
   yearAtom,
   dataJsonAtom,
-  selectedWaterbodyForTehsilAtom
+  selectedWaterbodyForTehsilAtom,
+  matchedMwsFeaturesAtom
 } from "../store/locationStore.jsx";
 
 //* OpenLayers imports
@@ -189,6 +190,7 @@ const KYLDashboardPage = () => {
   const waterbodyClickedRef = useRef(false);
 
   const [selectedWaterbodyForTehsil, setSelectedWaterbodyForTehsil] = useRecoilState(selectedWaterbodyForTehsilAtom);
+  const setMatchedMwsFeatures = useSetRecoilState(matchedMwsFeaturesAtom);
   const [showWB, setShowWB] = useState(false);
   const [showConnectivity, setShowConnectivity] = useState(false);
   const [showFarmBoundaries, setShowFarmBoundaries] = useState(false);
@@ -1107,16 +1109,15 @@ const KYLDashboardPage = () => {
   const applyPatternScoreColor = (patternName) => {
     if (!mwsLayerRef.current) return;
     const scores = patternScores?.get(patternName);
-    if (!scores) return;
 
     const source = mwsLayerRef.current.getSource();
     source.getFeatures().forEach((feature) => {
       const uid = feature.get("uid")?.toString().trim();
-      const entry = scores.get(uid);
+      const entry = scores?.get(uid);
       const norm =
         entry && entry.score != null && entry.max
           ? Math.round((entry.score / entry.max) * 255)
-          : -1;
+          : 0;
       feature.set("scoreNorm", norm, true);
     });
 
@@ -1141,7 +1142,6 @@ const KYLDashboardPage = () => {
         "interpolate",
         ["linear"],
         ["get", "scoreNorm"],
-        -1, [85, 152, 229, 0.08],
         0, [34, 197, 94, 0.55],
         128, [251, 191, 36, 0.55],
         255, [239, 68, 68, 0.55],
@@ -1713,13 +1713,6 @@ const KYLDashboardPage = () => {
 
       setDataJsonError(null);
       setDataJson(result);
-
-      if (process.env.NODE_ENV === "development") {
-        localStorage.setItem(
-          "actualMWSData",
-          JSON.stringify(result)
-        );
-      }
 
       window.actualMWSData = result;
 
@@ -2499,45 +2492,47 @@ const KYLDashboardPage = () => {
       if (!wb_id) return;
 
       const geojson = new GeoJSON();
+      const wbGeometry = geojson.writeGeometryObject(wbFeature.getGeometry(), { featureProjection: MAP_PROJECTION });
       const fullFeature = {
         type: "Feature",
         properties: props,
-        geometry: geojson.writeGeometryObject(wbFeature.getGeometry(), { featureProjection: MAP_PROJECTION }),
+        geometry: wbGeometry,
       };
 
       setSelectedWaterbodyForTehsil(fullFeature);
-      localStorage.setItem("selectedWaterbody", JSON.stringify(fullFeature));
 
       setSelectedWaterbodyProfile({
         id: wb_id,
         dashboardUrl: `/rwb?type=tehsil&state=${state.label}&district=${district.label}&block=${block.label}&waterbody=${wb_id}`,
         properties: props,
-        geometry: geojson.writeGeometryObject(wbFeature.getGeometry(), { featureProjection: MAP_PROJECTION }),
+        geometry: wbGeometry,
       });
 
       let matchedMws = [];
       if (mwsLayerRef.current && wbFeature) {
         const raw = props.MWS_UID || props.mws_uid;
         if (raw) {
-          const uidList = raw.split("_").reduce((acc, val, idx, arr) => {
-            if (idx % 2 === 0 && arr[idx + 1]) acc.push(`${val}_${arr[idx + 1]}`);
-            return acc;
-          }, []);
+          const uidSet = new Set();
+          const parts = raw.split("_");
+          for (let idx = 0; idx + 1 < parts.length; idx += 2) {
+            uidSet.add(`${parts[idx]}_${parts[idx + 1]}`);
+          }
 
-          const allMws = mwsLayerRef.current.getSource().getFeatures();
-          matchedMws = allMws.filter((f) => uidList.includes(f.get("uid")?.toString().trim()));
+          if (uidSet.size > 0) {
+            const allMws = mwsLayerRef.current.getSource().getFeatures();
+            matchedMws = allMws.filter((f) => uidSet.has(f.get("uid")?.toString().trim()));
+          }
         }
       }
 
       if (matchedMws.length > 0) {
-        const geojsonWriter = new GeoJSON();
-        localStorage.setItem(
-          "matched_mws_features",
-          JSON.stringify(matchedMws.map((m) =>
-            geojsonWriter.writeFeatureObject(m, { dataProjection: "EPSG:4326", featureProjection: MAP_PROJECTION })
-          ))
+        setMatchedMwsFeatures(
+          matchedMws.map((m) =>
+            geojson.writeFeatureObject(m, { dataProjection: "EPSG:4326", featureProjection: MAP_PROJECTION })
+          )
         );
       } else {
+        setMatchedMwsFeatures(null);
         console.warn("⚠️ No matching MWS found for clicked WB");
       }
     };
@@ -2550,19 +2545,17 @@ const KYLDashboardPage = () => {
   const updateSelectedMWSStyle = (selectedIds) => {
     if (!mwsLayerRef.current) return;
 
+    const selectedSet = new Set(selectedIds);
     const features = mwsLayerRef.current.getSource().getFeatures();
 
     features.forEach((feature) => {
-      const uid = feature.get("uid");
-      feature.set(
-        "isSelected",
-        selectedIds.includes(uid) ? 1 : 0,
-        true
-      );
+      const next = selectedSet.has(feature.get("uid")) ? 1 : 0;
+      if (feature.get("isSelected") !== next) {
+        feature.set("isSelected", next, true);
+      }
     });
 
     mwsLayerRef.current.getSource().changed();
-    // applyDefaultMWSStyle();
   };
 
   useEffect(() => {
@@ -2635,8 +2628,8 @@ const KYLDashboardPage = () => {
     }
     setShowWB(false);
     setSelectedWaterbodyProfile(null);
-    localStorage.removeItem("selectedWaterbody");
-    localStorage.removeItem("matched_mws_feature");
+    setSelectedWaterbodyForTehsil(null);
+    setMatchedMwsFeatures(null);
   }, [state, district, block]);
 
   useEffect(() => {
