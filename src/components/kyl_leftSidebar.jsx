@@ -570,13 +570,6 @@ const KYLLeftSidebar = ({
         }`}
       >
 
-      <div
-        ref={scrollContainerRef}
-        className={`flex-1 overflow-y-auto overflow-x-hidden min-h-0 p-2.5 custom-scrollbar ${
-          activeTab === 'Filters' ? 'bg-[#F7F7FA]' : ''
-        }`}
-      >
-
         {showCategoryList && (
           <div className={activeTab === 'Filters' ? 'space-y-2.5' : 'space-y-6'}>
 
