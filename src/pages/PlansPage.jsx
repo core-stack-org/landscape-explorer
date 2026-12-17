@@ -18,6 +18,7 @@ import FilterListIcon from "@mui/icons-material/FilterList";
 import SelectReact from "react-select";
 import StewardDetailPage from "../components/steward_detailPage.jsx";
 import { useSearchParams } from "react-router-dom";
+import { parseStewardshipDeepLink } from "../deepLinks";
 import { useMap, useMapsLibrary } from "@vis.gl/react-google-maps";
 import StewardIcon from "../assets/steward_icon_final.png";
 import planIcon from "../assets/plan_icon_final.png";
@@ -526,10 +527,11 @@ const PlansPage = () => {
     
 
   useEffect(() => {
-    const params = new URLSearchParams(location.search);
-
-    if (params.get("view") === "steward") {
+    const parsed = parseStewardshipDeepLink(location.search);
+    if (parsed.view === "stewards") {
       setViewMode("stewards");
+    } else if (parsed.view === "plans") {
+      setViewMode("plans");
     }
   }, [location.search]);
 
@@ -781,7 +783,7 @@ const handleVillageSuggestionSelect = (placeId, description) => {
       }).then(async() => {
         if (!districtId) return;
 
-  if (view === "steward") {
+  if (view === "steward" || view === "stewards") {
     setViewMode("stewards");
     viewModeRef.current = "stewards";
   }
@@ -1203,10 +1205,17 @@ const STEWARD_DOT_HOVERED = () =>
     const handleStatePinClick = async (stateData) => {
       currentStateRef.current = stateData;
       setMapLoading(true);
-       setSearchParams({
-    state: stateData.state_id,
-    stateName: stateData.state_name,
-  }, { replace: true });
+      setSearchParams(
+        (prev) => {
+          const params = new URLSearchParams(prev);
+          params.set("state", stateData.state_id);
+          params.set("stateName", stateData.state_name);
+          params.delete("district");
+          params.delete("districtName");
+          return params;
+        },
+        { replace: true }
+      );
 
       if (bubbleLayerRef.current) {
         mapRef.current.removeLayer(bubbleLayerRef.current);

@@ -34,7 +34,8 @@ import KYLLeftSidebar from "../components/kyl_leftSidebar";
 import KYLRightSidebar from "../components/kyl_rightSidebar.jsx";
 import useMapHits from "../components/rightSidebar/useMapHits.js";
 import { layerRegistry } from "../components/rightSidebar/layerRegistry.js";
-import { mapHitsAtom } from "../components/rightSidebar/atoms.js";
+import { activeTabAtom, mapHitsAtom, panelViewAtom } from "../components/rightSidebar/atoms.js";
+import { useKylDeepLinkSync } from "../deepLinks/useKylDeepLinkSync";
 import KYLMapContainer from "../components/kyl_mapContainer.jsx";
 
 import { toast } from "react-hot-toast";
@@ -172,7 +173,10 @@ const KYLDashboardPage = () => {
   const [filterSelections, setFilterSelections] = useRecoilState(filterSelectionsAtom);
   const [patternSelections, setPatternSelections] = useState({ selectedMWSPatterns: {}, selectedVillagePatterns: {} });
 
-  const lulcYear = useRecoilValue(yearAtom);
+  const [lulcYear, setLulcYear] = useRecoilState(yearAtom);
+  const [activeTab, setActiveTab] = useRecoilState(activeTabAtom);
+  const [panelView, setPanelView] = useRecoilState(panelViewAtom);
+  const overlayActionsRef = useRef({});
 
   const [indicatorType, setIndicatorType] = useState(null);
   const [showMWS, setShowMWS] = useState(true);
@@ -662,7 +666,7 @@ const KYLDashboardPage = () => {
   // The village under the last click — distinct from boundaryLayer's existing
   // yellow "isSelected" (villages intersecting the MWS selection); this is
   // specifically the one the Village tab is showing.
-  const mapHits = useRecoilValue(mapHitsAtom);
+  const [mapHits, setMapHits] = useRecoilState(mapHitsAtom);
   const clickedVillageId = mapHits.village?.id ?? null;
   useEffect(() => {
     if (!boundaryLayerRef.current) return;
@@ -2787,11 +2791,53 @@ const KYLDashboardPage = () => {
     if (district && block) resetAllStates();
   }, [district, block]);
 
+  const { resolveShareUrl } = useKylDeepLinkSync({
+    statesData,
+    state,
+    setState,
+    district,
+    setDistrict,
+    block,
+    setBlock,
+    lulcYear,
+    setLulcYear,
+    showMWS,
+    setShowMWS,
+    showVillages,
+    setShowVillages,
+    showWB,
+    showFarmBoundaries,
+    showPlans,
+    showStewards,
+    showConnectivity,
+    currentLayer,
+    handleLayerSelection,
+    manualSelectedMWS,
+    setManualSelectedMWS,
+    updateSelectedMWSStyle,
+    setSelectedMWSProfile,
+    setHighlightMWS,
+    setSelectedWaterbodyProfile,
+    mapRef,
+    mwsLayerRef,
+    boundaryLayerRef,
+    waterbodiesLayerRef,
+    boundaryLoadedVersion,
+    villageJson,
+    mapHits,
+    setMapHits,
+    activeTab,
+    setActiveTab,
+    panelView,
+    setPanelView,
+    overlayActionsRef,
+  });
+
 
   return (
     <div className="h-screen bg-white flex flex-col overflow-hidden">
       <div className="ui-scaled shrink-0 bg-white border-b border-gray-100">
-        <LandingNavbar />
+        <LandingNavbar resolveShareUrl={resolveShareUrl} />
       </div>
       <div className="flex flex-1 min-h-0 p-4 gap-4">
         {/* Left Sidebar */}
@@ -2923,6 +2969,7 @@ const KYLDashboardPage = () => {
           handleRemoveMWS={handleRemoveMWS}
           showFarmBoundaries={showFarmBoundaries}
           setShowFarmBoundaries={setShowFarmBoundaries}
+          overlayActionsRef={overlayActionsRef}
 
         />
       </div>

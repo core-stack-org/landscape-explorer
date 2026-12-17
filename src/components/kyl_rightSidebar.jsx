@@ -86,6 +86,7 @@ const KYLRightSidebar = ({
   villageNameIndex,
   setManualSelectedMWS,
   handleRemoveMWS,
+  overlayActionsRef = null,
 }) => {
   const [loadingWB, setLoadingWB] = React.useState(false);
   const [showSelectionPopup, setShowSelectionPopup] = React.useState(false);
@@ -2199,6 +2200,16 @@ const sheet5Count =
     const toggles = { farm: toggleFarmBoundaries, waterbody: toggleWaterbodies, plan: handlePlansClick, steward: handleStewardsClick };
     toggles[type]?.();
   };
+
+  if (overlayActionsRef) {
+    overlayActionsRef.current = {
+      waterbodies: toggleWaterbodies,
+      farms: toggleFarmBoundaries,
+      plans: handlePlansClick,
+      stewards: handleStewardsClick,
+      connectivity: toggleConnectivity,
+    };
+  }
 
   const scopeNode = (
     <ScopePanel
