@@ -23,7 +23,9 @@ const RWBDashboard =()=>{
         const loadOrganization = async()=>{
         try{
             const orgData = await fetch (`${process.env.REACT_APP_API_URL}/auth/register/available_organizations/?app_type=waterbody`);
+            if (!orgData.ok) return;
                 const orgResult = await orgData.json();
+                if (!Array.isArray(orgResult)) return;
                 const options = orgResult.filter(org=>org.name && org.id).map((org=>({
                     label: org.name,
                     value: org.id,
@@ -112,7 +114,9 @@ const RWBDashboard =()=>{
                     }
                 }
                 );
+                if (!projects.ok) return;
                 const projectResult = await projects.json();
+                if (!Array.isArray(projectResult)) return;
                 const options = projectResult.filter((p)=>p.organization==orgId && p.app_type === "waterbody").map((p)=>({
                     label:p.name,
                     value:p.id
