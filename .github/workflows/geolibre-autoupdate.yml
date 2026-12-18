@@ -1,0 +1,168 @@
+name: GeoLibre Continuous Upgrade & Notifier
+
+on:
+  schedule:
+    # Mondays & Thursdays at 04:00 UTC (09:30 IST)
+    - cron: "0 4 * * 1,4"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Check upstream GeoLibre drift without opening PRs or issues"
+        type: boolean
+        default: false
+      target_version:
+        description: "Optional explicit GeoLibre version to evaluate (e.g. 3.15.0)"
+        type: string
+        default: ""
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+
+concurrency:
+  group: geolibre-autoupdate
+  cancel-in-progress: false
+
+jobs:
+  sync-geolibre:
+    name: Sync with Upstream GeoLibre
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout development branch
+        uses: actions/checkout@v4
+        with:
+          ref: development
+          fetch-depth: 0
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Check upstream GeoLibre releases
+        id: check
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TARGET_OVERRIDE: ${{ inputs.target_version }}
+        run: |
+          mkdir -p .cache
+          EXTRA_ARGS=()
+          if [ -n "${TARGET_OVERRIDE:-}" ]; then
+            EXTRA_ARGS+=(--target-version "$TARGET_OVERRIDE")
+          fi
+          node scripts/geolibre-sync.mjs --check --json \
+            --summary-file "$GITHUB_STEP_SUMMARY" \
+            "${EXTRA_ARGS[@]}" > .cache/check.json
+          node -e '
+            const fs = require("fs");
+            const data = JSON.parse(fs.readFileSync(".cache/check.json", "utf8"));
+            const out = process.env.GITHUB_OUTPUT;
+            fs.appendFileSync(out, `status=${data.status || ""}\n`);
+            fs.appendFileSync(out, `current_version=${data.local?.configVersion || ""}\n`);
+            fs.appendFileSync(out, `target_version=${data.targetVersion || ""}\n`);
+            fs.appendFileSync(out, `major_upgrade=${Boolean(data.majorUpgradeAvailable)}\n`);
+          '
+
+      - name: Apply and verify compatible GeoLibre release
+        id: apply
+        if: steps.check.outputs.status == 'update-available' && inputs.dry_run != true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TARGET_VERSION: ${{ steps.check.outputs.target_version }}
+        run: |
+          set +e
+          node scripts/geolibre-sync.mjs --apply \
+            --target-version "$TARGET_VERSION" \
+            --pr-body-file .cache/pr-body.md \
+            --summary-file "$GITHUB_STEP_SUMMARY"
+          EXIT_CODE=$?
+          set -e
+          echo "exit_code=$EXIT_CODE" >> "$GITHUB_OUTPUT"
+
+      - name: Open or update GeoLibre sync Pull Request
+        if: steps.check.outputs.status == 'update-available' && inputs.dry_run != true && steps.apply.outputs.exit_code == '0'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TARGET_VERSION: ${{ steps.check.outputs.target_version }}
+          CURRENT_VERSION: ${{ steps.check.outputs.current_version }}
+        run: |
+          set -euo pipefail
+          BRANCH="chore/geolibre-sync-v${TARGET_VERSION}"
+          TITLE="chore(geolibre): sync GeoLibre integration to v${TARGET_VERSION}"
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B "$BRANCH"
+          git add package.json package-lock.json src/config/geolibre.config.js .env.example docs/GEOLIBRE_STATUS.md
+          if git diff --cached --quiet; then
+            echo "No tracked file changes to commit."
+            exit 0
+          fi
+          git commit -m "$TITLE" -m "Automated responsible GeoLibre sync from v${CURRENT_VERSION} to v${TARGET_VERSION} after passing build-guard, ESLint, @geolibre/core parseProject contract tests, and production CRA build."
+          git push --force-with-lease origin "$BRANCH"
+
+          EXISTING_PR=$(gh pr list --base development --head "$BRANCH" --state open --json number --jq '.[0].number // empty')
+          if [ -n "$EXISTING_PR" ]; then
+            gh pr edit "$EXISTING_PR" --title "$TITLE" --body-file .cache/pr-body.md
+          else
+            gh pr create --base development --head "$BRANCH" --title "$TITLE" --body-file .cache/pr-body.md
+          fi
+
+      - name: Notify CoRE Stack team if compatible release failed contract verification
+        if: steps.check.outputs.status == 'update-available' && inputs.dry_run != true && steps.apply.outputs.exit_code != '0'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TARGET_VERSION: ${{ steps.check.outputs.target_version }}
+        run: |
+          set -euo pipefail
+          TITLE="[GeoLibre Compatibility Alert] Upstream v${TARGET_VERSION} failed KYL verification"
+          EXISTING_ISSUE=$(gh issue list --state open --search "in:title \"${TITLE}\"" --json number --jq '.[0].number // empty')
+          if [ -n "$EXISTING_ISSUE" ]; then
+            gh issue comment "$EXISTING_ISSUE" --body-file .cache/pr-body.md
+          else
+            gh issue create --title "$TITLE" --body-file .cache/pr-body.md
+          fi
+          exit 1
+
+      - name: Open or update Major Release Advisory Issue
+        if: steps.check.outputs.status == 'major-upgrade-available' && inputs.dry_run != true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TARGET_VERSION: ${{ steps.check.outputs.target_version }}
+        run: |
+          set -euo pipefail
+          node scripts/geolibre-sync.mjs --apply \
+            --target-version "$TARGET_VERSION" \
+            --pr-body-file .cache/major-advisory.md
+          TITLE="[GeoLibre Major Release] Upstream v${TARGET_VERSION} available — CoRE Stack review required"
+          EXISTING_ISSUE=$(gh issue list --state open --search "in:title \"${TITLE}\"" --json number --jq '.[0].number // empty')
+          if [ -n "$EXISTING_ISSUE" ]; then
+            gh issue comment "$EXISTING_ISSUE" --body-file .cache/major-advisory.md
+          else
+            gh issue create --title "$TITLE" --body-file .cache/major-advisory.md
+          fi
+
+      - name: Sync CoRE Stack GeoLibre mirror (when S3 or rsync target is configured)
+        if: inputs.dry_run != true && steps.check.outputs.status != 'major-upgrade-available' && (steps.check.outputs.status == 'up-to-date' || steps.apply.outputs.exit_code == '0')
+        env:
+          GEOLIBRE_MIRROR_S3_BUCKET: ${{ vars.GEOLIBRE_MIRROR_S3_BUCKET }}
+          GEOLIBRE_MIRROR_CF_DISTRIBUTION_ID: ${{ vars.GEOLIBRE_MIRROR_CF_DISTRIBUTION_ID }}
+          GEOLIBRE_MIRROR_RSYNC_TARGET: ${{ secrets.GEOLIBRE_MIRROR_RSYNC_TARGET }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: ${{ vars.AWS_REGION || 'ap-south-1' }}
+        run: |
+          set -euo pipefail
+          if [ -z "${GEOLIBRE_MIRROR_S3_BUCKET:-}" ] && [ -z "${GEOLIBRE_MIRROR_RSYNC_TARGET:-}" ]; then
+            {
+              echo "### CoRE Stack Mirror Sync (Not Yet Wired)"
+              echo "Configure \`vars.GEOLIBRE_MIRROR_S3_BUCKET\` (plus AWS credentials) or \`secrets.GEOLIBRE_MIRROR_RSYNC_TARGET\` to automatically keep \`https://geolibre.core-stack.org/\` synced after each verified KYL contract pass. Run \`node scripts/geolibre-mirror-sync.mjs --print-ops-setup\` for turnkey instructions."
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          npm run geolibre:mirror-sync

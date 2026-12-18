@@ -9,10 +9,12 @@ import RWBDashboard from "./pages/RWBDashboard";
 import EmbedDashboard from "./components/embed_dashboards";
 import { Toaster } from "react-hot-toast";
 import StewardDetailPage from "./components/steward_detailPage.jsx";
+import { useAppearanceSyncEffect } from "./theme/appearanceStore";
 
 //import DEMContourMap from "./pages/DemContourMap"
 
 function App() {
+  useAppearanceSyncEffect();
   return (
     <BrowserRouter>
     <Toaster position="top-right" />

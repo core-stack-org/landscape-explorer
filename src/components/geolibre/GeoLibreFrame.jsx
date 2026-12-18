@@ -1,10 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { isHttpStyleUrl } from "../../config/basemaps.config";
 import {
   GEOLIBRE_CONFIG,
-  resolveGeoLibreViewer,
+  clearPreferredGeoLibreViewer,
+  geoLibreVersionStatus,
+  readPreferredGeoLibreViewer,
+  rememberPreferredGeoLibreViewer,
+  resolveGeoLibreViewerCandidates,
 } from "../../config/geolibre.config";
 import GeoLibreLegend from "./GeoLibreLegend";
-import { GeoLibreReadiness } from "./geolibreReadiness";
+import { GeoLibreReadiness, projectScopeKey } from "./geolibreReadiness";
 
 const MAX_TECHNICAL_LOG_ENTRIES = 40;
 
@@ -70,7 +75,7 @@ export const applyGlobalHoverState = (project, enabled, hoverStates) => {
 // project replacement, because GeoLibre would tear down and recreate native
 // raster sources that are already resident in the map. Keep only fields that
 // describe project structure, data, or styling in the load signature.
-export const geoLibreProjectLoadSignature = (project) =>
+const geoLibreProjectStructureSignature = (project) =>
   project
     ? JSON.stringify({
         version: project.version,
@@ -96,6 +101,14 @@ export const geoLibreProjectLoadSignature = (project) =>
       })
     : "";
 
+export const geoLibreProjectLoadSignature = (project) =>
+  project
+    ? JSON.stringify({
+        structure: geoLibreProjectStructureSignature(project),
+        basemapStyleUrl: project.basemapStyleUrl || "",
+      })
+    : "";
+
 const GeoLibreFrame = ({
   project,
   preparationError,
@@ -105,10 +118,13 @@ const GeoLibreFrame = ({
   onProjectState,
   onWorkspaceReady,
   hoverEnabled = false,
+  viewerConfig = GEOLIBRE_CONFIG,
 }) => {
-  const frameRef = useRef(null);
+  const frameRefs = useRef(new Map());
   const bridgeRef = useRef(null);
   const sentSignatureRef = useRef("");
+  const sentStructureSignatureRef = useRef("");
+  const preservedFittedScopesRef = useRef(new Set());
   const technicalLogRef = useRef([]);
   const liveProjectRef = useRef(project);
   const hoverStatesRef = useRef(new Map());
@@ -117,41 +133,115 @@ const GeoLibreFrame = ({
   hoverEnabledRef.current = hoverEnabled;
   const callbacksRef = useRef({ onProjectState, onWorkspaceReady });
   callbacksRef.current = { onProjectState, onWorkspaceReady };
+
   const [viewerState, setViewerState] = useState("loading");
   const [viewerIssue, setViewerIssue] = useState("");
   const [viewerVersion, setViewerVersion] = useState("");
   const [backgroundIssue, setBackgroundIssue] = useState("");
 
-  const viewer = useMemo(() => {
+  const candidateResolution = useMemo(() => {
     try {
-      return { ...resolveGeoLibreViewer(), error: "" };
+      const preferredUrl = readPreferredGeoLibreViewer();
+      const candidates = resolveGeoLibreViewerCandidates(viewerConfig, {
+        preferredUrl,
+      });
+      return { candidates, error: "" };
     } catch (error) {
       return {
-        url: "",
-        origin: "",
+        candidates: [],
         error:
           error instanceof Error
             ? error.message
             : "The configured GeoLibre URL is invalid.",
       };
     }
-  }, []);
+  }, [viewerConfig]);
+
+  const { candidates, error: configurationError } = candidateResolution;
+  const candidateKey = candidates.map((candidate) => candidate.url).join("|");
+
+  const [mountedUrls, setMountedUrls] = useState(() =>
+    candidates.length ? [candidates[0].url] : []
+  );
+  const mountedUrlsRef = useRef(mountedUrls);
+  mountedUrlsRef.current = mountedUrls;
+
+  const [winningCandidate, setWinningCandidate] = useState(null);
+  const winningCandidateRef = useRef(null);
+  const rejectedUrlsRef = useRef(new Set());
 
   const addTechnicalLog = useCallback((event, details) => {
-    const entry = { timestamp: new Date().toISOString(), event, ...(details ? { details } : {}) };
-    technicalLogRef.current = [
-      ...technicalLogRef.current,
-      entry,
-    ].slice(-MAX_TECHNICAL_LOG_ENTRIES);
+    const entry = {
+      timestamp: new Date().toISOString(),
+      event,
+      ...(details ? { details } : {}),
+    };
+    technicalLogRef.current = [...technicalLogRef.current, entry].slice(
+      -MAX_TECHNICAL_LOG_ENTRIES
+    );
   }, []);
+
+  // Reset the multi-host race when the configured candidate list changes.
+  useEffect(() => {
+    if (bridgeRef.current?.fittedScopes?.size) {
+      const activeScope = projectScopeKey(liveProjectRef.current);
+      if (activeScope && bridgeRef.current.fittedScopes.has(activeScope)) {
+        preservedFittedScopesRef.current.add(activeScope);
+      }
+    }
+    bridgeRef.current?.dispose();
+    bridgeRef.current = null;
+    sentSignatureRef.current = "";
+    sentStructureSignatureRef.current = "";
+    winningCandidateRef.current = null;
+    rejectedUrlsRef.current = new Set();
+    setWinningCandidate(null);
+    setViewerVersion("");
+    setViewerIssue("");
+    setBackgroundIssue("");
+    setViewerState("loading");
+    const initial = candidates.length ? [candidates[0].url] : [];
+    mountedUrlsRef.current = initial;
+    setMountedUrls(initial);
+  }, [candidateKey, candidates]);
+
+  // Warm DNS/TLS connections for candidate origins so a 4s hedged mirror
+  // starts transferring immediately if the primary platform lags.
+  useEffect(() => {
+    if (typeof document === "undefined" || !document.head) return;
+    const origins = [...new Set(candidates.map((candidate) => candidate.origin))];
+    for (const origin of origins) {
+      if (
+        document.head.querySelector(
+          `link[data-geolibre-preconnect="${origin}"]`
+        )
+      ) {
+        continue;
+      }
+      const link = document.createElement("link");
+      link.rel = "preconnect";
+      link.href = origin;
+      link.crossOrigin = "anonymous";
+      link.setAttribute("data-geolibre-preconnect", origin);
+      document.head.appendChild(link);
+    }
+  }, [candidateKey, candidates]);
 
   useEffect(() => {
     addTechnicalLog("viewer_configured", {
-      expectedVersion: GEOLIBRE_CONFIG.version,
-      viewerUrl: viewer.url || null,
-      configurationError: viewer.error || null,
+      expectedVersion: viewerConfig.version,
+      candidateUrls: candidates.map((candidate) => candidate.url),
+      hedgeDelayMs: viewerConfig.hedgeDelayMs || 4000,
+      configurationError: configurationError || null,
     });
-  }, [addTechnicalLog, viewer.error, viewer.url]);
+  }, [
+    addTechnicalLog,
+    candidateKey,
+    candidates,
+    configurationError,
+    viewerConfig.hedgeDelayMs,
+    viewerConfig.version,
+  ]);
 
   useEffect(() => {
     if (preparationError) {
@@ -161,51 +251,258 @@ const GeoLibreFrame = ({
     }
   }, [addTechnicalLog, preparationError]);
 
+  // Staggered hedged racing: if the active candidate(s) have not announced a
+  // compatible `geolibre:ready` within `hedgeDelayMs` (4s), mount the next
+  // continuously-updated mirror in parallel without aborting in-flight loads.
   useEffect(() => {
-    if (!viewer.url) return undefined;
-    const frame = frameRef.current;
-    const bridge = new GeoLibreReadiness({
-      post: message => frame?.contentWindow?.postMessage(message, viewer.origin),
-      log: addTechnicalLog,
-      update: ({ state, issue, version, backgroundIssue: layerIssue }) => {
-        if (layerIssue !== undefined) setBackgroundIssue(layerIssue);
-        if (state) setViewerState(state);
-        if (issue !== undefined) setViewerIssue(issue);
-        if (version) setViewerVersion(version);
-      },
-      onProjectState: snapshot => {
-        rememberLayerHoverStates(
-          snapshot,
-          hoverStatesRef.current,
-          hoverEnabledRef.current
-        );
-        const effectiveProject = applyGlobalHoverState(
-          snapshot,
-          hoverEnabledRef.current,
-          hoverStatesRef.current
-        );
-        liveProjectRef.current = effectiveProject;
-        if (effectiveProject !== snapshot) {
-          sentSignatureRef.current = geoLibreProjectLoadSignature(effectiveProject);
-          bridgeRef.current?.load(effectiveProject);
+    if (winningCandidate || viewerIssue || candidates.length <= 1) {
+      return undefined;
+    }
+    const nextCandidate = candidates.find(
+      (candidate) =>
+        !mountedUrls.includes(candidate.url) &&
+        !rejectedUrlsRef.current.has(candidate.url)
+    );
+    if (!nextCandidate) return undefined;
+
+    const hedgeDelayMs = viewerConfig.hedgeDelayMs || 4000;
+    const timer = setTimeout(() => {
+      if (
+        winningCandidateRef.current ||
+        rejectedUrlsRef.current.has(nextCandidate.url)
+      ) {
+        return;
+      }
+      addTechnicalLog("viewer_hedge_started", {
+        candidateUrl: nextCandidate.url,
+        hostLabel: nextCandidate.hostLabel,
+        hedgeDelayMs,
+      });
+      setMountedUrls((prev) =>
+        prev.includes(nextCandidate.url) ? prev : [...prev, nextCandidate.url]
+      );
+    }, hedgeDelayMs);
+    return () => clearTimeout(timer);
+  }, [
+    addTechnicalLog,
+    candidates,
+    mountedUrls,
+    viewerConfig.hedgeDelayMs,
+    viewerIssue,
+    winningCandidate,
+  ]);
+
+  // Overall handshake ceiling across all raced candidates (default 30s).
+  useEffect(() => {
+    if (winningCandidate || viewerIssue || candidates.length === 0) {
+      return undefined;
+    }
+    const timeoutMs = viewerConfig.handshakeTimeoutMs || 30000;
+    const timer = setTimeout(() => {
+      if (winningCandidateRef.current) return;
+      addTechnicalLog("iframe_handshake_timeout", {
+        expectedVersion: viewerConfig.version,
+        timeoutMs,
+        triedUrls: mountedUrlsRef.current,
+      });
+      setViewerState("error");
+      setViewerIssue("delayed");
+    }, timeoutMs);
+    return () => clearTimeout(timer);
+  }, [
+    addTechnicalLog,
+    candidateKey,
+    candidates.length,
+    viewerConfig.handshakeTimeoutMs,
+    viewerConfig.version,
+    viewerIssue,
+    winningCandidate,
+  ]);
+
+  // Unified postMessage bridge: races mounted candidates until the first
+  // compatible `geolibre:ready` wins, then hands off synchronously to
+  // GeoLibreReadiness and unmounts slower/losing iframes.
+  useEffect(() => {
+    if (candidates.length === 0) return undefined;
+
+    const rejectCandidate = (candidate, reason, reportedVersion, message) => {
+      rejectedUrlsRef.current.add(candidate.url);
+      addTechnicalLog("viewer_candidate_rejected", {
+        candidateUrl: candidate.url,
+        hostLabel: candidate.hostLabel,
+        reason,
+        reportedVersion: reportedVersion || null,
+        message: message || null,
+      });
+      if (readPreferredGeoLibreViewer() === candidate.url) {
+        clearPreferredGeoLibreViewer();
+      }
+      const remaining = candidates.filter(
+        (item) => !rejectedUrlsRef.current.has(item.url)
+      );
+      if (remaining.length === 0) {
+        addTechnicalLog("viewer_failed", {
+          message: message || "No compatible GeoLibre host is available.",
+        });
+        setMountedUrls([]);
+        setViewerState("error");
+        setViewerIssue("unavailable");
+        return;
+      }
+      setMountedUrls((prev) => {
+        const filtered = prev.filter((url) => url !== candidate.url);
+        const nextToMount = remaining.find((item) => !filtered.includes(item.url));
+        if (nextToMount) {
+          addTechnicalLog("viewer_immediate_failover", {
+            fromUrl: candidate.url,
+            toUrl: nextToMount.url,
+            hostLabel: nextToMount.hostLabel,
+            reason,
+          });
+          return [...filtered, nextToMount.url];
         }
-        callbacksRef.current.onProjectState?.(effectiveProject);
-      },
-      onReady: timing => callbacksRef.current.onWorkspaceReady?.(timing),
-    });
-    bridgeRef.current = bridge;
-    const handleMessage = event => {
-      if (event.origin !== viewer.origin || event.source !== frame?.contentWindow || !event.data || typeof event.data !== "object") return;
-      bridge.receive(event.data);
+        return filtered;
+      });
     };
+
+    const promoteWinner = (winner, readyMessage) => {
+      winningCandidateRef.current = winner;
+      setWinningCandidate(winner);
+      const hadStandbyRace = mountedUrlsRef.current.length > 1;
+      mountedUrlsRef.current = [winner.url];
+      setMountedUrls([winner.url]);
+
+      if (!winner.isPrimary) {
+        rememberPreferredGeoLibreViewer(
+          winner.url,
+          viewerConfig.fastHostSessionTtlMs
+        );
+        addTechnicalLog("viewer_hedge_won", {
+          winnerUrl: winner.url,
+          hostLabel: winner.hostLabel,
+          version: readyMessage.version,
+        });
+      } else if (hadStandbyRace) {
+        clearPreferredGeoLibreViewer();
+        addTechnicalLog("viewer_primary_won", {
+          winnerUrl: winner.url,
+          version: readyMessage.version,
+        });
+      }
+
+      const bridge = new GeoLibreReadiness({
+        post: (message) =>
+          frameRefs.current
+            .get(winner.url)
+            ?.contentWindow?.postMessage(message, winner.origin),
+        log: addTechnicalLog,
+        versionConfig: viewerConfig,
+        initialFittedScopes: preservedFittedScopesRef.current,
+        update: ({ state, issue, version, backgroundIssue: layerIssue }) => {
+          if (layerIssue !== undefined) setBackgroundIssue(layerIssue);
+          if (state) setViewerState(state);
+          if (issue !== undefined) setViewerIssue(issue);
+          if (version) setViewerVersion(version);
+        },
+        onProjectState: (snapshot) => {
+          rememberLayerHoverStates(
+            snapshot,
+            hoverStatesRef.current,
+            hoverEnabledRef.current
+          );
+          const effectiveProject = applyGlobalHoverState(
+            snapshot,
+            hoverEnabledRef.current,
+            hoverStatesRef.current
+          );
+          liveProjectRef.current = effectiveProject;
+          if (effectiveProject !== snapshot) {
+            sentSignatureRef.current =
+              geoLibreProjectLoadSignature(effectiveProject);
+            sentStructureSignatureRef.current =
+              geoLibreProjectStructureSignature(effectiveProject);
+            bridgeRef.current?.load(effectiveProject);
+          }
+          callbacksRef.current.onProjectState?.(effectiveProject);
+        },
+        onReady: (timing) => {
+          const activeScope = projectScopeKey(liveProjectRef.current);
+          if (activeScope) preservedFittedScopesRef.current.add(activeScope);
+          callbacksRef.current.onWorkspaceReady?.(timing);
+        },
+      });
+      bridgeRef.current = bridge;
+
+      if (liveProjectRef.current) {
+        sentSignatureRef.current = geoLibreProjectLoadSignature(
+          liveProjectRef.current
+        );
+        sentStructureSignatureRef.current = geoLibreProjectStructureSignature(
+          liveProjectRef.current
+        );
+        bridge.load(liveProjectRef.current);
+      }
+      bridge.receive(readyMessage);
+    };
+
+    const handleMessage = (event) => {
+      if (!event.data || typeof event.data !== "object") return;
+
+      const winner = winningCandidateRef.current;
+      if (winner) {
+        const winnerFrame = frameRefs.current.get(winner.url);
+        if (
+          event.origin !== winner.origin ||
+          event.source !== winnerFrame?.contentWindow
+        ) {
+          return;
+        }
+        bridgeRef.current?.receive(event.data);
+        return;
+      }
+
+      const matched = candidates.find(
+        (candidate) =>
+          mountedUrlsRef.current.includes(candidate.url) &&
+          candidate.origin === event.origin &&
+          frameRefs.current.get(candidate.url)?.contentWindow === event.source
+      );
+      if (!matched) return;
+
+      if (event.data.type === "geolibre:ready") {
+        const status = geoLibreVersionStatus(event.data.version, viewerConfig);
+        if (!status.compatible) {
+          rejectCandidate(
+            matched,
+            "incompatible_version",
+            event.data.version,
+            status.message
+          );
+          return;
+        }
+        promoteWinner(matched, event.data);
+        return;
+      }
+
+      if (event.data.type === "geolibre:error") {
+        rejectCandidate(
+          matched,
+          "viewer_error",
+          null,
+          event.data.message || "GeoLibre reported a startup error."
+        );
+      }
+    };
+
     window.addEventListener("message", handleMessage);
     return () => {
       window.removeEventListener("message", handleMessage);
-      bridge.dispose();
+      bridgeRef.current?.dispose();
       bridgeRef.current = null;
       sentSignatureRef.current = "";
+      sentStructureSignatureRef.current = "";
     };
-  }, [addTechnicalLog, viewer.origin, viewer.url]);
+  }, [addTechnicalLog, candidateKey, candidates, viewerConfig]);
 
   useEffect(() => {
     const previousHoverEnabled = previousHoverEnabledRef.current;
@@ -229,18 +526,46 @@ const GeoLibreFrame = ({
     previousHoverEnabledRef.current = hoverEnabled;
     liveProjectRef.current = effectiveProject;
     const signature = geoLibreProjectLoadSignature(effectiveProject);
+    const structureSignature =
+      geoLibreProjectStructureSignature(effectiveProject);
     if (!bridgeRef.current || sentSignatureRef.current === signature) return;
-    sentSignatureRef.current = signature;
-    bridgeRef.current.load(effectiveProject);
-  }, [hoverEnabled, project]);
 
-  const activeIssue = viewer.error
+    // Fast path: when only the basemap changed to an HTTPS MapLibre style on a
+    // live workspace, send `setBasemap` directly so WMS/WFS sources stay intact.
+    if (
+      bridgeRef.current.bootComplete &&
+      sentStructureSignatureRef.current === structureSignature &&
+      isHttpStyleUrl(effectiveProject?.basemapStyleUrl)
+    ) {
+      sentSignatureRef.current = signature;
+      addTechnicalLog("basemap_updated_live", {
+        basemapStyleUrl: effectiveProject.basemapStyleUrl,
+      });
+      bridgeRef.current.command(
+        "setBasemap",
+        { url: effectiveProject.basemapStyleUrl },
+        () => {}
+      );
+      return;
+    }
+
+    sentSignatureRef.current = signature;
+    sentStructureSignatureRef.current = structureSignature;
+    bridgeRef.current.load(effectiveProject);
+  }, [addTechnicalLog, hoverEnabled, project, winningCandidate]);
+
+  const activeIssue = configurationError
     ? "unavailable"
     : preparationError
       ? "preparation"
       : viewerIssue;
   const userIssue = activeIssue ? USER_ISSUES[activeIssue] : null;
   const showProgress = !userIssue && (!project || viewerState !== "loaded");
+  const mountedCandidates = candidates.filter((candidate) =>
+    mountedUrls.includes(candidate.url)
+  );
+  const activeHostLabel =
+    winningCandidate?.hostLabel || candidates[0]?.hostLabel || "rolling host";
 
   const downloadTechnicalLog = () => {
     const blob = new Blob([formatGeoLibreLog(technicalLogRef.current)], {
@@ -259,49 +584,73 @@ const GeoLibreFrame = ({
   };
 
   return (
-    <main className="relative min-h-0 flex-1 overflow-hidden bg-slate-100">
-      {viewer.url && (
-        <iframe
-          ref={frameRef}
-          src={viewer.url}
-          title="GeoLibre GIS workspace"
-          className="h-full w-full border-0 bg-white"
-          allow="fullscreen; clipboard-read; clipboard-write"
-          allowFullScreen
-          data-geolibre-version={viewerVersion || undefined}
-          onLoad={() => {
-            addTechnicalLog("iframe_loaded", { viewerUrl: viewer.url });
-            // The DOM load event can follow the app handshake; it is not map readiness.
-          }}
-        />
-      )}
+    <main className="relative min-h-0 flex-1 overflow-hidden bg-slate-100 dark:bg-slate-950">
+      {mountedCandidates.map((candidate, index) => {
+        const isPrimarySlot = winningCandidate
+          ? candidate.url === winningCandidate.url
+          : index === 0;
+        return (
+          <iframe
+            key={candidate.url}
+            ref={(node) => {
+              if (node) frameRefs.current.set(candidate.url, node);
+              else frameRefs.current.delete(candidate.url);
+            }}
+            src={candidate.url}
+            title={
+              isPrimarySlot
+                ? "GeoLibre GIS workspace"
+                : `GeoLibre standby mirror (${candidate.hostLabel})`
+            }
+            className={
+              isPrimarySlot
+                ? "h-full w-full border-0 bg-white dark:bg-slate-950"
+                : "pointer-events-none absolute inset-0 h-full w-full border-0 bg-white opacity-0 dark:bg-slate-950"
+            }
+            allow="fullscreen; clipboard-read; clipboard-write"
+            allowFullScreen
+            data-geolibre-version={
+              isPrimarySlot ? viewerVersion || undefined : undefined
+            }
+            data-geolibre-host={candidate.hostLabel}
+            onLoad={() => {
+              addTechnicalLog("iframe_loaded", {
+                viewerUrl: candidate.url,
+                hostLabel: candidate.hostLabel,
+              });
+              // The DOM load event can follow the app handshake; it is not map readiness.
+            }}
+          />
+        );
+      })}
 
       {!userIssue && viewerState === "loaded" && (
         <GeoLibreLegend legends={legends} />
       )}
 
       {!userIssue && viewerVersion && (
-        <button type="button"
-          className="absolute bottom-3 left-3 rounded-md border border-slate-300 bg-white/95 px-2 py-1 text-[11px] font-medium text-slate-700 shadow-sm"
+        <button
+          type="button"
+          className="absolute bottom-3 left-3 rounded-md border border-slate-300 bg-white/95 px-2 py-1 text-[11px] font-medium text-slate-700 shadow-sm dark:border-slate-700 dark:bg-slate-900/95 dark:text-slate-200"
           title="Download map loading log"
           onClick={downloadTechnicalLog}
         >
-          GeoLibre {viewerVersion} · {viewer.versionPinned ? "pinned" : "rolling host"}
+          GeoLibre {viewerVersion} · {activeHostLabel}
         </button>
       )}
 
       {(showProgress || userIssue) && (
-        <div className="absolute inset-0 flex items-center justify-center bg-slate-950/35 p-5 backdrop-blur-[1px]">
+        <div className="absolute inset-0 flex items-center justify-center bg-slate-950/35 p-5 backdrop-blur-[1px] dark:bg-slate-950/60">
           <div
-            className="w-full max-w-md rounded-2xl bg-white p-6 text-center shadow-2xl"
+            className="w-full max-w-md rounded-2xl bg-white p-6 text-center shadow-2xl dark:border dark:border-slate-700 dark:bg-slate-900"
             role={userIssue ? "alert" : "status"}
           >
             {userIssue ? (
               <>
-                <h1 className="text-lg font-semibold text-slate-900">
+                <h1 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
                   {userIssue.title}
                 </h1>
-                <p className="mt-2 text-sm leading-6 text-slate-600">
+                <p className="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-300">
                   {userIssue.message}
                 </p>
                 <div className="mt-5 flex flex-wrap justify-center gap-2">
@@ -317,7 +666,7 @@ const GeoLibreFrame = ({
                   <button
                     type="button"
                     onClick={downloadTechnicalLog}
-                    className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                    className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700"
                   >
                     Download technical log
                   </button>
@@ -325,13 +674,15 @@ const GeoLibreFrame = ({
               </>
             ) : (
               <>
-                <div className="mx-auto h-9 w-9 animate-spin rounded-full border-4 border-purple-100 border-t-purple-700" />
-                <h1 className="mt-4 text-base font-semibold text-slate-900">
+                <div className="mx-auto h-9 w-9 animate-spin rounded-full border-4 border-purple-100 border-t-purple-700 dark:border-purple-950 dark:border-t-purple-400" />
+                <h1 className="mt-4 text-base font-semibold text-slate-900 dark:text-slate-100">
                   GeoLibre is loading
                 </h1>
-                <p className="mt-1 text-sm text-slate-600">
+                <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
                   {!viewerVersion
-                    ? "Connecting to GeoLibre. This may take a little longer while the service is busy."
+                    ? mountedCandidates.length > 1
+                      ? "Connecting to GeoLibre (racing fastest available mirror)…"
+                      : "Connecting to GeoLibre. This may take a little longer while the service is busy."
                     : "Preparing your map…"}
                 </p>
               </>
@@ -342,7 +693,7 @@ const GeoLibreFrame = ({
 
       {!userIssue && (warning || backgroundIssue) && viewerState === "loaded" && (
         <div
-          className="absolute bottom-4 left-1/2 max-w-[calc(100%-2rem)] -translate-x-1/2 rounded-lg border border-amber-300 bg-amber-50/95 px-4 py-2 text-sm text-amber-950 shadow-lg"
+          className="absolute bottom-4 left-1/2 max-w-[calc(100%-2rem)] -translate-x-1/2 rounded-lg border border-amber-300 bg-amber-50/95 px-4 py-2 text-sm text-amber-950 shadow-lg dark:border-amber-700 dark:bg-amber-950/95 dark:text-amber-100"
           role="status"
         >
           {warning || backgroundIssue}

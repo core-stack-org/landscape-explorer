@@ -26,6 +26,9 @@
   // import YearSlider from "./yearSlider";
   import YearSliderWB from "./yearSliderWB";
   import { WATER_DASHBOARD_CONFIG } from "../config/dashboard_configs/waterDashboard.config";
+  import { resolveOpenLayersBasemapConfig } from "../config/basemaps.config";
+  import { getAppearanceSnapshot } from "../theme/appearanceStore";
+  import { useOpenLayersBasemapSync } from "../theme/useOpenLayersBasemapSync";
 
   const DashboardBasemap = ({
     id,
@@ -52,7 +55,9 @@
     interventionYear
   }) => {
     const mapRef = useRef(null);
+    const baseLayerRef = useRef(null);
     const mapElement = useRef(null);
+    useOpenLayersBasemapSync(baseLayerRef);
     const popupRef = useRef(null);
     const pendingPlantationRef = useRef(null);
     const pendingWaterbodyRef = useRef(null);
@@ -319,12 +324,18 @@
     useEffect(() => {
       if (!mapElement.current) return;
 
+      const appearance = getAppearanceSnapshot();
       const baseLayer = new TileLayer({
-        source: new XYZ({
-          url: "https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}",
-        }),
+        source: new XYZ(
+          resolveOpenLayersBasemapConfig(
+            appearance.basemapId,
+            appearance.resolvedTheme,
+            { customUrl: appearance.customBasemapUrl }
+          )
+        ),
         zIndex: 0,
       });
+      baseLayerRef.current = baseLayer;
 
       const view = new View({
         projection: "EPSG:4326",

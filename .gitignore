@@ -10,8 +10,11 @@ src/pages/DemContourMap.jsx
 .local/
 .tests/
 artifacts/
-docs/
-scripts/
+.cache/
+docs/*
+!docs/GEOLIBRE_STATUS.md
+scripts/*
+!scripts/geolibre-*.mjs
 .integrations/
 .codex/
 

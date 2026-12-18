@@ -7,7 +7,7 @@
     "@emotion/react": "^11.14.0",
     "@emotion/styled": "^11.14.1",
     "@floating-ui/dom": "^1.7.4",
-    "@geolibre/core": "3.0.0",
+    "@geolibre/core": "^3.14.0",
     "@mui/icons-material": "^7.3.4",
     "@mui/material": "^7.3.4",
     "@testing-library/jest-dom": "^5.17.0",
@@ -50,8 +50,13 @@
   },
   "scripts": {
     "start": "react-scripts start",
+    "prebuild": "node scripts/geolibre-build-guard.mjs",
     "build": "react-scripts build",
     "test": "react-scripts test",
+    "test:geolibre": "CI=true react-scripts test --watchAll=false --runInBand src/config/geolibre.config.test.js src/theme/appearanceAndBasemap.test.jsx src/components/geolibre/geolibreReadiness.test.js src/components/geolibre/geolibreProject.test.js src/components/geolibre/GeoLibreFrame.test.jsx src/components/geolibre/GeoLibreLegend.test.jsx src/components/geolibre/droughtPresentation.test.js src/components/geolibre/geolibreStyleUtils.test.js",
+    "geolibre:check": "node scripts/geolibre-sync.mjs --check",
+    "geolibre:sync": "node scripts/geolibre-sync.mjs --apply",
+    "geolibre:mirror-sync": "node scripts/geolibre-mirror-sync.mjs",
     "eject": "react-scripts eject"
   },
   "eslintConfig": {

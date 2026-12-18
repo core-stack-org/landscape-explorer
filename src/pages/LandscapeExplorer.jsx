@@ -5,10 +5,18 @@ import GeoLibreFrame from "../components/geolibre/GeoLibreFrame";
 import { applyMissingDataStyle } from "../components/geolibre/geolibreStyleUtils";
 import {
   activeGeoLibreLegends,
+  applyProjectSurfaceAppearance,
   buildGeoLibreProject,
   hydrateGeoLibreVectorLayer,
   sanitizeGeoLibreProjectPlugins,
 } from "../components/geolibre/geolibreProject";
+import {
+  isDarkSurfaceBasemap,
+  matchBasemapIdFromStyleUrl,
+  resolveGeoLibreBasemapStyle,
+} from "../config/basemaps.config";
+import { GEOLIBRE_CONFIG } from "../config/geolibre.config";
+import { setBasemapSelection, useAppearance } from "../theme/appearanceStore";
 import LandingNavbar from "../components/landing_navbar";
 import {
   blockAtom,
@@ -62,6 +70,12 @@ const rememberHydratedVectorLayers = (project, hydratedLayers) => {
 };
 
 const LandscapeExplorer = () => {
+  const {
+    resolvedTheme,
+    basemapId,
+    customBasemapUrl,
+    userSelectedBasemap,
+  } = useAppearance();
   const selectedState = useRecoilValue(stateAtom);
   const selectedDistrict = useRecoilValue(districtAtom);
   const selectedTehsil = useRecoilValue(blockAtom);
@@ -76,6 +90,35 @@ const LandscapeExplorer = () => {
   const hydratedLayersRef = useRef(new Map());
   const hydrationDirtyRef = useRef(false);
   const lazyAbortRef = useRef(null);
+
+  const activeBasemapStyleUrl = useMemo(
+    () =>
+      resolveGeoLibreBasemapStyle(basemapId, resolvedTheme, {
+        customUrl: customBasemapUrl,
+        useEnvOverride: !userSelectedBasemap,
+      }),
+    [basemapId, customBasemapUrl, resolvedTheme, userSelectedBasemap]
+  );
+  const darkSurface = useMemo(
+    () => isDarkSurfaceBasemap(basemapId, resolvedTheme),
+    [basemapId, resolvedTheme]
+  );
+  const viewerConfig = useMemo(
+    () => ({ ...GEOLIBRE_CONFIG, theme: resolvedTheme }),
+    [resolvedTheme]
+  );
+  const appearanceRef = useRef({
+    basemapId,
+    resolvedTheme,
+    activeBasemapStyleUrl,
+    darkSurface,
+  });
+  appearanceRef.current = {
+    basemapId,
+    resolvedTheme,
+    activeBasemapStyleUrl,
+    darkSurface,
+  };
 
   const scope = useMemo(() => {
     const params = new URLSearchParams(routeLocation.search);
@@ -119,6 +162,9 @@ const LandscapeExplorer = () => {
 
     buildGeoLibreProject({
       ...scope,
+      basemapId: appearanceRef.current.basemapId,
+      basemapStyleUrl: appearanceRef.current.activeBasemapStyleUrl,
+      theme: appearanceRef.current.resolvedTheme,
       signal: controller.signal,
       viewport: {
         width: Math.max(window.innerWidth - 340, 320),
@@ -148,6 +194,25 @@ const LandscapeExplorer = () => {
     if (viewerScopeKey === currentScopeKeyRef.current) {
       setLegends(activeGeoLibreLegends(viewerProject));
     }
+    const {
+      basemapId: activeBasemapId,
+      resolvedTheme: activeTheme,
+      activeBasemapStyleUrl: expectedStyleUrl,
+      darkSurface: isDarkSurface,
+    } = appearanceRef.current;
+    if (
+      viewerProject?.basemapStyleUrl &&
+      viewerProject.basemapStyleUrl !== expectedStyleUrl
+    ) {
+      const matchedId = matchBasemapIdFromStyleUrl(
+        viewerProject.basemapStyleUrl,
+        activeTheme,
+        activeBasemapId
+      );
+      if (matchedId && matchedId !== activeBasemapId) {
+        setBasemapSelection(matchedId);
+      }
+    }
     const sequence = lazyStateSequenceRef.current + 1;
     lazyStateSequenceRef.current = sequence;
 
@@ -162,7 +227,9 @@ const LandscapeExplorer = () => {
           hydratedLayersRef.current
         );
         let nextProject = mergedProject;
-        const styledLayers = nextProject.layers.map(applyMissingDataStyle);
+        const styledLayers = nextProject.layers.map((layer) =>
+          applyMissingDataStyle(layer, { darkSurface: isDarkSurface })
+        );
         const missingStyleChanged = styledLayers.some((layer, index) => layer !== nextProject.layers[index]);
         if (missingStyleChanged) nextProject = { ...nextProject, layers: styledLayers };
         const layersToLoad = nextProject.layers.filter(
@@ -213,16 +280,27 @@ const LandscapeExplorer = () => {
       });
   }, []);
 
+  const displayProject = useMemo(
+    () =>
+      project
+        ? applyProjectSurfaceAppearance(project, {
+            basemapStyleUrl: activeBasemapStyleUrl,
+            darkSurface,
+          })
+        : null,
+    [activeBasemapStyleUrl, darkSurface, project]
+  );
+
   if (!hasLocation) {
     return (
-      <div className="flex h-screen flex-col bg-slate-100">
+      <div className="flex h-screen flex-col bg-slate-100 dark:bg-slate-950">
         <LandingNavbar downloadScope={scope} />
         <main className="flex min-h-0 flex-1 items-center justify-center p-6">
-          <div className="max-w-md rounded-2xl bg-white p-7 text-center shadow-xl">
-            <h1 className="text-xl font-semibold text-slate-900">
+          <div className="max-w-md rounded-2xl bg-white p-7 text-center shadow-xl dark:border dark:border-slate-700 dark:bg-slate-900">
+            <h1 className="text-xl font-semibold text-slate-900 dark:text-slate-100">
               Select a tehsil first
             </h1>
-            <p className="mt-2 text-sm leading-6 text-slate-600">
+            <p className="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-300">
               GeoLibre projects are generated for a selected state, district,
               and tehsil.
             </p>
@@ -248,11 +326,12 @@ const LandscapeExplorer = () => {
     : "";
 
   return (
-    <div className="flex h-screen flex-col overflow-hidden bg-white">
+    <div className="flex h-screen flex-col overflow-hidden bg-white dark:bg-slate-950">
       <LandingNavbar downloadScope={scope} />
       <GeoLibreFrame
         key={`${scopeKey}:${retryKey}`}
-        project={project}
+        project={displayProject}
+        viewerConfig={viewerConfig}
         preparationError={error}
         warning={warning}
         legends={legends}
