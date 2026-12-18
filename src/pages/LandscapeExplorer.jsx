@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { useRecoilValue } from "recoil";
+import { useRecoilState } from "recoil";
+import getStates from "../actions/getStates";
 import GeoLibreFrame from "../components/geolibre/GeoLibreFrame";
 import { applyMissingDataStyle } from "../components/geolibre/geolibreStyleUtils";
 import {
@@ -14,11 +15,22 @@ import {
   blockAtom,
   districtAtom,
   stateAtom,
+  stateDataAtom,
 } from "../store/locationStore";
 import {
   initializeAnalytics,
   trackPageView,
 } from "../services/analytics";
+import {
+  EXPLORE_DATA_LAYERS_NONE,
+  buildExploreDataUrl,
+  formatCameraParams,
+  formatListParam,
+  normalizeGeoLibreLayerSlug,
+  parseExploreDataDeepLink,
+  resolveAdminHierarchy,
+  useDeepLinkWriter,
+} from "../deepLinks";
 
 const labelOf = (selection) => selection?.label || "";
 
@@ -61,38 +73,155 @@ const rememberHydratedVectorLayers = (project, hydratedLayers) => {
   });
 };
 
+const visibleLayerSlugsOf = (project) =>
+  (project?.layers || [])
+    .filter((layer) => layer.visible)
+    .map((layer) => normalizeGeoLibreLayerSlug(layer.id))
+    .filter(Boolean);
+
 const LandscapeExplorer = () => {
-  const selectedState = useRecoilValue(stateAtom);
-  const selectedDistrict = useRecoilValue(districtAtom);
-  const selectedTehsil = useRecoilValue(blockAtom);
+  const [statesData, setStatesData] = useRecoilState(stateDataAtom);
+  const [selectedState, setSelectedState] = useRecoilState(stateAtom);
+  const [selectedDistrict, setSelectedDistrict] = useRecoilState(districtAtom);
+  const [selectedTehsil, setSelectedTehsil] = useRecoilState(blockAtom);
   const routeLocation = useLocation();
+  const { patchParams } = useDeepLinkWriter();
   const [project, setProject] = useState(null);
   const [legends, setLegends] = useState([]);
   const [error, setError] = useState("");
   const [retryKey, setRetryKey] = useState(0);
+  const [resolvingScope, setResolvingScope] = useState(false);
   const currentScopeKeyRef = useRef("");
   const lazyQueueRef = useRef(Promise.resolve());
   const lazyStateSequenceRef = useRef(0);
   const hydratedLayersRef = useRef(new Map());
   const hydrationDirtyRef = useRef(false);
   const lazyAbortRef = useRef(null);
+  const workspaceReadyRef = useRef(false);
+  const viewReaderRef = useRef(null);
+  const latestViewerProjectRef = useRef(null);
+  const initialDeepLinkRef = useRef({ scopeKey: "", parsed: null });
 
-  const scope = useMemo(() => {
-    const params = new URLSearchParams(routeLocation.search);
-    return {
-      state: params.get("state") || labelOf(selectedState),
-      district: params.get("district") || labelOf(selectedDistrict),
-      tehsil: params.get("tehsil") || labelOf(selectedTehsil),
+  const parsedDeepLink = useMemo(
+    () => parseExploreDataDeepLink(routeLocation.search),
+    [routeLocation.search]
+  );
+
+  const needsAdminLookup = Boolean(
+    !(
+      parsedDeepLink.scope.state &&
+      parsedDeepLink.scope.district &&
+      parsedDeepLink.scope.tehsil
+    ) &&
+      (parsedDeepLink.scope.stateId ||
+        parsedDeepLink.scope.districtId ||
+        parsedDeepLink.scope.blockId ||
+        parsedDeepLink.scope.district ||
+        parsedDeepLink.scope.tehsil)
+  );
+
+  useEffect(() => {
+    if (statesData !== null) return undefined;
+    let cancelled = false;
+    if (needsAdminLookup) setResolvingScope(true);
+    getStates()
+      .then((data) => {
+        if (!cancelled) setStatesData(data);
+      })
+      .finally(() => {
+        if (!cancelled) setResolvingScope(false);
+      });
+    return () => {
+      cancelled = true;
     };
-  }, [
-    routeLocation.search,
-    selectedDistrict,
-    selectedState,
-    selectedTehsil,
-  ]);
+  }, [needsAdminLookup, setStatesData, statesData]);
+
+  const resolvedFromIds = useMemo(() => {
+    if (!needsAdminLookup || !Array.isArray(statesData)) return null;
+    return resolveAdminHierarchy(statesData, parsedDeepLink.scope);
+  }, [needsAdminLookup, parsedDeepLink.scope, statesData]);
+
+  const scope = useMemo(
+    () => ({
+      state:
+        parsedDeepLink.scope.state ||
+        labelOf(resolvedFromIds?.state) ||
+        labelOf(selectedState),
+      district:
+        parsedDeepLink.scope.district ||
+        labelOf(resolvedFromIds?.district) ||
+        labelOf(selectedDistrict),
+      tehsil:
+        parsedDeepLink.scope.tehsil ||
+        labelOf(resolvedFromIds?.block) ||
+        labelOf(selectedTehsil),
+    }),
+    [
+      parsedDeepLink.scope.district,
+      parsedDeepLink.scope.state,
+      parsedDeepLink.scope.tehsil,
+      resolvedFromIds,
+      selectedDistrict,
+      selectedState,
+      selectedTehsil,
+    ]
+  );
 
   const hasLocation = Boolean(scope.state && scope.district && scope.tehsil);
   const scopeKey = [scope.state, scope.district, scope.tehsil].join("|");
+
+  // Capture initial deep-link options once per tehsil scope so live URL sync
+  // (layer toggles / camera pans) never rebuilds the GeoLibre project.
+  if (initialDeepLinkRef.current.scopeKey !== scopeKey) {
+    initialDeepLinkRef.current = { scopeKey, parsed: parsedDeepLink };
+  }
+  const initialDeepLink = initialDeepLinkRef.current.parsed || parsedDeepLink;
+
+  // Keep the URL canonical as soon as a valid tehsil scope is known (e.g., when
+  // arriving from `/` with Recoil state or via legacy `?block=` / ID-only params).
+  useEffect(() => {
+    if (!hasLocation) return;
+    patchParams(
+      {
+        state: scope.state,
+        district: scope.district,
+        tehsil: scope.tehsil,
+      },
+      {
+        replace: true,
+        removeKeys: ["block", "stateId", "districtId", "blockId", "tehsilId"],
+      }
+    );
+  }, [hasLocation, patchParams, scope.district, scope.state, scope.tehsil]);
+
+  // Hydrate Recoil location atoms when landing on a direct `/explore_data` URL
+  // so navigating back to `/` or `/kyl_dashboard` preserves the selected tehsil.
+  useEffect(() => {
+    if (!hasLocation || !Array.isArray(statesData)) return;
+    if (
+      labelOf(selectedState) === scope.state &&
+      labelOf(selectedDistrict) === scope.district &&
+      labelOf(selectedTehsil) === scope.tehsil
+    ) {
+      return;
+    }
+    const matched = resolveAdminHierarchy(statesData, scope);
+    if (matched.state && matched.district && matched.block) {
+      setSelectedState(matched.state);
+      setSelectedDistrict(matched.district);
+      setSelectedTehsil(matched.block);
+    }
+  }, [
+    hasLocation,
+    scope,
+    selectedDistrict,
+    selectedState,
+    selectedTehsil,
+    setSelectedDistrict,
+    setSelectedState,
+    setSelectedTehsil,
+    statesData,
+  ]);
 
   useEffect(() => {
     lazyAbortRef.current?.abort();
@@ -102,6 +231,8 @@ const LandscapeExplorer = () => {
     lazyQueueRef.current = Promise.resolve();
     hydratedLayersRef.current = new Map();
     hydrationDirtyRef.current = false;
+    workspaceReadyRef.current = false;
+    latestViewerProjectRef.current = null;
     setLegends([]);
     return () => lazyAbortRef.current?.abort();
   }, [scopeKey, retryKey]);
@@ -114,11 +245,19 @@ const LandscapeExplorer = () => {
   useEffect(() => {
     if (!hasLocation) return undefined;
     const controller = new AbortController();
+    const initialOptions = initialDeepLinkRef.current.parsed || parsedDeepLink;
     setProject(null);
     setError("");
 
     buildGeoLibreProject({
-      ...scope,
+      state: scope.state,
+      district: scope.district,
+      tehsil: scope.tehsil,
+      initialVisibleLayers: initialOptions.hasExplicitLayers
+        ? initialOptions.layers
+        : null,
+      initialCamera: initialOptions.camera,
+      basemapStyleUrl: initialOptions.basemap,
       signal: controller.signal,
       viewport: {
         width: Math.max(window.innerWidth - 340, 320),
@@ -140,13 +279,93 @@ const LandscapeExplorer = () => {
       });
 
     return () => controller.abort();
-  }, [hasLocation, retryKey, scope]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hasLocation, retryKey, scope.state, scope.district, scope.tehsil]);
+
+  const syncProjectToUrl = useCallback(
+    (viewerProject, { debounceMs = 300 } = {}) => {
+      if (!viewerProject || scopeKeyOf(viewerProject) !== currentScopeKeyRef.current) {
+        return;
+      }
+      const visibleSlugs = visibleLayerSlugsOf(viewerProject);
+      const cameraParams = formatCameraParams(viewerProject.mapView);
+      const patch = {
+        layers: visibleSlugs.length
+          ? formatListParam(visibleSlugs)
+          : EXPLORE_DATA_LAYERS_NONE,
+        ...cameraParams,
+      };
+      const removeKeys = ["bbox", "lon", "z"];
+      if (!cameraParams.bearing) removeKeys.push("bearing");
+      if (!cameraParams.pitch) removeKeys.push("pitch");
+      patchParams(patch, { replace: true, debounceMs, removeKeys });
+    },
+    [patchParams]
+  );
+
+  const handleWorkspaceReady = useCallback(() => {
+    workspaceReadyRef.current = true;
+    if (latestViewerProjectRef.current) {
+      syncProjectToUrl(latestViewerProjectRef.current, { debounceMs: 0 });
+    }
+  }, [syncProjectToUrl]);
+
+  const resolveShareUrl = useCallback(async () => {
+    if (!hasLocation) return window.location.href;
+    const liveView =
+      (await viewReaderRef.current?.()) ||
+      latestViewerProjectRef.current?.mapView ||
+      project?.mapView ||
+      null;
+    const activeProject = latestViewerProjectRef.current || project;
+    const visibleSlugs = activeProject ? visibleLayerSlugsOf(activeProject) : null;
+    const cameraParams = formatCameraParams(liveView);
+    const patch = {
+      state: scope.state,
+      district: scope.district,
+      tehsil: scope.tehsil,
+      ...(visibleSlugs !== null
+        ? {
+            layers: visibleSlugs.length
+              ? formatListParam(visibleSlugs)
+              : EXPLORE_DATA_LAYERS_NONE,
+          }
+        : {}),
+      ...cameraParams,
+    };
+    const removeKeys = ["block", "bbox", "lon", "z"];
+    if (!cameraParams.bearing) removeKeys.push("bearing");
+    if (!cameraParams.pitch) removeKeys.push("pitch");
+    patchParams(patch, { replace: true, debounceMs: 0, removeKeys });
+
+    return buildExploreDataUrl(
+      {
+        ...scope,
+        layers: visibleSlugs ?? undefined,
+        camera: liveView,
+        basemap: initialDeepLink.basemap,
+        hover: initialDeepLink.hover === true,
+      },
+      { origin: window.location.origin }
+    );
+  }, [
+    hasLocation,
+    initialDeepLink.basemap,
+    initialDeepLink.hover,
+    patchParams,
+    project,
+    scope,
+  ]);
 
   const handleProjectState = useCallback((viewerProject) => {
     const viewerScopeKey = scopeKeyOf(viewerProject);
     if (viewerScopeKey !== currentScopeKeyRef.current) return;
+    latestViewerProjectRef.current = viewerProject;
     if (viewerScopeKey === currentScopeKeyRef.current) {
       setLegends(activeGeoLibreLegends(viewerProject));
+    }
+    if (workspaceReadyRef.current) {
+      syncProjectToUrl(viewerProject, { debounceMs: 300 });
     }
     const sequence = lazyStateSequenceRef.current + 1;
     lazyStateSequenceRef.current = sequence;
@@ -211,7 +430,26 @@ const LandscapeExplorer = () => {
           setError(loadError instanceof Error ? loadError.message : "A layer could not be prepared.");
         }
       });
-  }, []);
+  }, [syncProjectToUrl]);
+
+  if (!hasLocation && resolvingScope) {
+    return (
+      <div className="flex h-screen flex-col bg-slate-100">
+        <LandingNavbar downloadScope={scope} />
+        <main className="flex min-h-0 flex-1 items-center justify-center p-6">
+          <div className="max-w-md rounded-2xl bg-white p-7 text-center shadow-xl">
+            <div className="mx-auto h-9 w-9 animate-spin rounded-full border-4 border-purple-100 border-t-purple-700" />
+            <h1 className="mt-4 text-base font-semibold text-slate-900">
+              Resolving location
+            </h1>
+            <p className="mt-1 text-sm text-slate-600">
+              Looking up the requested state, district, and tehsil…
+            </p>
+          </div>
+        </main>
+      </div>
+    );
+  }
 
   if (!hasLocation) {
     return (
@@ -249,13 +487,19 @@ const LandscapeExplorer = () => {
 
   return (
     <div className="flex h-screen flex-col overflow-hidden bg-white">
-      <LandingNavbar downloadScope={scope} />
+      <LandingNavbar
+        downloadScope={scope}
+        resolveShareUrl={resolveShareUrl}
+      />
       <GeoLibreFrame
         key={`${scopeKey}:${retryKey}`}
         project={project}
         preparationError={error}
         warning={warning}
         legends={legends}
+        hoverEnabled={initialDeepLink.hover === true}
+        viewReaderRef={viewReaderRef}
+        onWorkspaceReady={handleWorkspaceReady}
         onProjectState={handleProjectState}
         onRetry={() => setRetryKey((value) => value + 1)}
       />

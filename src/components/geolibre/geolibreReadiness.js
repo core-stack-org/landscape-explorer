@@ -60,10 +60,31 @@ export class GeoLibreReadiness {
     this.poll();
   }
 
-  command(method, params, done) {
+  command(method, params, done, { optional = false } = {}) {
     const requestId = `kyl-${this.sequence}-${method}-${++this.commandCount}`;
-    this.pendingCommands.set(requestId, { done, method });
+    this.pendingCommands.set(requestId, { done, method, optional });
     this.post({ type: "geolibre:command", requestId, method, params });
+    return requestId;
+  }
+
+  queryView(timeoutMs = 1500) {
+    if (!this.handshake || !this.bootComplete || this.failed) {
+      return Promise.resolve(this.liveProject?.mapView ?? null);
+    }
+    return new Promise(resolve => {
+      let settled = false;
+      const finish = value => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        resolve(value ?? this.liveProject?.mapView ?? null);
+      };
+      const requestId = this.command("getView", {}, finish, { optional: true });
+      const timer = setTimeout(() => {
+        this.pendingCommands.delete(requestId);
+        finish(this.liveProject?.mapView ?? null);
+      }, timeoutMs);
+    });
   }
 
   poll() {
@@ -76,13 +97,39 @@ export class GeoLibreReadiness {
         this.mapChecked = true;
         this.log("map_initialized", { sequence: this.sequence, handshakeToMapMs: Math.round(this.now() - this.handshakeAt) });
         const afterFit = () => this.startNextLayer();
-        if (!this.fittedScopes.has(this.scopeKey) && this.project.mapView?.bbox?.length === 4) {
-          this.command("fitBounds", { bounds: this.project.mapView.bbox }, () => {
-            this.fittedScopes.add(this.scopeKey);
-            this.log("initial_bounds_fit_confirmed", { sequence: this.sequence });
-            afterFit();
-          });
-        } else afterFit();
+        if (!this.fittedScopes.has(this.scopeKey)) {
+          const deepLinkView = this.project.metadata?.deepLinkView;
+          if (deepLinkView?.mode === "camera" && Array.isArray(deepLinkView.center) && Number.isFinite(deepLinkView.zoom)) {
+            this.command("setView", {
+              center: deepLinkView.center,
+              zoom: deepLinkView.zoom,
+              bearing: deepLinkView.bearing ?? 0,
+              pitch: deepLinkView.pitch ?? 0,
+            }, () => {
+              this.fittedScopes.add(this.scopeKey);
+              this.log("deep_link_view_applied", { sequence: this.sequence });
+              afterFit();
+            });
+            return;
+          }
+          if (deepLinkView?.mode === "bbox" && deepLinkView.bbox?.length === 4) {
+            this.command("fitBounds", { bounds: deepLinkView.bbox }, () => {
+              this.fittedScopes.add(this.scopeKey);
+              this.log("deep_link_bbox_applied", { sequence: this.sequence });
+              afterFit();
+            });
+            return;
+          }
+          if (this.project.mapView?.bbox?.length === 4) {
+            this.command("fitBounds", { bounds: this.project.mapView.bbox }, () => {
+              this.fittedScopes.add(this.scopeKey);
+              this.log("initial_bounds_fit_confirmed", { sequence: this.sequence });
+              afterFit();
+            });
+            return;
+          }
+        }
+        afterFit();
       });
     }
   }
@@ -132,7 +179,14 @@ export class GeoLibreReadiness {
       const command = this.pendingCommands.get(data.requestId);
       if (!command) return;
       this.pendingCommands.delete(data.requestId);
-      if (!data.ok) { this.fail("unavailable", { method: command.method, message: data.error }); return; }
+      if (!data.ok) {
+        if (command.optional) {
+          command.done(null);
+          return;
+        }
+        this.fail("unavailable", { method: command.method, message: data.error });
+        return;
+      }
       command.done(data.value);
       return;
     }

@@ -12,6 +12,7 @@ import {
 } from "../../config/geolibreLayers";
 import { fieldDefinitionFor } from "../../config/geolibreFieldUnits";
 import CATALOG from "../../config/geolibreCatalog.json";
+import { normalizeGeoLibreLayerSlug, parseSafeHttpUrl } from "../../deepLinks/codec";
 
 const PRESENTATION = CATALOG.layers;
 const GEOLIBRE_FIELD_METADATA = CATALOG.fieldMetadataBySource;
@@ -1317,10 +1318,14 @@ const buildVectorLayer = ({
   failure,
   loaded = false,
   baseUrl,
+  visibleOverride,
 }) => {
   const outline = boundaryColorForLayer(catalogLayer.id);
   const style = { ...layerStyle(catalogLayer, data), ...(outline ? { strokeColor: outline, simpleStyleEnabled: true } : {}) };
-  const isDefaultDisplay = catalogLayer.defaultVisible === true;
+  const isDefaultDisplay =
+    typeof visibleOverride === "boolean"
+      ? visibleOverride
+      : catalogLayer.defaultVisible === true;
   const loadState = failure ? "error" : loaded ? "loaded" : "unloaded";
   return applyMissingDataStyle({
     id: `corestack-${catalogLayer.id}`,
@@ -1371,7 +1376,13 @@ const buildVectorLayer = ({
   });
 };
 
-const buildRasterLayer = ({ catalogLayer, layerName, baseUrl, bounds }) => {
+const buildRasterLayer = ({
+  catalogLayer,
+  layerName,
+  baseUrl,
+  bounds,
+  visibleOverride,
+}) => {
   const wmsSource = buildWmsSource(baseUrl, catalogLayer, layerName, bounds);
   const wcsDownloadUrl = buildWcsUrl(baseUrl, catalogLayer, layerName);
   const source = {
@@ -1383,18 +1394,23 @@ const buildRasterLayer = ({ catalogLayer, layerName, baseUrl, bounds }) => {
     wmsUrl: wmsSource.url,
   };
   const style = layerStyle(catalogLayer);
+  const hasVisibleOverride = typeof visibleOverride === "boolean";
   return {
     id: `corestack-${catalogLayer.id}`,
     name: displayLayerName(catalogLayer),
     description: catalogLayer.description,
     type: "raster",
     source,
-    visible: catalogLayer.defaultVisible === true && !catalogLayer.startupDelayMs,
+    visible: hasVisibleOverride
+      ? visibleOverride
+      : catalogLayer.defaultVisible === true && !catalogLayer.startupDelayMs,
     opacity: 1,
     style,
     metadata: {
       service: "wms",
-      ...(catalogLayer.defaultVisible && catalogLayer.startupDelayMs ? { startupDelayMs: catalogLayer.startupDelayMs } : {}),
+      ...(!hasVisibleOverride && catalogLayer.defaultVisible && catalogLayer.startupDelayMs
+        ? { startupDelayMs: catalogLayer.startupDelayMs }
+        : {}),
       corestack: {
         ...coreStackMetadata(
           catalogLayer,
@@ -1776,6 +1792,9 @@ export const buildGeoLibreProject = async ({
   district,
   tehsil,
   viewport,
+  initialVisibleLayers = null,
+  initialCamera = null,
+  basemapStyleUrl = "",
   geoserverUrl = process.env.REACT_APP_GEOSERVER_URL || DEFAULT_GEOSERVER_URL,
   signal,
   onProgress = () => {},
@@ -1812,8 +1831,20 @@ export const buildGeoLibreProject = async ({
     );
   }
   const createProject = () => {
+    const hasExplicitLayers = Array.isArray(initialVisibleLayers);
+    const requestedLayerSet = hasExplicitLayers
+      ? new Set(
+          initialVisibleLayers
+            .map(normalizeGeoLibreLayerSlug)
+            .filter(Boolean)
+        )
+      : null;
+
     const layers = GEOLIBRE_LAYERS.map((catalogLayer) => {
       const layerName = catalogLayer.layerName(scope);
+      const visibleOverride = hasExplicitLayers
+        ? requestedLayerSet.has(catalogLayer.id)
+        : undefined;
       if (catalogLayer.sourceType === "wfs") {
         return buildVectorLayer({
           catalogLayer,
@@ -1822,9 +1853,16 @@ export const buildGeoLibreProject = async ({
           data: EMPTY_FEATURE_COLLECTION,
           request: buildWfsRequest(baseUrl, catalogLayer, layerName),
           loaded: false,
+          visibleOverride,
         });
       }
-      return buildRasterLayer({ catalogLayer, layerName, baseUrl, bounds });
+      return buildRasterLayer({
+        catalogLayer,
+        layerName,
+        baseUrl,
+        bounds,
+        visibleOverride,
+      });
     });
     const orderedLayers = orderGeoLibreLayers(layers);
     const styles = Object.fromEntries(
@@ -1832,11 +1870,46 @@ export const buildGeoLibreProject = async ({
     );
     const viewer = resolveGeoLibreViewer();
 
+    let mapView = mapViewFromBounds(bounds, viewport);
+    let deepLinkView = null;
+    if (
+      initialCamera?.mode === "camera" &&
+      Array.isArray(initialCamera.center) &&
+      initialCamera.center.every(Number.isFinite) &&
+      Number.isFinite(initialCamera.zoom)
+    ) {
+      mapView = {
+        center: initialCamera.center,
+        zoom: initialCamera.zoom,
+        bearing: Number.isFinite(initialCamera.bearing) ? initialCamera.bearing : 0,
+        pitch: Number.isFinite(initialCamera.pitch) ? initialCamera.pitch : 0,
+        bbox: bounds,
+      };
+      deepLinkView = {
+        mode: "camera",
+        center: mapView.center,
+        zoom: mapView.zoom,
+        bearing: mapView.bearing,
+        pitch: mapView.pitch,
+      };
+    } else if (
+      initialCamera?.mode === "bbox" &&
+      validBounds(initialCamera.bbox)
+    ) {
+      mapView = mapViewFromBounds(initialCamera.bbox, viewport);
+      deepLinkView = {
+        mode: "bbox",
+        bbox: initialCamera.bbox,
+      };
+    }
+
+    const safeBasemap = parseSafeHttpUrl(basemapStyleUrl);
+
     return {
       version: GEOLIBRE_PROJECT_FORMAT_VERSION,
       name: `${tehsil}, ${district}: CoRE Stack landscape`,
-      mapView: mapViewFromBounds(bounds, viewport),
-      basemapStyleUrl: DEFAULT_GEOLIBRE_BASEMAP_STYLE,
+      mapView,
+      basemapStyleUrl: safeBasemap || DEFAULT_GEOLIBRE_BASEMAP_STYLE,
       basemapVisible: true,
       basemapOpacity: 1,
       layers: orderedLayers,
@@ -1867,6 +1940,8 @@ export const buildGeoLibreProject = async ({
           notice: "CoRE Stack datasets are available under CC BY 4.0",
         },
         scope: { level: "tehsil", state, district, tehsil, bounds },
+        ...(deepLinkView ? { deepLinkView } : {}),
+        ...(hasExplicitLayers ? { deepLinkLayers: [...requestedLayerSet] } : {}),
         geolibre: {
           applicationVersion: GEOLIBRE_CONFIG.version,
           projectFormatVersion: GEOLIBRE_PROJECT_FORMAT_VERSION,

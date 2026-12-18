@@ -4,8 +4,10 @@ import Select from 'react-select';
 const SelectButton = ({ stateData, handleItemSelect, setState, currVal, isClearable }) => {
   // ---------- sort by label, keeping original untouched ----------
   const sortedOptions = useMemo(() => {
-    if (!stateData) return [];
-    return [...stateData].sort((a, b) => a.label.localeCompare(b.label));
+    if (!Array.isArray(stateData)) return [];
+    return [...stateData].sort((a, b) =>
+      String(a?.label ?? "").localeCompare(String(b?.label ?? ""))
+    );
   }, [stateData]);
 
   const customStyles = {
@@ -37,7 +39,7 @@ const SelectButton = ({ stateData, handleItemSelect, setState, currVal, isCleara
         options={sortedOptions}     
         value={currVal}
         onChange={(e) => handleItemSelect(setState, e)}
-        isDisabled={!stateData}
+        isDisabled={!Array.isArray(stateData)}
         isClearable={isClearable}
       />
     </div>

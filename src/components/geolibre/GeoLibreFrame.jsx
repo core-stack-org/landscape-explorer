@@ -105,6 +105,7 @@ const GeoLibreFrame = ({
   onProjectState,
   onWorkspaceReady,
   hoverEnabled = false,
+  viewReaderRef = null,
 }) => {
   const frameRef = useRef(null);
   const bridgeRef = useRef(null);
@@ -194,6 +195,12 @@ const GeoLibreFrame = ({
       onReady: timing => callbacksRef.current.onWorkspaceReady?.(timing),
     });
     bridgeRef.current = bridge;
+    if (viewReaderRef) {
+      viewReaderRef.current = () =>
+        bridgeRef.current
+          ? bridgeRef.current.queryView()
+          : Promise.resolve(liveProjectRef.current?.mapView ?? null);
+    }
     const handleMessage = event => {
       if (event.origin !== viewer.origin || event.source !== frame?.contentWindow || !event.data || typeof event.data !== "object") return;
       bridge.receive(event.data);
@@ -201,11 +208,12 @@ const GeoLibreFrame = ({
     window.addEventListener("message", handleMessage);
     return () => {
       window.removeEventListener("message", handleMessage);
+      if (viewReaderRef) viewReaderRef.current = null;
       bridge.dispose();
       bridgeRef.current = null;
       sentSignatureRef.current = "";
     };
-  }, [addTechnicalLog, viewer.origin, viewer.url]);
+  }, [addTechnicalLog, viewReaderRef, viewer.origin, viewer.url]);
 
   useEffect(() => {
     const previousHoverEnabled = previousHoverEnabledRef.current;
