@@ -1,21 +1,32 @@
-const DEFAULT_VIEWER_URL = "https://geolibre.core-stack.org/";
+export const OFFICIAL_GEOLIBRE_VIEWER_URL = "https://web.geolibre.app/";
+const DEFAULT_VIEWER_URL = OFFICIAL_GEOLIBRE_VIEWER_URL;
+
+export const LEGACY_FROZEN_VIEWER_ORIGINS = Object.freeze([
+  "https://geolibre.core-stack.org",
+]);
 
 /**
- * The preferred GeoLibre application version for a versioned deployment.
+ * The latest verified GeoLibre application release for this integration.
  *
- * The public web.geolibre.app URL is unversioned, so this value does not select
- * what that server returns. By default KYL accepts compatible 2.x/3.x viewers and
- * uses this value only for {version} URL templates and project metadata.
+ * The public web.geolibre.app deployment is rolling and unversioned, so this
+ * value does not pin what that host serves. By default KYL accepts compatible
+ * 3.x viewers starting from `minimumCompatibleVersion`, uses `version` for
+ * `{version}` URL templates and project metadata, and falls back to the
+ * official rolling host if a non-strict custom host is stale or unreachable.
  */
 export const GEOLIBRE_CONFIG = Object.freeze({
-  version: process.env.REACT_APP_GEOLIBRE_VERSION || "2.6.0",
-  minimumCompatibleVersion: "2.6.0",
+  version: process.env.REACT_APP_GEOLIBRE_VERSION || "3.14.0",
+  minimumCompatibleVersion: "3.6.0",
   // Inclusive ceiling; the minimum compatible version supplies the lower bound.
   supportedMajorVersion: 3,
   viewerUrlTemplate:
     process.env.REACT_APP_GEOLIBRE_URL_TEMPLATE ||
     process.env.REACT_APP_GEOLIBRE_URL ||
     DEFAULT_VIEWER_URL,
+  fallbackViewerUrl: OFFICIAL_GEOLIBRE_VIEWER_URL,
+  allowFallbackToOfficial:
+    process.env.REACT_APP_GEOLIBRE_STRICT_VERSION !== "true" &&
+    process.env.REACT_APP_GEOLIBRE_DISABLE_FALLBACK !== "true",
   strictVersion:
     process.env.REACT_APP_GEOLIBRE_STRICT_VERSION === "true",
 });
@@ -37,6 +48,16 @@ const compareVersions = (left, right) => {
   return 0;
 };
 
+export const isLegacyFrozenViewerUrl = (value) => {
+  if (!value) return false;
+  try {
+    const origin = new URL(String(value)).origin;
+    return LEGACY_FROZEN_VIEWER_ORIGINS.includes(origin);
+  } catch {
+    return false;
+  }
+};
+
 export const resolveGeoLibreViewer = (config = GEOLIBRE_CONFIG) => {
   const version = String(config.version).replace(/^v/, "");
   const versionPinned = config.viewerUrlTemplate.includes("{version}");
@@ -48,6 +69,25 @@ export const resolveGeoLibreViewer = (config = GEOLIBRE_CONFIG) => {
   url.searchParams.set("embed", "1");
   url.searchParams.set("welcome", "0");
   return { url: url.toString(), origin: url.origin, versionPinned };
+};
+
+export const resolveOfficialFallbackViewer = (
+  activeViewer,
+  config = GEOLIBRE_CONFIG
+) => {
+  if (
+    !config?.allowFallbackToOfficial ||
+    config.strictVersion ||
+    !config.fallbackViewerUrl
+  ) {
+    return null;
+  }
+  const fallback = resolveGeoLibreViewer({
+    ...config,
+    viewerUrlTemplate: config.fallbackViewerUrl,
+  });
+  if (activeViewer?.origin === fallback.origin) return null;
+  return fallback;
 };
 
 export const geoLibreVersionStatus = (

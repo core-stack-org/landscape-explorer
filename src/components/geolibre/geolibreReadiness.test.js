@@ -1,3 +1,4 @@
+import { GEOLIBRE_CONFIG } from "../../config/geolibre.config";
 import { GeoLibreReadiness } from "./geolibreReadiness";
 
 const scope = { state: "S", district: "D", tehsil: "T" };
@@ -13,7 +14,7 @@ const reply = (method, value = null) => {
   bridge.receive({ type: "geolibre:result", requestId: message.requestId, ok: true, value });
 };
 const acknowledge = () => bridge.receive({ type: "geolibre:state", seq: bridge.sequence, project });
-const handshake = () => bridge.receive({ type: "geolibre:ready", version: "3.0.0" });
+const handshake = () => bridge.receive({ type: "geolibre:ready", version: GEOLIBRE_CONFIG.version });
 const initialize = () => { acknowledge(); reply("getView", { center: [0.5, 0.5] }); reply("fitBounds"); };
 const enableRefinements = () => { jest.advanceTimersByTime(1000); reply("setVisibility"); jest.advanceTimersByTime(1000); reply("setVisibility"); };
 beforeEach(() => {
@@ -100,4 +101,24 @@ test("later layer hydration never reopens the completed startup overlay", () => 
   expect(update).not.toHaveBeenCalledWith(expect.objectContaining({ state: "rendering" }));
   expect(onReady).toHaveBeenCalledTimes(1);
   expect(log.mock.calls.filter(([event]) => event === "viewer_startup_complete")).toHaveLength(1);
+});
+
+test("delegates stale viewer handshakes to onHandshakeFailure before failing", () => {
+  const onHandshakeFailure = jest.fn(() => true);
+  const customBridge = new GeoLibreReadiness({
+    post: jest.fn(),
+    update: jest.fn(),
+    log: jest.fn(),
+    onReady: jest.fn(),
+    onProjectState: jest.fn(),
+    onHandshakeFailure,
+  });
+  customBridge.receive({ type: "geolibre:ready", version: "3.4.0" });
+  expect(onHandshakeFailure).toHaveBeenCalledWith(
+    expect.objectContaining({
+      reason: "incompatible_version",
+      reportedVersion: "3.4.0",
+    })
+  );
+  customBridge.dispose();
 });

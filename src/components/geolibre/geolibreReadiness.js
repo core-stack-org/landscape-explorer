@@ -1,4 +1,4 @@
-import { geoLibreVersionStatus } from "../../config/geolibre.config";
+import { GEOLIBRE_CONFIG, geoLibreVersionStatus } from "../../config/geolibre.config";
 
 export const projectScopeKey = project => {
   const scope = project?.metadata?.scope;
@@ -8,8 +8,26 @@ export const projectScopeKey = project => {
 // The public bridge confirms project acknowledgement and live map commands.
 // It does not expose tile completion; readiness never claims verified rendering.
 export class GeoLibreReadiness {
-  constructor({ post, log, update, onProjectState, onReady, now = () => performance.now() }) {
-    Object.assign(this, { post, log, update, onProjectState, onReady, now });
+  constructor({
+    post,
+    log,
+    update,
+    onProjectState,
+    onReady,
+    onHandshakeFailure = null,
+    versionConfig = GEOLIBRE_CONFIG,
+    now = () => performance.now(),
+  }) {
+    Object.assign(this, {
+      post,
+      log,
+      update,
+      onProjectState,
+      onReady,
+      onHandshakeFailure,
+      versionConfig,
+      now,
+    });
     this.sequence = 0;
     this.commandCount = 0;
     this.pendingCommands = new Map();
@@ -25,6 +43,17 @@ export class GeoLibreReadiness {
     clearTimeout(this.timeout);
     this.timeout = setTimeout(() => {
       this.log(`${phase}_timeout`, { sequence: this.sequence, timeoutMs: 90000 });
+      if (
+        phase === "handshake" &&
+        !this.handshake &&
+        this.onHandshakeFailure?.({
+          reason: "handshake_timeout",
+          message: "GeoLibre handshake timed out.",
+        })
+      ) {
+        this.dispose();
+        return;
+      }
       this.fail("delayed");
     }, 90000);
   }
@@ -114,8 +143,22 @@ export class GeoLibreReadiness {
 
   receive(data) {
     if (data.type === "geolibre:ready") {
-      const status = geoLibreVersionStatus(data.version);
-      if (!status.compatible) { this.fail("unavailable", { message: status.message }); return; }
+      const status = geoLibreVersionStatus(data.version, this.versionConfig);
+      if (!status.compatible) {
+        if (
+          !this.handshake &&
+          this.onHandshakeFailure?.({
+            reason: "incompatible_version",
+            reportedVersion: data.version,
+            message: status.message,
+          })
+        ) {
+          this.dispose();
+          return;
+        }
+        this.fail("unavailable", { message: status.message });
+        return;
+      }
       this.handshake = true;
       this.bootComplete = false;
       this.fittedScopes.clear();

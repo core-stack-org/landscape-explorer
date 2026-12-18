@@ -186,18 +186,15 @@ Layer descriptions reference `layerDescriptionsBySource` through each layer's
 without a matching workbook entry have a short, editable `description` in the
 same catalog file.
 
-The project requests `popup.maxWidth: 480`. GeoLibre's current hover renderer
-still caps its shell at 280px and prevents labels from shrinking; the width
-setting currently affects click popups. `upstream/hover-tooltip-layout.patch`
-adds wrapping and honors the configured width in the public viewer's MapLibre,
-Mapbox and Cesium hover paths. The hosted viewer needs that upstream change
-before wider, wrapping hover tooltips can take effect.
+The project requests `popup.maxWidth: 480`. Configurable popup widths landed
+upstream in GeoLibre 3.x (`#2537`) and are active automatically via the rolling
+`https://web.geolibre.app/` deployment.
 
 `droughtPresentation.js` adds display summaries after GeoServer data loads:
 
 | Display field | Direct source and calculation |
 |---|---|
-| `drought_peak_<year>` | Highest class in the published `drlb_<year>` weekly JSON array: 0 No drought, 1 Mild drought, 2 Moderate drought, 3 Severe drought. Missing or malformed weekly data produces no class. |
+| `drought_peak_<year>` | Highest class in the published `drought_labels_<year>` (or legacy `drlb_<year>`) weekly JSON array: 0 No drought, 1 Mild drought, 2 Moderate drought, 3 Severe drought. Missing or malformed weekly data produces no class. |
 | `drought_peak_intensity` | Highest valid annual peak across the available years. This annual maximum is a GeoLibre summary, not a published classification or drought declaration. |
 | `drought_impact_<year>` | Parse `se_mo_<year>`, which contains up to three published moderate/severe pathway counts. Combine the documented path IDs into crop/soil/vegetation impact groups, then show the group with the largest recorded count; preserve ties. |
 | `drought_dominant_impact` | Sum those recorded group counts across valid years and select the largest group. This grouping and cross-year summary are GeoLibre presentation choices, not source fields or an official causal finding. |
@@ -243,46 +240,61 @@ GeoLibre's native raster sources and avoiding redundant tile reloads. The
 separate `legend` project field retains the complete layer ordering and grouping
 for GeoLibre's Print Layout legend.
 
-## Version configuration
+## Version configuration & continuous sync
 
-The default hosted viewer accepts any GeoLibre release from `2.6.0` up to, but
-not including, `4.0.0`. Compatible 2.x and 3.x hosted upgrades need no KYL code change.
-The compatibility policy is configured in
-`../../config/geolibre.config.js`:
+The default hosted viewer (`https://web.geolibre.app/`) is the official rolling
+upstream deployment and accepts any GeoLibre release from `3.6.0` up to, but
+not including, `4.0.0`. Compatible 3.x hosted upgrades work automatically with
+no KYL code change, while `@geolibre/core` and the tested baseline version stay
+continuously synced via `npm run geolibre:check`, `npm run geolibre:sync`, and
+`.github/workflows/geolibre-autoupdate.yml` (see [`../../../docs/GEOLIBRE_STATUS.md`](../../../docs/GEOLIBRE_STATUS.md)
+and [`../../../AGENTS.md`](../../../AGENTS.md)).
+
+Do **not** replace `https://web.geolibre.app/` with an unmanaged static Docker
+deployment (such as the retired Oct 2026 `https://geolibre.core-stack.org/`
+snapshot): GeoLibre Web is a pure static client-side SPA requiring no backend
+server for KYL WFS/WMS/WCS workflows. `scripts/geolibre-build-guard.mjs` blocks
+accidental `.env` or source regressions to frozen Docker hosts at build time,
+and `GeoLibreFrame` automatically falls back to `https://web.geolibre.app/` if
+a non-strict custom host responds with a stale version or times out.
+
+The compatibility policy is configured in `../../config/geolibre.config.js`:
 
 ```js
 export const GEOLIBRE_CONFIG = Object.freeze({
-  version: process.env.REACT_APP_GEOLIBRE_VERSION || "2.6.0",
-  minimumCompatibleVersion: "2.6.0",
+  version: process.env.REACT_APP_GEOLIBRE_VERSION || "3.14.0",
+  minimumCompatibleVersion: "3.6.0",
   supportedMajorVersion: 3, // inclusive major-version ceiling
   // ...
 });
 ```
 
-`version` records the preferred/tested release and fills `{version}` in a
-versioned URL template. It cannot select the release served by the unversioned
+`version` records the latest verified upstream release and fills `{version}` in
+a versioned URL template. It cannot select the release served by the unversioned
 `https://web.geolibre.app/` deployment.
 
-For an exactly pinned self-hosted release, set:
+For an intentionally self-hosted, CI-synced versioned mirror, set:
 
 ```dotenv
-REACT_APP_GEOLIBRE_VERSION=2.6.0
+REACT_APP_GEOLIBRE_VERSION=3.14.0
 REACT_APP_GEOLIBRE_URL_TEMPLATE=https://maps.example.org/geolibre/{version}/
 REACT_APP_GEOLIBRE_STRICT_VERSION=true
+REACT_APP_GEOLIBRE_ALLOW_SELF_HOSTED=true
 ```
 
 The hosted URL follows GeoLibre's current web deployment and may also be served
 from an existing browser cache. KYL checks its reported version, accepts the
-compatible 2.x/3.x range, and rejects releases outside that range. The minimum
-version supplies the lower bound; `supportedMajorVersion` is the inclusive
-upper major-version bound. This check alone does not provide an older hosted
-build when the rolling site upgrades beyond the ceiling. `{version}` is replaced
-automatically for versioned deployments. A major-version update should update
-the compatibility rules and project/bridge tests, not just the version value.
+compatible 3.x range (`>= 3.6.0`), and rejects releases outside that range. The
+minimum version supplies the lower bound; `supportedMajorVersion` is the
+inclusive upper major-version bound. This check alone does not provide an older
+hosted build when the rolling site upgrades beyond the ceiling. `{version}` is
+replaced automatically for versioned deployments. A major-version update (`4.x`)
+must update the compatibility rules and project/bridge tests (including
+`@geolibre/core`'s `parseProject()` contract test), not just the version value.
 The small badge over the iframe reports the version that actually completed the
 GeoLibre handshake and whether its deployment URL is `rolling` or `pinned`.
 
-GeoLibre's application version (`2.6.0`) is separate from its project schema
+GeoLibre's application version (`3.14.0`) is separate from its project schema
 version (`0.2.0`). Do not change the project format merely when upgrading the
 application.
 

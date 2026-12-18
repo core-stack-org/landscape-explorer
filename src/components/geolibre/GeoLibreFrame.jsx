@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   GEOLIBRE_CONFIG,
   resolveGeoLibreViewer,
+  resolveOfficialFallbackViewer,
 } from "../../config/geolibre.config";
 import GeoLibreLegend from "./GeoLibreLegend";
 import { GeoLibreReadiness } from "./geolibreReadiness";
@@ -105,6 +106,7 @@ const GeoLibreFrame = ({
   onProjectState,
   onWorkspaceReady,
   hoverEnabled = false,
+  viewerConfig = GEOLIBRE_CONFIG,
 }) => {
   const frameRef = useRef(null);
   const bridgeRef = useRef(null);
@@ -121,10 +123,11 @@ const GeoLibreFrame = ({
   const [viewerIssue, setViewerIssue] = useState("");
   const [viewerVersion, setViewerVersion] = useState("");
   const [backgroundIssue, setBackgroundIssue] = useState("");
+  const [fallbackViewer, setFallbackViewer] = useState(null);
 
-  const viewer = useMemo(() => {
+  const primaryViewer = useMemo(() => {
     try {
-      return { ...resolveGeoLibreViewer(), error: "" };
+      return { ...resolveGeoLibreViewer(viewerConfig), error: "" };
     } catch (error) {
       return {
         url: "",
@@ -135,7 +138,13 @@ const GeoLibreFrame = ({
             : "The configured GeoLibre URL is invalid.",
       };
     }
-  }, []);
+  }, [viewerConfig]);
+
+  useEffect(() => {
+    setFallbackViewer(null);
+  }, [primaryViewer.url]);
+
+  const viewer = fallbackViewer || primaryViewer;
 
   const addTechnicalLog = useCallback((event, details) => {
     const entry = { timestamp: new Date().toISOString(), event, ...(details ? { details } : {}) };
@@ -147,11 +156,12 @@ const GeoLibreFrame = ({
 
   useEffect(() => {
     addTechnicalLog("viewer_configured", {
-      expectedVersion: GEOLIBRE_CONFIG.version,
+      expectedVersion: viewerConfig.version,
       viewerUrl: viewer.url || null,
       configurationError: viewer.error || null,
+      fallbackActive: Boolean(fallbackViewer),
     });
-  }, [addTechnicalLog, viewer.error, viewer.url]);
+  }, [addTechnicalLog, fallbackViewer, viewer.error, viewer.url, viewerConfig.version]);
 
   useEffect(() => {
     if (preparationError) {
@@ -167,6 +177,27 @@ const GeoLibreFrame = ({
     const bridge = new GeoLibreReadiness({
       post: message => frame?.contentWindow?.postMessage(message, viewer.origin),
       log: addTechnicalLog,
+      versionConfig: viewerConfig,
+      onHandshakeFailure: ({ reason, reportedVersion, message }) => {
+        if (fallbackViewer) return false;
+        const fallback = resolveOfficialFallbackViewer(
+          { origin: viewer.origin, url: viewer.url },
+          viewerConfig
+        );
+        if (!fallback) return false;
+        addTechnicalLog("viewer_fallback_to_official", {
+          fromUrl: viewer.url,
+          toUrl: fallback.url,
+          reason,
+          reportedVersion: reportedVersion || null,
+          message: message || null,
+        });
+        setViewerVersion("");
+        setViewerIssue("");
+        setViewerState("loading");
+        setFallbackViewer({ ...fallback, error: "" });
+        return true;
+      },
       update: ({ state, issue, version, backgroundIssue: layerIssue }) => {
         if (layerIssue !== undefined) setBackgroundIssue(layerIssue);
         if (state) setViewerState(state);
@@ -205,7 +236,7 @@ const GeoLibreFrame = ({
       bridgeRef.current = null;
       sentSignatureRef.current = "";
     };
-  }, [addTechnicalLog, viewer.origin, viewer.url]);
+  }, [addTechnicalLog, fallbackViewer, viewer.origin, viewer.url, viewerConfig]);
 
   useEffect(() => {
     const previousHoverEnabled = previousHoverEnabledRef.current;
@@ -229,10 +260,10 @@ const GeoLibreFrame = ({
     previousHoverEnabledRef.current = hoverEnabled;
     liveProjectRef.current = effectiveProject;
     const signature = geoLibreProjectLoadSignature(effectiveProject);
-    if (!bridgeRef.current || sentSignatureRef.current === signature) return;
+    if (!viewer.url || !bridgeRef.current || sentSignatureRef.current === signature) return;
     sentSignatureRef.current = signature;
     bridgeRef.current.load(effectiveProject);
-  }, [hoverEnabled, project]);
+  }, [hoverEnabled, project, viewer.url]);
 
   const activeIssue = viewer.error
     ? "unavailable"
@@ -262,6 +293,7 @@ const GeoLibreFrame = ({
     <main className="relative min-h-0 flex-1 overflow-hidden bg-slate-100">
       {viewer.url && (
         <iframe
+          key={viewer.url}
           ref={frameRef}
           src={viewer.url}
           title="GeoLibre GIS workspace"

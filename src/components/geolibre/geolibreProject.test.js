@@ -31,14 +31,26 @@ import {
 } from "./geolibreProject";
 import CATALOG from "../../config/geolibreCatalog.json";
 import { fieldDefinitionFor } from "../../config/geolibreFieldUnits";
-const GEOLIBRE_FIELD_METADATA = CATALOG.fieldMetadataBySource;
-const PRESENTATION = CATALOG.layers;
 import {
   GEOLIBRE_LAYERS,
   GEOLIBRE_NREGA_CATEGORIES,
 } from "../../config/geolibreLayers";
+import {
+  GEOLIBRE_CONFIG,
+  GEOLIBRE_PROJECT_FORMAT_VERSION,
+} from "../../config/geolibre.config";
 import { createExpression } from "@maplibre/maplibre-gl-style-spec";
-import { resolvePopupRows, resolvePopupTitle, buildLayerPanelUnits } from "@geolibre/core";
+import {
+  PROJECT_VERSION,
+  buildLayerPanelUnits,
+  parseProject,
+  resolvePopupRows,
+  resolvePopupTitle,
+  serializeProject,
+} from "@geolibre/core";
+
+const GEOLIBRE_FIELD_METADATA = CATALOG.fieldMetadataBySource;
+const PRESENTATION = CATALOG.layers;
 
 const location = {
   state: "Assam",
@@ -2229,4 +2241,95 @@ test("auto hover mode uses descriptions only when every selected description fit
   expect(resolvePopupRows(short, { popup: shortPopup, hover: true })[0].label).toBe(
     `${CATALOG.fieldMetadataBySource.tree_in_grassland.area_in_ha.description} (ha)`,
   );
+});
+
+describe("@geolibre/core schema contract", () => {
+  it("keeps the KYL project format version aligned with @geolibre/core", () => {
+    expect(GEOLIBRE_PROJECT_FORMAT_VERSION).toBe(PROJECT_VERSION);
+  });
+
+  it("round-trips the full KYL project and hydrated vector layers through parseProject()", async () => {
+    const project = await buildGeoLibreProject({
+      ...location,
+      fetchFeatureCollection: successfulFetch,
+    });
+    expect(project.metadata.geolibre.applicationVersion).toBe(
+      GEOLIBRE_CONFIG.version
+    );
+
+    const parsedInitial = parseProject(JSON.stringify(project));
+    expect(parsedInitial.version).toBe(PROJECT_VERSION);
+    expect(parsedInitial.layers).toHaveLength(project.layers.length);
+    expect(parsedInitial.layerGroups).toHaveLength(project.layerGroups.length);
+
+    let hydrated = await hydrateGeoLibreVectorLayer({
+      project,
+      layerId: "corestack-drought",
+      fetchFeatureCollection: async () => ({
+        type: "FeatureCollection",
+        features: [
+          {
+            type: "Feature",
+            id: "drought-1",
+            properties: {
+              uid: "12_301304",
+              area_in_ha: 420.5,
+              drlb_2022: "[0, 1, 2, 3]",
+              se_mo_2022: "[1, 0, 2]",
+              frth2_2022: 4,
+            },
+            geometry: polygonFeatureCollection({ typeName: "drought" }).features[0].geometry,
+          },
+        ],
+      }),
+    });
+
+    hydrated = await hydrateGeoLibreVectorLayer({
+      project: hydrated,
+      layerId: "corestack-mws_layers",
+      fetchFeatureCollection: async () => ({
+        type: "FeatureCollection",
+        features: [
+          {
+            type: "Feature",
+            id: "mws-annual-1",
+            properties: {
+              uid: "12_301304",
+              area_in_ha: 420.5,
+              "2021_2022": JSON.stringify({ DeltaG: -24.5 }),
+            },
+            geometry: polygonFeatureCollection({ typeName: "mws" }).features[0].geometry,
+          },
+        ],
+      }),
+    });
+
+    const nregaLayerId = `corestack-nrega_${GEOLIBRE_NREGA_CATEGORIES[0].id}`;
+    hydrated = await hydrateGeoLibreVectorLayer({
+      project: hydrated,
+      layerId: nregaLayerId,
+      fetchFeatureCollection: async () => nregaFeatureCollection,
+    });
+
+    const parsedHydrated = parseProject(JSON.stringify(hydrated));
+    expect(parsedHydrated.layers).toHaveLength(project.layers.length);
+    expect(
+      parsedHydrated.layers.find((layer) => layer.id === "corestack-drought")
+        ?.geojson?.features
+    ).toHaveLength(1);
+    expect(
+      parsedHydrated.layers.find(
+        (layer) => layer.id === "corestack-mws_layers"
+      )?.geojson?.features
+    ).toHaveLength(1);
+    expect(
+      parsedHydrated.layers.find(
+        (layer) => layer.id === nregaLayerId
+      )?.geojson?.features?.length
+    ).toBeGreaterThan(0);
+
+    const serialized = serializeProject(parsedHydrated);
+    expect(typeof serialized).toBe("string");
+    expect(JSON.parse(serialized).layers).toHaveLength(project.layers.length);
+  });
 });

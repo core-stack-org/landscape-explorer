@@ -1,4 +1,5 @@
 import { act, render, screen } from "@testing-library/react";
+import { GEOLIBRE_CONFIG } from "../../config/geolibre.config";
 import GeoLibreFrame, {
   applyGlobalHoverState,
   formatGeoLibreLog,
@@ -21,10 +22,14 @@ const project = {
   layers: [],
 };
 
-const announceReady = (frame, version = "2.6.0") => {
+const announceReady = (
+  frame,
+  version = GEOLIBRE_CONFIG.version,
+  origin = "https://web.geolibre.app"
+) => {
   window.dispatchEvent(
     new MessageEvent("message", {
-      origin: "https://web.geolibre.app",
+      origin,
       source: frame.contentWindow,
       data: { type: "geolibre:ready", version },
     })
@@ -174,14 +179,18 @@ describe("GeoLibre iframe bridge", () => {
     );
   });
 
-  it("loads the project and fits its bbox after a compatible v2.6 handshake", () => {
+  it("loads the project and fits its bbox after a compatible rolling handshake", () => {
     render(<GeoLibreFrame project={project} />);
     const frame = screen.getByTitle("GeoLibre GIS workspace");
     const postMessage = jest.spyOn(frame.contentWindow, "postMessage");
 
-    act(() => announceReady(frame, "2.6.0"));
+    act(() => announceReady(frame, GEOLIBRE_CONFIG.version));
 
-    expect(screen.getByText(/GeoLibre 2\.6\.0 · rolling host/i)).toBeTruthy();
+    expect(
+      screen.getByText(
+        new RegExp(`GeoLibre ${GEOLIBRE_CONFIG.version.replaceAll(".", "\\.")} · rolling host`, "i")
+      )
+    ).toBeTruthy();
 
     expect(postMessage).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -219,19 +228,82 @@ describe("GeoLibre iframe bridge", () => {
     expect(loadCount()).toBe(1);
   });
 
-  it("loads the project after the supported v3 handshake", () => {
+  it("loads the project after a supported minimum 3.x handshake", () => {
     render(<GeoLibreFrame project={project} />);
     const frame = screen.getByTitle("GeoLibre GIS workspace");
     const postMessage = jest.spyOn(frame.contentWindow, "postMessage");
 
-    act(() => announceReady(frame, "3.0.0"));
+    act(() => announceReady(frame, GEOLIBRE_CONFIG.minimumCompatibleVersion));
 
     expect(screen.queryByRole("alert")).toBeNull();
-    expect(screen.getByText(/GeoLibre 3\.0\.0 · rolling host/i)).toBeTruthy();
+    expect(
+      screen.getByText(
+        new RegExp(
+          `GeoLibre ${GEOLIBRE_CONFIG.minimumCompatibleVersion.replaceAll(".", "\\.")} · rolling host`,
+          "i"
+        )
+      )
+    ).toBeTruthy();
     expect(postMessage).toHaveBeenCalledWith(
       expect.objectContaining({ type: "geolibre:load-project", project }),
       "https://web.geolibre.app"
     );
+  });
+
+  it("falls back to web.geolibre.app when a stale self-hosted Docker viewer responds", () => {
+    const staleDockerConfig = {
+      ...GEOLIBRE_CONFIG,
+      viewerUrlTemplate: "https://geolibre.core-stack.org/",
+    };
+    render(<GeoLibreFrame project={project} viewerConfig={staleDockerConfig} />);
+    const frame = screen.getByTitle("GeoLibre GIS workspace");
+    expect(frame.getAttribute("src")).toBe(
+      "https://geolibre.core-stack.org/?embed=1&welcome=0"
+    );
+    const postMessage = jest.spyOn(frame.contentWindow, "postMessage");
+
+    act(() => announceReady(frame, "3.4.0", "https://geolibre.core-stack.org"));
+
+    expect(screen.queryByRole("alert")).toBeNull();
+    const fallbackFrame = screen.getByTitle("GeoLibre GIS workspace");
+    expect(fallbackFrame.getAttribute("src")).toBe(
+      "https://web.geolibre.app/?embed=1&welcome=0"
+    );
+    expect(postMessage).not.toHaveBeenCalledWith(
+      expect.objectContaining({ type: "geolibre:load-project" }),
+      "https://geolibre.core-stack.org"
+    );
+
+    const fallbackPostMessage = jest.spyOn(
+      fallbackFrame.contentWindow,
+      "postMessage"
+    );
+    act(() =>
+      announceReady(
+        fallbackFrame,
+        GEOLIBRE_CONFIG.version,
+        "https://web.geolibre.app"
+      )
+    );
+    expect(fallbackPostMessage).toHaveBeenCalledWith(
+      expect.objectContaining({ type: "geolibre:load-project", project }),
+      "https://web.geolibre.app"
+    );
+  });
+
+  it("falls back to web.geolibre.app when a custom self-hosted viewer times out", () => {
+    const staleDockerConfig = {
+      ...GEOLIBRE_CONFIG,
+      viewerUrlTemplate: "https://geolibre.core-stack.org/",
+    };
+    render(<GeoLibreFrame project={project} viewerConfig={staleDockerConfig} />);
+
+    act(() => jest.advanceTimersByTime(90000));
+
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(
+      screen.getByTitle("GeoLibre GIS workspace").getAttribute("src")
+    ).toBe("https://web.geolibre.app/?embed=1&welcome=0");
   });
 
   it("does not send a project to an incompatible major version", () => {
@@ -274,13 +346,13 @@ describe("GeoLibre iframe bridge", () => {
       {
         timestamp: "2026-07-22T00:00:00.000Z",
         event: "iframe_handshake_timeout",
-        details: { expectedVersion: "2.6.0" },
+        details: { expectedVersion: GEOLIBRE_CONFIG.version },
       },
     ]);
 
     expect(output).toContain("KYL GeoLibre technical log");
     expect(output).toContain("iframe_handshake_timeout");
-    expect(output).toContain('"expectedVersion":"2.6.0"');
+    expect(output).toContain(`"expectedVersion":"${GEOLIBRE_CONFIG.version}"`);
   });
 
   it("reloads a lazily hydrated project without fitting the tehsil again", () => {
