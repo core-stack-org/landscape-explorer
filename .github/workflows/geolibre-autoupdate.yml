@@ -146,3 +146,23 @@ jobs:
           else
             gh issue create --title "$TITLE" --body-file .cache/major-advisory.md
           fi
+
+      - name: Sync CoRE Stack GeoLibre mirror (when S3 or rsync target is configured)
+        if: inputs.dry_run != true && steps.check.outputs.status != 'major-upgrade-available' && (steps.check.outputs.status == 'up-to-date' || steps.apply.outputs.exit_code == '0')
+        env:
+          GEOLIBRE_MIRROR_S3_BUCKET: ${{ vars.GEOLIBRE_MIRROR_S3_BUCKET }}
+          GEOLIBRE_MIRROR_CF_DISTRIBUTION_ID: ${{ vars.GEOLIBRE_MIRROR_CF_DISTRIBUTION_ID }}
+          GEOLIBRE_MIRROR_RSYNC_TARGET: ${{ secrets.GEOLIBRE_MIRROR_RSYNC_TARGET }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: ${{ vars.AWS_REGION || 'ap-south-1' }}
+        run: |
+          set -euo pipefail
+          if [ -z "${GEOLIBRE_MIRROR_S3_BUCKET:-}" ] && [ -z "${GEOLIBRE_MIRROR_RSYNC_TARGET:-}" ]; then
+            {
+              echo "### CoRE Stack Mirror Sync (Not Yet Wired)"
+              echo "Configure \`vars.GEOLIBRE_MIRROR_S3_BUCKET\` (plus AWS credentials) or \`secrets.GEOLIBRE_MIRROR_RSYNC_TARGET\` to automatically keep \`https://geolibre.core-stack.org/\` synced after each verified KYL contract pass. Run \`node scripts/geolibre-mirror-sync.mjs --print-ops-setup\` for turnkey instructions."
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          npm run geolibre:mirror-sync

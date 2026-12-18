@@ -84,6 +84,9 @@ function main() {
   const officialMatch = configSource.match(
     /export\s+const\s+OFFICIAL_GEOLIBRE_VIEWER_URL\s*=\s*["']([^"']+)["']/
   );
+  const mirrorMatch = configSource.match(
+    /export\s+const\s+CORESTACK_GEOLIBRE_MIRROR_URL\s*=\s*["']([^"']+)["']/
+  );
   const defaultMatch = configSource.match(
     /const\s+DEFAULT_VIEWER_URL\s*=\s*(OFFICIAL_GEOLIBRE_VIEWER_URL|["'][^"']+["'])/
   );
@@ -91,6 +94,12 @@ function main() {
   if (!officialMatch || officialMatch[1] !== OFFICIAL_ROLLING_URL) {
     errors.push(
       `src/config/geolibre.config.js must keep OFFICIAL_GEOLIBRE_VIEWER_URL = "${OFFICIAL_ROLLING_URL}".`
+    );
+  }
+
+  if (!mirrorMatch || mirrorMatch[1] !== "https://geolibre.core-stack.org/") {
+    errors.push(
+      `src/config/geolibre.config.js must expose CORESTACK_GEOLIBRE_MIRROR_URL = "https://geolibre.core-stack.org/" in the hedged failover pool.`
     );
   }
 
@@ -129,11 +138,11 @@ function main() {
     ) {
       errors.push(
         [
-          `${varName} is set to "${rawValue}", which points to the legacy unmanaged Docker host (${origin}).`,
-          `Why blocked: GeoLibre Web is a static client-side SPA; pinning an unversioned manual Docker snapshot freezes CoRE Stack behind upstream GeoLibre releases.`,
-          `How to fix: remove ${varName} from your deployment .env so Landscape Explorer uses the continuously updated rolling host (${OFFICIAL_ROLLING_URL}).`,
+          `${varName} is set to "${rawValue}", which overrides the primary viewer to ${origin}.`,
+          `Why blocked: https://geolibre.core-stack.org/ is ALREADY configured automatically as Landscape Explorer's 4-second hedged failover mirror alongside ${OFFICIAL_ROLLING_URL} and https://geolibre.app/demo/. Hard-pinning ${varName} removes that automatic multi-host resilience if the mirror ever falls behind.`,
+          `How to fix: remove ${varName} from your deployment .env, and keep https://geolibre.core-stack.org/ continuously updated via "npm run geolibre:mirror-sync" (see --print-ops-setup).`,
           `Note: REACT_APP_ASK_CORE_STACK_URL (e.g. https://geolibre.core-stack.org/seft/) is a separate SEFT API route and does not need to change.`,
-          `If you intentionally maintain a CI-synced self-hosted mirror, either use a versioned REACT_APP_GEOLIBRE_URL_TEMPLATE containing "{version}" or explicitly set REACT_APP_GEOLIBRE_ALLOW_SELF_HOSTED=true.`,
+          `If you intentionally require a single-host self-hosted mirror, either use a versioned REACT_APP_GEOLIBRE_URL_TEMPLATE containing "{version}" or explicitly set REACT_APP_GEOLIBRE_ALLOW_SELF_HOSTED=true.`,
         ].join("\n  ")
       );
     }

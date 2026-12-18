@@ -31,21 +31,26 @@ Whenever you begin a session in this repository (especially when touching `/expl
 
 ---
 
-## 2. Non-Negotiable Rolling Viewer Architecture (No Frozen Docker Deployments)
+## 2. Non-Negotiable Rolling + Fast-Failover Architecture (No Frozen Docker Snapshots)
 
-**`DEFAULT_VIEWER_URL` in `src/config/geolibre.config.js` MUST remain `https://web.geolibre.app/`.**
+**`DEFAULT_VIEWER_URL` in `src/config/geolibre.config.js` MUST remain `https://web.geolibre.app/`, backed by automatic 4-second hedged multi-host failover across CoRE Stack's continuously-updated mirror (`https://geolibre.core-stack.org/`) and the Cloudflare upstream mirror (`https://geolibre.app/demo/`).**
 
-Why manual/static GeoLibre Docker deployments (such as the legacy Oct 21, 2026 `https://geolibre.core-stack.org/` container) are prohibited:
+Why manual/frozen GeoLibre Docker deployments (such as the Oct 21, 2026 `https://geolibre.core-stack.org/` snapshot) are prohibited, and how CoRE Stack's mirror works properly:
 
-1. **No backend compute is required for `/explore_data`:** GeoLibre Web is a 100% static client-side SPA served globally over Fastly CDN (including India edge nodes). KYL fetches all CoRE Stack WFS, WMS, and WCS data directly from `geoserver.core-stack.org` in the user's browser and does not rely on GeoLibre's optional Python sidecar.
-2. **Manual Docker containers freeze and rot:** Pinning an unversioned `docker run` image silently strands CoRE Stack behind dozens of upstream bugfixes, cartographic features, India GIS catalogs, and schema improvements, and breaks origin-verified iframe bridge tests.
+1. **Fast automatic failover when the official platform lags ("Happy Eyeballs"):**
+   - At `t = 0s`, `GeoLibreFrame` loads `https://web.geolibre.app/` (or a 15-minute `sessionStorage`-cached fast mirror if `web.geolibre.app` already lagged earlier in the user's tab session).
+   - If the primary host has not completed a compatible `geolibre:ready` handshake within **4 seconds** (`REACT_APP_GEOLIBRE_HEDGE_DELAY_MS`), `GeoLibreFrame` races `https://geolibre.core-stack.org/` **in parallel** without aborting the primary load (and immediately promotes `https://geolibre.app/demo/` on Cloudflare if any candidate responds with a stale version `< 3.6.0` or lags another 4s).
+   - The **first compatible `3.x` host wins immediately**, unmounts slower standby iframes, and loads the user's map in seconds instead of waiting 90 seconds.
+   - Bonus protection: if upstream `web.geolibre.app` ever ships a breaking `v4.0.0` before CoRE Stack migrates, KYL rejects `4.0.0` immediately and fails over to CoRE Stack's verified `3.x` mirror with zero downtime.
+2. **CoRE Stack's mirror MUST stay continuously updated (never a frozen Docker container):**
+   - GeoLibre Web is a pure static client-side SPA (`opengeos/geolibre-web`, `gh-pages` branch, ~75 MB). KYL fetches all WFS/WMS/WCS directly from `geoserver.core-stack.org` in the browser and never requires GeoLibre's Python sidecar.
+   - Keep `https://geolibre.core-stack.org/` synced automatically via `npm run geolibre:mirror-sync` (`scripts/geolibre-mirror-sync.mjs` — supports AWS S3 + CloudFront, static nginx `--local-dir`, or `rsync`, plus automated sync in `.github/workflows/geolibre-autoupdate.yml`). Run `node scripts/geolibre-mirror-sync.mjs --print-ops-setup` for turnkey ops commands.
 3. **Multi-layer safeguards are enforced automatically:**
-   - **Build time (`npm run prebuild` / `scripts/geolibre-build-guard.mjs`)**: Blocks builds if `src/config/geolibre.config.js` or a deployment `.env` sets `REACT_APP_GEOLIBRE_URL` to a legacy frozen Docker host like `https://geolibre.core-stack.org/`.
-   - **Runtime (`src/components/geolibre/GeoLibreFrame.jsx`)**: If a non-strict custom viewer host ever responds with a stale version (`< minimumCompatibleVersion`) or times out on handshake, `GeoLibreFrame` logs `viewer_fallback_to_official` and automatically falls back to `https://web.geolibre.app/?embed=1&welcome=0`.
+   - **Build time (`npm run prebuild` / `scripts/geolibre-build-guard.mjs`)**: Blocks builds if `src/config/geolibre.config.js` or a deployment `.env` hard-pins `REACT_APP_GEOLIBRE_URL=https://geolibre.core-stack.org/` (bypassing the automatic 3-host failover pool) without `REACT_APP_GEOLIBRE_ALLOW_SELF_HOSTED=true`.
    - **Important Ops Distinction (`SEFT`)**: `REACT_APP_ASK_CORE_STACK_URL` (e.g., `https://geolibre.core-stack.org/seft/`) is a separate reverse-proxied SEFT API path on that server and is **completely independent** of the GeoLibre viewer host. Never block or modify `REACT_APP_ASK_CORE_STACK_URL` when enforcing GeoLibre viewer rules.
 
-If an air-gapped or enterprise deployment ever genuinely requires a CoRE Stack-hosted GeoLibre mirror:
-- It MUST be synced automatically from upstream `opengeos/GeoLibre` releases by CI and served at immutable versioned paths (`REACT_APP_GEOLIBRE_URL_TEMPLATE=https://<host>/geolibre/{version}/` with `REACT_APP_GEOLIBRE_STRICT_VERSION=true`), or explicitly opt in with `REACT_APP_GEOLIBRE_ALLOW_SELF_HOSTED=true`. Never hardcode an unversioned self-hosted URL in `src/config/geolibre.config.js`.
+If an air-gapped deployment ever genuinely requires a single-host pinned mirror:
+- Deploy immutable versioned paths via CI (`REACT_APP_GEOLIBRE_URL_TEMPLATE=https://<host>/geolibre/{version}/` with `REACT_APP_GEOLIBRE_STRICT_VERSION=true` and `REACT_APP_GEOLIBRE_ALLOW_SELF_HOSTED=true`). Never hardcode a static single-host URL in `src/config/geolibre.config.js`.
 
 ---
 

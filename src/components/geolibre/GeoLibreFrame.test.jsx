@@ -1,5 +1,8 @@
 import { act, render, screen } from "@testing-library/react";
-import { GEOLIBRE_CONFIG } from "../../config/geolibre.config";
+import {
+  GEOLIBRE_CONFIG,
+  clearPreferredGeoLibreViewer,
+} from "../../config/geolibre.config";
 import GeoLibreFrame, {
   applyGlobalHoverState,
   formatGeoLibreLog,
@@ -36,21 +39,64 @@ const announceReady = (
   );
 };
 
-const receive = (frame, data) => act(() => {
-  window.dispatchEvent(new MessageEvent("message", { origin: "https://web.geolibre.app", source: frame.contentWindow, data }));
-});
-const initializeMap = (frame, postMessage, snapshot = project) => {
-  const load = postMessage.mock.calls.map(([message]) => message).filter(message => message.type === "geolibre:load-project").at(-1);
-  receive(frame, { type: "geolibre:state", seq: load.seq, project: snapshot });
-  const getView = postMessage.mock.calls.map(([message]) => message).filter(message => message.method === "getView").at(-1);
-  receive(frame, { type: "geolibre:result", requestId: getView.requestId, ok: true, value: { center: [93.04, 24.84] } });
-  const fit = postMessage.mock.calls.map(([message]) => message).filter(message => message.method === "fitBounds").at(-1);
-  if (fit) receive(frame, { type: "geolibre:result", requestId: fit.requestId, ok: true, value: null });
+const receive = (frame, data, origin = "https://web.geolibre.app") =>
+  act(() => {
+    window.dispatchEvent(
+      new MessageEvent("message", {
+        origin,
+        source: frame.contentWindow,
+        data,
+      })
+    );
+  });
+
+const initializeMap = (
+  frame,
+  postMessage,
+  snapshot = project,
+  origin = "https://web.geolibre.app"
+) => {
+  const load = postMessage.mock.calls
+    .map(([message]) => message)
+    .filter((message) => message.type === "geolibre:load-project")
+    .at(-1);
+  receive(frame, { type: "geolibre:state", seq: load.seq, project: snapshot }, origin);
+  const getView = postMessage.mock.calls
+    .map(([message]) => message)
+    .filter((message) => message.method === "getView")
+    .at(-1);
+  receive(
+    frame,
+    {
+      type: "geolibre:result",
+      requestId: getView.requestId,
+      ok: true,
+      value: { center: [93.04, 24.84] },
+    },
+    origin
+  );
+  const fit = postMessage.mock.calls
+    .map(([message]) => message)
+    .filter((message) => message.method === "fitBounds")
+    .at(-1);
+  if (fit) {
+    receive(
+      frame,
+      { type: "geolibre:result", requestId: fit.requestId, ok: true, value: null },
+      origin
+    );
+  }
 };
 
 describe("GeoLibre iframe bridge", () => {
-  beforeEach(() => jest.useFakeTimers());
-  afterEach(() => jest.useRealTimers());
+  beforeEach(() => {
+    jest.useFakeTimers();
+    clearPreferredGeoLibreViewer();
+  });
+  afterEach(() => {
+    clearPreferredGeoLibreViewer();
+    jest.useRealTimers();
+  });
 
   it("disables every layer hover without changing its popup fields", () => {
     const layers = [
@@ -138,22 +184,26 @@ describe("GeoLibre iframe bridge", () => {
       .map(([message]) => message)
       .filter((message) => message.type === "geolibre:load-project")
       .at(-1);
-    expect(disabledLoad.project.layers[0]).toEqual(expect.objectContaining({
-      visible: true,
-      opacity: 0.6,
-      popup: expect.objectContaining({ hover: false }),
-    }));
+    expect(disabledLoad.project.layers[0]).toEqual(
+      expect.objectContaining({
+        visible: true,
+        opacity: 0.6,
+        popup: expect.objectContaining({ hover: false }),
+      })
+    );
 
     rerender(<GeoLibreFrame project={hoverProject} hoverEnabled />);
     const restoredLoad = postMessage.mock.calls
       .map(([message]) => message)
       .filter((message) => message.type === "geolibre:load-project")
       .at(-1);
-    expect(restoredLoad.project.layers[0]).toEqual(expect.objectContaining({
-      visible: true,
-      opacity: 0.6,
-      popup: expect.objectContaining({ hover: false }),
-    }));
+    expect(restoredLoad.project.layers[0]).toEqual(
+      expect.objectContaining({
+        visible: true,
+        opacity: 0.6,
+        popup: expect.objectContaining({ hover: false }),
+      })
+    );
   });
 
   it("reloads when only a group name changes", () => {
@@ -179,13 +229,14 @@ describe("GeoLibre iframe bridge", () => {
     );
   });
 
-  it("loads the project and fits its bbox after a compatible rolling handshake", () => {
-    render(<GeoLibreFrame project={project} />);
+  it("loads the project and fits its bbox on a fast primary handshake without mounting mirrors", () => {
+    const { container } = render(<GeoLibreFrame project={project} />);
     const frame = screen.getByTitle("GeoLibre GIS workspace");
     const postMessage = jest.spyOn(frame.contentWindow, "postMessage");
 
     act(() => announceReady(frame, GEOLIBRE_CONFIG.version));
 
+    expect(container.querySelectorAll("iframe")).toHaveLength(1);
     expect(
       screen.getByText(
         new RegExp(`GeoLibre ${GEOLIBRE_CONFIG.version.replaceAll(".", "\\.")} · rolling host`, "i")
@@ -210,6 +261,10 @@ describe("GeoLibre iframe bridge", () => {
       }),
       "https://web.geolibre.app"
     );
+
+    // Even after hedgeDelayMs passes, no standby mirrors mount once primary won.
+    act(() => jest.advanceTimersByTime(10000));
+    expect(container.querySelectorAll("iframe")).toHaveLength(1);
   });
 
   it("does not reload the same project for a same-scope rerender", () => {
@@ -250,7 +305,128 @@ describe("GeoLibre iframe bridge", () => {
     );
   });
 
-  it("falls back to web.geolibre.app when a stale self-hosted Docker viewer responds", () => {
+  it("races CoRE Stack mirror after 4s when official web.geolibre.app lags and remembers it for the session", () => {
+    const { container, unmount } = render(<GeoLibreFrame project={project} />);
+    expect(container.querySelectorAll("iframe")).toHaveLength(1);
+
+    // Official platform lags past hedgeDelayMs (4000ms) -> CoRE Stack mirror mounts in parallel.
+    act(() => jest.advanceTimersByTime(GEOLIBRE_CONFIG.hedgeDelayMs));
+    expect(container.querySelectorAll("iframe")).toHaveLength(2);
+    const mirrorFrame = screen.getByTitle(
+      "GeoLibre standby mirror (CoRE Stack mirror)"
+    );
+    expect(mirrorFrame.getAttribute("src")).toBe(
+      "https://geolibre.core-stack.org/?embed=1&welcome=0"
+    );
+
+    const mirrorPostMessage = jest.spyOn(mirrorFrame.contentWindow, "postMessage");
+    act(() =>
+      announceReady(
+        mirrorFrame,
+        GEOLIBRE_CONFIG.version,
+        "https://geolibre.core-stack.org"
+      )
+    );
+
+    // CoRE Stack mirror wins immediately, unmounts the lagging official iframe, and receives the project.
+    expect(container.querySelectorAll("iframe")).toHaveLength(1);
+    expect(
+      screen.getByTitle("GeoLibre GIS workspace").getAttribute("src")
+    ).toBe("https://geolibre.core-stack.org/?embed=1&welcome=0");
+    expect(
+      screen.getByText(
+        new RegExp(
+          `GeoLibre ${GEOLIBRE_CONFIG.version.replaceAll(".", "\\.")} · CoRE Stack mirror`,
+          "i"
+        )
+      )
+    ).toBeTruthy();
+    expect(mirrorPostMessage).toHaveBeenCalledWith(
+      expect.objectContaining({ type: "geolibre:load-project", project }),
+      "https://geolibre.core-stack.org"
+    );
+
+    // Subsequent navigation in the same tab session starts immediately on the fast mirror at t=0.
+    unmount();
+    render(<GeoLibreFrame project={project} />);
+    expect(
+      screen.getByTitle("GeoLibre GIS workspace").getAttribute("src")
+    ).toBe("https://geolibre.core-stack.org/?embed=1&welcome=0");
+  });
+
+  it("rejects a stale CoRE Stack mirror immediately and fails over to Cloudflare mirror while primary lags", () => {
+    render(<GeoLibreFrame project={project} />);
+
+    // Primary lags past 4s -> CoRE Stack mirror mounts in parallel.
+    act(() => jest.advanceTimersByTime(GEOLIBRE_CONFIG.hedgeDelayMs));
+    const mirrorFrame = screen.getByTitle(
+      "GeoLibre standby mirror (CoRE Stack mirror)"
+    );
+
+    // Un-synced CoRE Stack mirror responds with stale v3.4.0 -> rejected with 0ms wait,
+    // Cloudflare mirror mounts immediately.
+    act(() =>
+      announceReady(mirrorFrame, "3.4.0", "https://geolibre.core-stack.org")
+    );
+    const cfFrame = screen.getByTitle(
+      "GeoLibre standby mirror (Cloudflare mirror)"
+    );
+    expect(cfFrame.getAttribute("src")).toBe(
+      "https://geolibre.app/demo/?embed=1&welcome=0"
+    );
+
+    const cfPostMessage = jest.spyOn(cfFrame.contentWindow, "postMessage");
+    act(() =>
+      announceReady(cfFrame, GEOLIBRE_CONFIG.version, "https://geolibre.app")
+    );
+
+    expect(
+      screen.getByTitle("GeoLibre GIS workspace").getAttribute("src")
+    ).toBe("https://geolibre.app/demo/?embed=1&welcome=0");
+    expect(
+      screen.getByText(
+        new RegExp(
+          `GeoLibre ${GEOLIBRE_CONFIG.version.replaceAll(".", "\\.")} · Cloudflare mirror`,
+          "i"
+        )
+      )
+    ).toBeTruthy();
+    expect(cfPostMessage).toHaveBeenCalledWith(
+      expect.objectContaining({ type: "geolibre:load-project", project }),
+      "https://geolibre.app"
+    );
+  });
+
+  it("still lets the official platform win if it finishes after the 4s hedge starts", () => {
+    const { container } = render(<GeoLibreFrame project={project} />);
+    const primaryFrame = screen.getByTitle("GeoLibre GIS workspace");
+    const primaryPostMessage = jest.spyOn(
+      primaryFrame.contentWindow,
+      "postMessage"
+    );
+
+    act(() => jest.advanceTimersByTime(GEOLIBRE_CONFIG.hedgeDelayMs));
+    expect(container.querySelectorAll("iframe")).toHaveLength(2);
+
+    act(() =>
+      announceReady(
+        primaryFrame,
+        GEOLIBRE_CONFIG.version,
+        "https://web.geolibre.app"
+      )
+    );
+
+    expect(container.querySelectorAll("iframe")).toHaveLength(1);
+    expect(
+      screen.getByTitle("GeoLibre GIS workspace").getAttribute("src")
+    ).toBe("https://web.geolibre.app/?embed=1&welcome=0");
+    expect(primaryPostMessage).toHaveBeenCalledWith(
+      expect.objectContaining({ type: "geolibre:load-project", project }),
+      "https://web.geolibre.app"
+    );
+  });
+
+  it("falls back to web.geolibre.app when a stale custom host responds first", () => {
     const staleDockerConfig = {
       ...GEOLIBRE_CONFIG,
       viewerUrlTemplate: "https://geolibre.core-stack.org/",
@@ -265,53 +441,44 @@ describe("GeoLibre iframe bridge", () => {
     act(() => announceReady(frame, "3.4.0", "https://geolibre.core-stack.org"));
 
     expect(screen.queryByRole("alert")).toBeNull();
-    const fallbackFrame = screen.getByTitle("GeoLibre GIS workspace");
-    expect(fallbackFrame.getAttribute("src")).toBe(
-      "https://web.geolibre.app/?embed=1&welcome=0"
-    );
     expect(postMessage).not.toHaveBeenCalledWith(
       expect.objectContaining({ type: "geolibre:load-project" }),
       "https://geolibre.core-stack.org"
     );
 
-    const fallbackPostMessage = jest.spyOn(
-      fallbackFrame.contentWindow,
+    // Next non-rejected mirror (Cloudflare or official) becomes primary workspace slot.
+    const nextFrame = screen.getByTitle("GeoLibre GIS workspace");
+    const nextOrigin = new URL(nextFrame.getAttribute("src")).origin;
+    const nextPostMessage = jest.spyOn(nextFrame.contentWindow, "postMessage");
+    act(() => announceReady(nextFrame, GEOLIBRE_CONFIG.version, nextOrigin));
+    expect(nextPostMessage).toHaveBeenCalledWith(
+      expect.objectContaining({ type: "geolibre:load-project", project }),
+      nextOrigin
+    );
+  });
+
+  it("does not send a project to an incompatible major version and alerts when all hosts are incompatible", () => {
+    render(<GeoLibreFrame project={project} />);
+    const primaryFrame = screen.getByTitle("GeoLibre GIS workspace");
+    const primaryPostMessage = jest.spyOn(
+      primaryFrame.contentWindow,
       "postMessage"
     );
+
+    // Official host reports unsupported v4.0.0 -> rejected without sending project, fails over immediately.
+    act(() => announceReady(primaryFrame, "4.0.0", "https://web.geolibre.app"));
+    expect(primaryPostMessage).not.toHaveBeenCalledWith(
+      expect.objectContaining({ type: "geolibre:load-project" }),
+      expect.any(String)
+    );
+
+    // Remaining two mirrors also report unsupported v4.0.0 -> non-technical alert shown.
+    const secondFrame = screen.getByTitle("GeoLibre GIS workspace");
     act(() =>
-      announceReady(
-        fallbackFrame,
-        GEOLIBRE_CONFIG.version,
-        "https://web.geolibre.app"
-      )
+      announceReady(secondFrame, "4.0.0", "https://geolibre.core-stack.org")
     );
-    expect(fallbackPostMessage).toHaveBeenCalledWith(
-      expect.objectContaining({ type: "geolibre:load-project", project }),
-      "https://web.geolibre.app"
-    );
-  });
-
-  it("falls back to web.geolibre.app when a custom self-hosted viewer times out", () => {
-    const staleDockerConfig = {
-      ...GEOLIBRE_CONFIG,
-      viewerUrlTemplate: "https://geolibre.core-stack.org/",
-    };
-    render(<GeoLibreFrame project={project} viewerConfig={staleDockerConfig} />);
-
-    act(() => jest.advanceTimersByTime(90000));
-
-    expect(screen.queryByRole("alert")).toBeNull();
-    expect(
-      screen.getByTitle("GeoLibre GIS workspace").getAttribute("src")
-    ).toBe("https://web.geolibre.app/?embed=1&welcome=0");
-  });
-
-  it("does not send a project to an incompatible major version", () => {
-    render(<GeoLibreFrame project={project} />);
-    const frame = screen.getByTitle("GeoLibre GIS workspace");
-    const postMessage = jest.spyOn(frame.contentWindow, "postMessage");
-
-    act(() => announceReady(frame, "4.0.0"));
+    const thirdFrame = screen.getByTitle("GeoLibre GIS workspace");
+    act(() => announceReady(thirdFrame, "4.0.0", "https://geolibre.app"));
 
     expect(screen.getByRole("alert").textContent).toMatch(
       /map is temporarily unavailable.*try again in a moment/i
@@ -322,16 +489,12 @@ describe("GeoLibre iframe bridge", () => {
     expect(
       screen.getByRole("button", { name: /Download technical log/i })
     ).toBeTruthy();
-    expect(postMessage).not.toHaveBeenCalledWith(
-      expect.objectContaining({ type: "geolibre:load-project" }),
-      expect.any(String)
-    );
   });
 
-  it("shows helpful language when the iframe handshake is delayed", () => {
+  it("shows helpful language when all raced hosts time out", () => {
     render(<GeoLibreFrame project={project} onRetry={jest.fn()} />);
 
-    act(() => jest.advanceTimersByTime(90000));
+    act(() => jest.advanceTimersByTime(GEOLIBRE_CONFIG.handshakeTimeoutMs));
 
     expect(screen.getByRole("alert").textContent).toMatch(
       /map is taking longer than expected.*internet connection.*try again/i
@@ -412,8 +575,8 @@ describe("GeoLibre iframe bridge", () => {
 
     act(() => announceReady(frame));
     const loadCount = () =>
-      postMessage.mock.calls.filter(([message]) =>
-        message.type === "geolibre:load-project"
+      postMessage.mock.calls.filter(
+        ([message]) => message.type === "geolibre:load-project"
       ).length;
     expect(loadCount()).toBe(1);
 

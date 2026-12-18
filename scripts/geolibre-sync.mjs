@@ -29,7 +29,8 @@ const PATHS = {
 };
 
 const OFFICIAL_ROLLING_URL = "https://web.geolibre.app/";
-const LEGACY_DOCKER_URL = "https://geolibre.core-stack.org/";
+const CORESTACK_MIRROR_URL = "https://geolibre.core-stack.org/";
+const CLOUDFLARE_MIRROR_URL = "https://geolibre.app/demo/";
 const NPM_CORE_LATEST_URL = "https://registry.npmjs.org/@geolibre/core/latest";
 const GITHUB_RELEASES_URL =
   "https://api.github.com/repos/opengeos/GeoLibre/releases?per_page=15";
@@ -207,7 +208,8 @@ async function fetchUpstreamState(currentVersion) {
     latestReleaseUrl: null,
     missedReleases: [],
     rollingHost: { url: OFFICIAL_ROLLING_URL, ok: false, status: null, lastModified: null },
-    legacyDockerHost: { url: LEGACY_DOCKER_URL, reachable: false, lastModified: null, staleDays: null },
+    corestackMirrorHost: { url: CORESTACK_MIRROR_URL, reachable: false, lastModified: null, staleDays: null },
+    cloudflareMirrorHost: { url: CLOUDFLARE_MIRROR_URL, ok: false, status: null, lastModified: null },
     warnings: [],
   };
 
@@ -267,8 +269,8 @@ async function fetchUpstreamState(currentVersion) {
   }
 
   try {
-    const legacyResp = await fetchWithTimeout(LEGACY_DOCKER_URL, { method: "HEAD" }, 5000);
-    const lastModified = legacyResp.headers.get("last-modified");
+    const mirrorResp = await fetchWithTimeout(CORESTACK_MIRROR_URL, { method: "HEAD" }, 5000);
+    const lastModified = mirrorResp.headers.get("last-modified");
     let staleDays = null;
     if (lastModified) {
       const diffMs = Date.now() - Date.parse(lastModified);
@@ -276,14 +278,26 @@ async function fetchUpstreamState(currentVersion) {
         staleDays = Math.floor(diffMs / 86400000);
       }
     }
-    result.legacyDockerHost = {
-      url: LEGACY_DOCKER_URL,
-      reachable: legacyResp.ok,
+    result.corestackMirrorHost = {
+      url: CORESTACK_MIRROR_URL,
+      reachable: mirrorResp.ok,
       lastModified,
       staleDays,
     };
   } catch {
-    // Non-fatal: the legacy Docker host is expected to be retired eventually.
+    // Non-fatal: hedged failover falls back across official Fastly & Cloudflare hosts.
+  }
+
+  try {
+    const cfResp = await fetchWithTimeout(CLOUDFLARE_MIRROR_URL, { method: "HEAD" }, 5000);
+    result.cloudflareMirrorHost = {
+      url: CLOUDFLARE_MIRROR_URL,
+      ok: cfResp.ok,
+      status: cfResp.status,
+      lastModified: cfResp.headers.get("last-modified"),
+    };
+  } catch {
+    // Non-fatal informational probe.
   }
 
   return result;
@@ -330,17 +344,28 @@ function renderSummaryMarkdown(report) {
     rows.push(["Upstream npm `@geolibre/core@latest`", `\`${upstream.latestNpmVersion || "unavailable"}\``]);
     rows.push(["Upstream GitHub `opengeos/GeoLibre`", upstream.latestGithubVersion ? `\`v${upstream.latestGithubVersion}\`` : "`unavailable`"]);
     rows.push([
-      "Live `https://web.geolibre.app/`",
+      "Live Primary (`https://web.geolibre.app/`)",
       upstream.rollingHost.ok
         ? `HTTP ${upstream.rollingHost.status} (Last-Modified: ${upstream.rollingHost.lastModified || "n/a"})`
         : `Unreachable (${upstream.rollingHost.status || "error"})`,
     ]);
-    if (upstream.legacyDockerHost?.reachable && upstream.legacyDockerHost.lastModified) {
+    if (upstream.corestackMirrorHost?.reachable && upstream.corestackMirrorHost.lastModified) {
+      const staleNote =
+        upstream.corestackMirrorHost.staleDays !== null &&
+        upstream.corestackMirrorHost.staleDays > 7
+          ? `~${upstream.corestackMirrorHost.staleDays} days old — run \`npm run geolibre:mirror-sync\` to enable 4s failover`
+          : `fresh (~${upstream.corestackMirrorHost.staleDays ?? 0} days old — ready for 4s failover)`;
       rows.push([
-        "Legacy Frozen Docker (`geolibre.core-stack.org`)",
-        `Last-Modified: ${upstream.legacyDockerHost.lastModified} (~${upstream.legacyDockerHost.staleDays} days old — do NOT pin)`,
+        "CoRE Stack Mirror (`geolibre.core-stack.org`)",
+        `Last-Modified: ${upstream.corestackMirrorHost.lastModified} (${staleNote})`,
       ]);
     }
+    rows.push([
+      "Cloudflare Mirror (`https://geolibre.app/demo/`)",
+      upstream.cloudflareMirrorHost?.ok
+        ? `HTTP ${upstream.cloudflareMirrorHost.status} (Last-Modified: ${upstream.cloudflareMirrorHost.lastModified || "n/a"})`
+        : `Unreachable (${upstream.cloudflareMirrorHost?.status || "error"})`,
+    ]);
   }
   if (targetVersion) {
     rows.push(["Candidate Upstream Release", `\`${targetVersion}\``]);

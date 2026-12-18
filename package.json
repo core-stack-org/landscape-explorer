@@ -56,6 +56,7 @@
     "test:geolibre": "CI=true react-scripts test --watchAll=false --runInBand src/config/geolibre.config.test.js src/components/geolibre/geolibreReadiness.test.js src/components/geolibre/geolibreProject.test.js src/components/geolibre/GeoLibreFrame.test.jsx src/components/geolibre/GeoLibreLegend.test.jsx src/components/geolibre/droughtPresentation.test.js src/components/geolibre/geolibreStyleUtils.test.js",
     "geolibre:check": "node scripts/geolibre-sync.mjs --check",
     "geolibre:sync": "node scripts/geolibre-sync.mjs --apply",
+    "geolibre:mirror-sync": "node scripts/geolibre-mirror-sync.mjs",
     "eject": "react-scripts eject"
   },
   "eslintConfig": {

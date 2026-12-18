@@ -240,23 +240,28 @@ GeoLibre's native raster sources and avoiding redundant tile reloads. The
 separate `legend` project field retains the complete layer ordering and grouping
 for GeoLibre's Print Layout legend.
 
-## Version configuration & continuous sync
+## Version configuration, hedged failover, & continuous sync
 
-The default hosted viewer (`https://web.geolibre.app/`) is the official rolling
-upstream deployment and accepts any GeoLibre release from `3.6.0` up to, but
-not including, `4.0.0`. Compatible 3.x hosted upgrades work automatically with
-no KYL code change, while `@geolibre/core` and the tested baseline version stay
-continuously synced via `npm run geolibre:check`, `npm run geolibre:sync`, and
-`.github/workflows/geolibre-autoupdate.yml` (see [`../../../docs/GEOLIBRE_STATUS.md`](../../../docs/GEOLIBRE_STATUS.md)
-and [`../../../AGENTS.md`](../../../AGENTS.md)).
+The default hosted viewer pool uses `https://web.geolibre.app/` (official
+rolling upstream on Fastly CDN) at `t = 0s`, paired with **4-second staggered
+hedged multi-host racing** against CoRE Stack's continuously-updated mirror
+(`https://geolibre.core-stack.org/`) and the Cloudflare upstream mirror
+(`https://geolibre.app/demo/`). Every candidate must announce a compatible
+GeoLibre release from `3.6.0` up to, but not including, `4.0.0`.
 
-Do **not** replace `https://web.geolibre.app/` with an unmanaged static Docker
-deployment (such as the retired Oct 2026 `https://geolibre.core-stack.org/`
-snapshot): GeoLibre Web is a pure static client-side SPA requiring no backend
-server for KYL WFS/WMS/WCS workflows. `scripts/geolibre-build-guard.mjs` blocks
-accidental `.env` or source regressions to frozen Docker hosts at build time,
-and `GeoLibreFrame` automatically falls back to `https://web.geolibre.app/` if
-a non-strict custom host responds with a stale version or times out.
+- When `web.geolibre.app` responds within 4 seconds, no standby iframe is ever
+  mounted.
+- When `web.geolibre.app` lags past 4 seconds (`REACT_APP_GEOLIBRE_HEDGE_DELAY_MS`),
+  `GeoLibreFrame` mounts `https://geolibre.core-stack.org/` in parallel (and
+  immediately promotes `https://geolibre.app/demo/` if a candidate is stale or
+  lags another 4 seconds). The first compatible `3.x` host wins, unmounts slower
+  candidates, and is cached in `sessionStorage` for 15 minutes so subsequent
+  tehsil opens in the same tab load immediately from the fast host.
+- Keep `https://geolibre.core-stack.org/` continuously synced from upstream
+  `opengeos/geolibre-web` using `npm run geolibre:mirror-sync` (and automated
+  CI in `.github/workflows/geolibre-autoupdate.yml`) rather than a frozen manual
+  Docker container. See [`../../../docs/GEOLIBRE_STATUS.md`](../../../docs/GEOLIBRE_STATUS.md)
+  and [`../../../AGENTS.md`](../../../AGENTS.md).
 
 The compatibility policy is configured in `../../config/geolibre.config.js`:
 

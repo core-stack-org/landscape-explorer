@@ -1,9 +1,16 @@
 import {
+  CLOUDFLARE_GEOLIBRE_MIRROR_URL,
+  CORESTACK_GEOLIBRE_MIRROR_URL,
   GEOLIBRE_CONFIG,
   OFFICIAL_GEOLIBRE_VIEWER_URL,
+  clearPreferredGeoLibreViewer,
+  describeGeoLibreHost,
   geoLibreVersionStatus,
   isLegacyFrozenViewerUrl,
+  readPreferredGeoLibreViewer,
+  rememberPreferredGeoLibreViewer,
   resolveGeoLibreViewer,
+  resolveGeoLibreViewerCandidates,
   resolveOfficialFallbackViewer,
 } from "./geolibre.config";
 
@@ -18,6 +25,9 @@ const pinnedConfig = {
 };
 
 describe("GeoLibre application configuration", () => {
+  beforeEach(() => clearPreferredGeoLibreViewer());
+  afterEach(() => clearPreferredGeoLibreViewer());
+
   it("defaults to the official rolling web.geolibre.app host", () => {
     expect(resolveGeoLibreViewer(GEOLIBRE_CONFIG)).toEqual({
       url: "https://web.geolibre.app/?embed=1&welcome=0",
@@ -32,6 +42,83 @@ describe("GeoLibre application configuration", () => {
       origin: "https://viewer.example",
       versionPinned: true,
     });
+  });
+
+  it("resolves the 3-host hedged candidate chain (official -> CoRE Stack mirror -> Cloudflare mirror)", () => {
+    const candidates = resolveGeoLibreViewerCandidates(GEOLIBRE_CONFIG);
+    expect(candidates).toEqual([
+      {
+        url: "https://web.geolibre.app/?embed=1&welcome=0",
+        origin: "https://web.geolibre.app",
+        versionPinned: false,
+        hostLabel: "rolling host",
+        isPrimary: true,
+      },
+      {
+        url: "https://geolibre.core-stack.org/?embed=1&welcome=0",
+        origin: "https://geolibre.core-stack.org",
+        versionPinned: false,
+        hostLabel: "CoRE Stack mirror",
+        isPrimary: false,
+      },
+      {
+        url: "https://geolibre.app/demo/?embed=1&welcome=0",
+        origin: "https://geolibre.app",
+        versionPinned: false,
+        hostLabel: "Cloudflare mirror",
+        isPrimary: false,
+      },
+    ]);
+  });
+
+  it("promotes a session-remembered fast mirror to index 0 while keeping official rolling at index 1", () => {
+    const fastMirrorUrl = "https://geolibre.core-stack.org/?embed=1&welcome=0";
+    const candidates = resolveGeoLibreViewerCandidates(GEOLIBRE_CONFIG, {
+      preferredUrl: fastMirrorUrl,
+    });
+    expect(candidates.map((c) => c.url)).toEqual([
+      "https://geolibre.core-stack.org/?embed=1&welcome=0",
+      "https://web.geolibre.app/?embed=1&welcome=0",
+      "https://geolibre.app/demo/?embed=1&welcome=0",
+    ]);
+    expect(candidates[0].isPrimary).toBe(false);
+    expect(candidates[1].isPrimary).toBe(true);
+  });
+
+  it("keeps strict versioned deployments single-host without hedging", () => {
+    expect(resolveGeoLibreViewerCandidates(pinnedConfig)).toEqual([
+      {
+        url: "https://viewer.example/geolibre/3.14.0/?embed=1&welcome=0",
+        origin: "https://viewer.example",
+        versionPinned: true,
+        hostLabel: "pinned",
+        isPrimary: true,
+      },
+    ]);
+  });
+
+  it("remembers and expires a fast mirror in sessionStorage", () => {
+    const url = "https://geolibre.core-stack.org/?embed=1&welcome=0";
+    rememberPreferredGeoLibreViewer(url, 60000, 1000);
+    expect(readPreferredGeoLibreViewer(30000)).toBe(url);
+    expect(readPreferredGeoLibreViewer(61001)).toBeNull();
+    expect(readPreferredGeoLibreViewer(61002)).toBeNull();
+  });
+
+  it("labels viewer hosts clearly", () => {
+    expect(describeGeoLibreHost(OFFICIAL_GEOLIBRE_VIEWER_URL)).toBe(
+      "rolling host"
+    );
+    expect(describeGeoLibreHost(CORESTACK_GEOLIBRE_MIRROR_URL)).toBe(
+      "CoRE Stack mirror"
+    );
+    expect(describeGeoLibreHost(CLOUDFLARE_GEOLIBRE_MIRROR_URL)).toBe(
+      "Cloudflare mirror"
+    );
+    expect(describeGeoLibreHost("https://custom.example/")).toBe("mirror host");
+    expect(describeGeoLibreHost("https://custom.example/", true)).toBe(
+      "pinned"
+    );
   });
 
   it("accepts the configured pinned v3.14 viewer", () => {
