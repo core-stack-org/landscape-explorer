@@ -4,10 +4,34 @@
     <meta charset="utf-8" />
     <link rel="icon" href="%PUBLIC_URL%/favicon.ico" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <!-- The app is light-only. Declaring the scheme stops Chrome/Edge auto dark
-         theme from re-tinting every colour when the OS is in dark mode. -->
-    <meta name="color-scheme" content="light" />
+    <!-- Resolve light/dark appearance before first paint to prevent a flash
+         between themes when returning visitors or OS dark preferences load. -->
+    <meta name="color-scheme" content="light dark" />
     <meta name="theme-color" content="#F7F7FA" />
+    <script>
+      (function () {
+        try {
+          var params = new URLSearchParams(window.location.search);
+          var mode = (params.get("theme") || localStorage.getItem("kyl:appearance:mode") || "auto").toLowerCase();
+          var resolved = "light";
+          if (mode === "dark") {
+            resolved = "dark";
+          } else if (mode === "light") {
+            resolved = "light";
+          } else if (mode === "schedule") {
+            var now = new Date();
+            var mins = now.getHours() * 60 + now.getMinutes();
+            resolved = mins >= 360 && mins < 1110 ? "light" : "dark";
+          } else if (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches) {
+            resolved = "dark";
+          }
+          var root = document.documentElement;
+          root.classList.toggle("dark", resolved === "dark");
+          root.dataset.theme = resolved;
+          root.style.colorScheme = resolved;
+        } catch (e) {}
+      })();
+    </script>
     <meta
       name="description"
       content="Web site created using create-react-app"

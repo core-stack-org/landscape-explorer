@@ -619,4 +619,76 @@ describe("GeoLibre iframe bridge", () => {
 
     expect(onProjectState).toHaveBeenCalledWith(viewerProject);
   });
+
+  it("sends a live setBasemap command for HTTPS MapLibre styles without reloading layers", () => {
+    const vectorBasemapProject = {
+      ...project,
+      basemapStyleUrl:
+        "https://basemaps.cartocdn.com/gl/voyager-gl-style/style.json",
+    };
+    const { rerender } = render(<GeoLibreFrame project={vectorBasemapProject} />);
+    const frame = screen.getByTitle("GeoLibre GIS workspace");
+    const postMessage = jest.spyOn(frame.contentWindow, "postMessage");
+
+    act(() => announceReady(frame));
+    initializeMap(frame, postMessage, vectorBasemapProject);
+
+    const loadsBefore = postMessage.mock.calls.filter(
+      ([message]) => message.type === "geolibre:load-project"
+    ).length;
+
+    rerender(
+      <GeoLibreFrame
+        project={{
+          ...vectorBasemapProject,
+          basemapStyleUrl: "https://tiles.openfreemap.org/styles/dark",
+        }}
+      />
+    );
+
+    expect(postMessage).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: "geolibre:command",
+        method: "setBasemap",
+        params: { url: "https://tiles.openfreemap.org/styles/dark" },
+      }),
+      "https://web.geolibre.app"
+    );
+    const loadsAfter = postMessage.mock.calls.filter(
+      ([message]) => message.type === "geolibre:load-project"
+    ).length;
+    expect(loadsAfter).toBe(loadsBefore);
+  });
+
+  it("passes ?theme=dark to GeoLibre and preserves camera fit across theme switches", () => {
+    const lightConfig = { ...GEOLIBRE_CONFIG, theme: "light" };
+    const darkConfig = { ...GEOLIBRE_CONFIG, theme: "dark" };
+    const { rerender } = render(
+      <GeoLibreFrame project={project} viewerConfig={lightConfig} />
+    );
+    const lightFrame = screen.getByTitle("GeoLibre GIS workspace");
+    expect(lightFrame.getAttribute("src")).toBe(
+      "https://web.geolibre.app/?embed=1&welcome=0&theme=light"
+    );
+    const lightPost = jest.spyOn(lightFrame.contentWindow, "postMessage");
+    act(() => announceReady(lightFrame));
+    initializeMap(lightFrame, lightPost);
+
+    rerender(<GeoLibreFrame project={project} viewerConfig={darkConfig} />);
+    const darkFrame = screen.getByTitle("GeoLibre GIS workspace");
+    expect(darkFrame.getAttribute("src")).toBe(
+      "https://web.geolibre.app/?embed=1&welcome=0&theme=dark"
+    );
+    const darkPost = jest.spyOn(darkFrame.contentWindow, "postMessage");
+    act(() => announceReady(darkFrame));
+    initializeMap(darkFrame, darkPost);
+
+    // Same tehsil scope was already fitted before the theme reload -> do not reset camera.
+    expect(
+      darkPost.mock.calls.filter(
+        ([message]) =>
+          message.type === "geolibre:command" && message.method === "fitBounds"
+      )
+    ).toHaveLength(0);
+  });
 });

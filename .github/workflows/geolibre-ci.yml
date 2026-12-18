@@ -41,8 +41,8 @@ jobs:
       - name: Enforce rolling GeoLibre viewer policy (no frozen Docker pin)
         run: node scripts/geolibre-build-guard.mjs
 
-      - name: Lint GeoLibre integration files (zero warnings)
-        run: npx eslint --max-warnings=0 src/config/geolibre.config.js src/config/geolibre.config.test.js src/components/geolibre/
+      - name: Lint GeoLibre, appearance, and basemap files (zero warnings)
+        run: npx eslint --max-warnings=0 src/config/basemaps.config.js src/config/geolibre.config.js src/config/geolibre.config.test.js src/theme/ src/components/PlatformViewControls.jsx src/components/geolibre/
 
       - name: Check GeoLibre upstream alignment and publish status summary
         env:

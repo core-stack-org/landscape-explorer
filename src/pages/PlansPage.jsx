@@ -21,6 +21,9 @@ import { useSearchParams } from "react-router-dom";
 import { useMap, useMapsLibrary } from "@vis.gl/react-google-maps";
 import StewardIcon from "../assets/steward_icon_final.png";
 import planIcon from "../assets/plan_icon_final.png";
+import { resolveOpenLayersBasemapConfig } from "../config/basemaps.config";
+import { getAppearanceSnapshot } from "../theme/appearanceStore";
+import { useOpenLayersBasemapSync } from "../theme/useOpenLayersBasemapSync";
 
 const P = {
   base:    "oklch(49.6% 0.265 301.924)",
@@ -475,6 +478,8 @@ const PlansPage = () => {
     const navigate       = useNavigate();
     const location       = useLocation();
     const mapElement     = useRef(null);
+    const baseLayerRef   = useRef(null);
+    useOpenLayersBasemapSync(baseLayerRef);
     const mapRef         = useRef(null);
     const bubbleLayerRef = useRef(null);
     const planLayerRef   = useRef(null);
@@ -640,16 +645,20 @@ const handleVillageSuggestionSelect = (placeId, description) => {
 
     // ── MAP INIT ────────────────────────────────────────────────
     useEffect(() => {
+        const appearance = getAppearanceSnapshot();
+        const baseLayer = new TileLayer({
+            source: new XYZ(
+                resolveOpenLayersBasemapConfig(
+                    appearance.basemapId,
+                    appearance.resolvedTheme,
+                    { customUrl: appearance.customBasemapUrl }
+                )
+            ),
+        });
+        baseLayerRef.current = baseLayer;
         const map = new Map({
         target: mapElement.current,
-        layers: [
-            new TileLayer({
-            source: new XYZ({
-                url: "https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}",
-                maxZoom: 30,
-            }),
-            }),
-        ],
+        layers: [baseLayer],
         view: new View({
           center: [78.9, 23.6],
           zoom: 5,

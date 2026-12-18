@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { isHttpStyleUrl } from "../../config/basemaps.config";
 import {
   GEOLIBRE_CONFIG,
   clearPreferredGeoLibreViewer,
@@ -8,7 +9,7 @@ import {
   resolveGeoLibreViewerCandidates,
 } from "../../config/geolibre.config";
 import GeoLibreLegend from "./GeoLibreLegend";
-import { GeoLibreReadiness } from "./geolibreReadiness";
+import { GeoLibreReadiness, projectScopeKey } from "./geolibreReadiness";
 
 const MAX_TECHNICAL_LOG_ENTRIES = 40;
 
@@ -74,7 +75,7 @@ export const applyGlobalHoverState = (project, enabled, hoverStates) => {
 // project replacement, because GeoLibre would tear down and recreate native
 // raster sources that are already resident in the map. Keep only fields that
 // describe project structure, data, or styling in the load signature.
-export const geoLibreProjectLoadSignature = (project) =>
+const geoLibreProjectStructureSignature = (project) =>
   project
     ? JSON.stringify({
         version: project.version,
@@ -100,6 +101,14 @@ export const geoLibreProjectLoadSignature = (project) =>
       })
     : "";
 
+export const geoLibreProjectLoadSignature = (project) =>
+  project
+    ? JSON.stringify({
+        structure: geoLibreProjectStructureSignature(project),
+        basemapStyleUrl: project.basemapStyleUrl || "",
+      })
+    : "";
+
 const GeoLibreFrame = ({
   project,
   preparationError,
@@ -114,6 +123,8 @@ const GeoLibreFrame = ({
   const frameRefs = useRef(new Map());
   const bridgeRef = useRef(null);
   const sentSignatureRef = useRef("");
+  const sentStructureSignatureRef = useRef("");
+  const preservedFittedScopesRef = useRef(new Set());
   const technicalLogRef = useRef([]);
   const liveProjectRef = useRef(project);
   const hoverStatesRef = useRef(new Map());
@@ -172,9 +183,16 @@ const GeoLibreFrame = ({
 
   // Reset the multi-host race when the configured candidate list changes.
   useEffect(() => {
+    if (bridgeRef.current?.fittedScopes?.size) {
+      const activeScope = projectScopeKey(liveProjectRef.current);
+      if (activeScope && bridgeRef.current.fittedScopes.has(activeScope)) {
+        preservedFittedScopesRef.current.add(activeScope);
+      }
+    }
     bridgeRef.current?.dispose();
     bridgeRef.current = null;
     sentSignatureRef.current = "";
+    sentStructureSignatureRef.current = "";
     winningCandidateRef.current = null;
     rejectedUrlsRef.current = new Set();
     setWinningCandidate(null);
@@ -379,6 +397,7 @@ const GeoLibreFrame = ({
             ?.contentWindow?.postMessage(message, winner.origin),
         log: addTechnicalLog,
         versionConfig: viewerConfig,
+        initialFittedScopes: preservedFittedScopesRef.current,
         update: ({ state, issue, version, backgroundIssue: layerIssue }) => {
           if (layerIssue !== undefined) setBackgroundIssue(layerIssue);
           if (state) setViewerState(state);
@@ -400,16 +419,25 @@ const GeoLibreFrame = ({
           if (effectiveProject !== snapshot) {
             sentSignatureRef.current =
               geoLibreProjectLoadSignature(effectiveProject);
+            sentStructureSignatureRef.current =
+              geoLibreProjectStructureSignature(effectiveProject);
             bridgeRef.current?.load(effectiveProject);
           }
           callbacksRef.current.onProjectState?.(effectiveProject);
         },
-        onReady: (timing) => callbacksRef.current.onWorkspaceReady?.(timing),
+        onReady: (timing) => {
+          const activeScope = projectScopeKey(liveProjectRef.current);
+          if (activeScope) preservedFittedScopesRef.current.add(activeScope);
+          callbacksRef.current.onWorkspaceReady?.(timing);
+        },
       });
       bridgeRef.current = bridge;
 
       if (liveProjectRef.current) {
         sentSignatureRef.current = geoLibreProjectLoadSignature(
+          liveProjectRef.current
+        );
+        sentStructureSignatureRef.current = geoLibreProjectStructureSignature(
           liveProjectRef.current
         );
         bridge.load(liveProjectRef.current);
@@ -472,6 +500,7 @@ const GeoLibreFrame = ({
       bridgeRef.current?.dispose();
       bridgeRef.current = null;
       sentSignatureRef.current = "";
+      sentStructureSignatureRef.current = "";
     };
   }, [addTechnicalLog, candidateKey, candidates, viewerConfig]);
 
@@ -497,10 +526,33 @@ const GeoLibreFrame = ({
     previousHoverEnabledRef.current = hoverEnabled;
     liveProjectRef.current = effectiveProject;
     const signature = geoLibreProjectLoadSignature(effectiveProject);
+    const structureSignature =
+      geoLibreProjectStructureSignature(effectiveProject);
     if (!bridgeRef.current || sentSignatureRef.current === signature) return;
+
+    // Fast path: when only the basemap changed to an HTTPS MapLibre style on a
+    // live workspace, send `setBasemap` directly so WMS/WFS sources stay intact.
+    if (
+      bridgeRef.current.bootComplete &&
+      sentStructureSignatureRef.current === structureSignature &&
+      isHttpStyleUrl(effectiveProject?.basemapStyleUrl)
+    ) {
+      sentSignatureRef.current = signature;
+      addTechnicalLog("basemap_updated_live", {
+        basemapStyleUrl: effectiveProject.basemapStyleUrl,
+      });
+      bridgeRef.current.command(
+        "setBasemap",
+        { url: effectiveProject.basemapStyleUrl },
+        () => {}
+      );
+      return;
+    }
+
     sentSignatureRef.current = signature;
+    sentStructureSignatureRef.current = structureSignature;
     bridgeRef.current.load(effectiveProject);
-  }, [hoverEnabled, project, winningCandidate]);
+  }, [addTechnicalLog, hoverEnabled, project, winningCandidate]);
 
   const activeIssue = configurationError
     ? "unavailable"
@@ -532,7 +584,7 @@ const GeoLibreFrame = ({
   };
 
   return (
-    <main className="relative min-h-0 flex-1 overflow-hidden bg-slate-100">
+    <main className="relative min-h-0 flex-1 overflow-hidden bg-slate-100 dark:bg-slate-950">
       {mountedCandidates.map((candidate, index) => {
         const isPrimarySlot = winningCandidate
           ? candidate.url === winningCandidate.url
@@ -552,8 +604,8 @@ const GeoLibreFrame = ({
             }
             className={
               isPrimarySlot
-                ? "h-full w-full border-0 bg-white"
-                : "pointer-events-none absolute inset-0 h-full w-full border-0 bg-white opacity-0"
+                ? "h-full w-full border-0 bg-white dark:bg-slate-950"
+                : "pointer-events-none absolute inset-0 h-full w-full border-0 bg-white opacity-0 dark:bg-slate-950"
             }
             allow="fullscreen; clipboard-read; clipboard-write"
             allowFullScreen
@@ -579,7 +631,7 @@ const GeoLibreFrame = ({
       {!userIssue && viewerVersion && (
         <button
           type="button"
-          className="absolute bottom-3 left-3 rounded-md border border-slate-300 bg-white/95 px-2 py-1 text-[11px] font-medium text-slate-700 shadow-sm"
+          className="absolute bottom-3 left-3 rounded-md border border-slate-300 bg-white/95 px-2 py-1 text-[11px] font-medium text-slate-700 shadow-sm dark:border-slate-700 dark:bg-slate-900/95 dark:text-slate-200"
           title="Download map loading log"
           onClick={downloadTechnicalLog}
         >
@@ -588,17 +640,17 @@ const GeoLibreFrame = ({
       )}
 
       {(showProgress || userIssue) && (
-        <div className="absolute inset-0 flex items-center justify-center bg-slate-950/35 p-5 backdrop-blur-[1px]">
+        <div className="absolute inset-0 flex items-center justify-center bg-slate-950/35 p-5 backdrop-blur-[1px] dark:bg-slate-950/60">
           <div
-            className="w-full max-w-md rounded-2xl bg-white p-6 text-center shadow-2xl"
+            className="w-full max-w-md rounded-2xl bg-white p-6 text-center shadow-2xl dark:border dark:border-slate-700 dark:bg-slate-900"
             role={userIssue ? "alert" : "status"}
           >
             {userIssue ? (
               <>
-                <h1 className="text-lg font-semibold text-slate-900">
+                <h1 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
                   {userIssue.title}
                 </h1>
-                <p className="mt-2 text-sm leading-6 text-slate-600">
+                <p className="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-300">
                   {userIssue.message}
                 </p>
                 <div className="mt-5 flex flex-wrap justify-center gap-2">
@@ -614,7 +666,7 @@ const GeoLibreFrame = ({
                   <button
                     type="button"
                     onClick={downloadTechnicalLog}
-                    className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                    className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700"
                   >
                     Download technical log
                   </button>
@@ -622,11 +674,11 @@ const GeoLibreFrame = ({
               </>
             ) : (
               <>
-                <div className="mx-auto h-9 w-9 animate-spin rounded-full border-4 border-purple-100 border-t-purple-700" />
-                <h1 className="mt-4 text-base font-semibold text-slate-900">
+                <div className="mx-auto h-9 w-9 animate-spin rounded-full border-4 border-purple-100 border-t-purple-700 dark:border-purple-950 dark:border-t-purple-400" />
+                <h1 className="mt-4 text-base font-semibold text-slate-900 dark:text-slate-100">
                   GeoLibre is loading
                 </h1>
-                <p className="mt-1 text-sm text-slate-600">
+                <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
                   {!viewerVersion
                     ? mountedCandidates.length > 1
                       ? "Connecting to GeoLibre (racing fastest available mirror)…"
@@ -641,7 +693,7 @@ const GeoLibreFrame = ({
 
       {!userIssue && (warning || backgroundIssue) && viewerState === "loaded" && (
         <div
-          className="absolute bottom-4 left-1/2 max-w-[calc(100%-2rem)] -translate-x-1/2 rounded-lg border border-amber-300 bg-amber-50/95 px-4 py-2 text-sm text-amber-950 shadow-lg"
+          className="absolute bottom-4 left-1/2 max-w-[calc(100%-2rem)] -translate-x-1/2 rounded-lg border border-amber-300 bg-amber-50/95 px-4 py-2 text-sm text-amber-950 shadow-lg dark:border-amber-700 dark:bg-amber-950/95 dark:text-amber-100"
           role="status"
         >
           {warning || backgroundIssue}

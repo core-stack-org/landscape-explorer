@@ -125,6 +125,9 @@ export const resolveGeoLibreViewer = (config = GEOLIBRE_CONFIG) => {
   const url = new URL(resolvedTemplate);
   url.searchParams.set("embed", "1");
   url.searchParams.set("welcome", "0");
+  if (config.theme === "dark" || config.theme === "light") {
+    url.searchParams.set("theme", config.theme);
+  }
   return { url: url.toString(), origin: url.origin, versionPinned };
 };
 

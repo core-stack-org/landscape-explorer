@@ -36,6 +36,10 @@ import {
   GEOLIBRE_NREGA_CATEGORIES,
 } from "../../config/geolibreLayers";
 import {
+  BASEMAP_CATALOG,
+  resolveGeoLibreBasemapStyle,
+} from "../../config/basemaps.config";
+import {
   GEOLIBRE_CONFIG,
   GEOLIBRE_PROJECT_FORMAT_VERSION,
 } from "../../config/geolibre.config";
@@ -934,8 +938,8 @@ describe("GeoLibre 2.6 project generation", () => {
     expect(project.mapLayout).toBeUndefined();
     expect(project.secondaryMapViews).toBeUndefined();
     expect(project.basemapStyleUrl).toBe(DEFAULT_GEOLIBRE_BASEMAP_STYLE);
-    expect(decodeURIComponent(project.basemapStyleUrl)).toContain(
-      "https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}"
+    expect(project.basemapStyleUrl).toBe(
+      resolveGeoLibreBasemapStyle("auto-reference", "light")
     );
     expect(project.metadata.license).toMatchObject({
       name: "CC BY 4.0",
@@ -2331,5 +2335,37 @@ describe("@geolibre/core schema contract", () => {
     const serialized = serializeProject(parsedHydrated);
     expect(typeof serialized).toBe("string");
     expect(JSON.parse(serialized).layers).toHaveLength(project.layers.length);
+  });
+
+  it("builds parseProject-valid projects for every curated basemap and adapts boundary strokes for dark surfaces", async () => {
+    for (const preset of BASEMAP_CATALOG) {
+      const built = await buildGeoLibreProject({
+        ...location,
+        basemapId: preset.id,
+        theme: preset.id === "auto-reference" ? "dark" : "light",
+        fetchFeatureCollection: successfulFetch,
+      });
+      const parsed = parseProject(JSON.stringify(built));
+      expect(parsed.basemapStyleUrl).toBe(built.basemapStyleUrl);
+      expect(parsed.layers).toHaveLength(GEOLIBRE_LAYERS.length);
+    }
+
+    const darkProject = await buildGeoLibreProject({
+      ...location,
+      basemapId: "auto-reference",
+      theme: "dark",
+      fetchFeatureCollection: successfulFetch,
+    });
+    expect(darkProject.basemapStyleUrl).toBe(
+      "https://tiles.openfreemap.org/styles/dark"
+    );
+    expect(
+      darkProject.layers.find((layer) => layer.id === "corestack-mws_layers")
+        ?.style?.strokeColor
+    ).toBe("#93c5fd");
+    expect(
+      darkProject.layers.find((layer) => layer.id === "corestack-demographics")
+        ?.style?.strokeColor
+    ).toBe("#e2e8f0");
   });
 });

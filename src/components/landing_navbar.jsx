@@ -1,8 +1,9 @@
 import React, { useState } from "react";
 import newLogo from "../assets/newlogoWhite.png";
 import { useLocation } from "react-router-dom";
-import { BookOpen, Compass, ExternalLink, FileSpreadsheet, Info } from "lucide-react";
+import { BookOpen, ExternalLink, FileSpreadsheet, Info } from "lucide-react";
 import { downloadExcel } from "./landscape-explorer/utils/downloadHelper";
+import PlatformViewControls from "./PlatformViewControls";
 
 const HeaderTooltip = ({ children, text }) => (
   <div className="group relative">
@@ -61,7 +62,7 @@ const LandingNavbar = ({ downloadScope = null }) => {
   };
 
   return (
-    <nav className="bg-white shadow-2xl sticky top-0 z-50">
+    <nav className="sticky top-0 z-50 border-b border-slate-200/80 bg-white shadow-2xl transition-colors dark:border-slate-800 dark:bg-slate-900">
       <div className="w-full px-4 sm:px-6 md:px-10">
         <div className="flex flex-col sm:flex-row items-center justify-between h-auto sm:h-14 py-4 sm:py-0 gap-4 sm:gap-0">
           <a
@@ -75,12 +76,13 @@ const LandingNavbar = ({ downloadScope = null }) => {
               alt="Corestack Logo"
               className="h-10 w-10 sm:h-[44px] sm:w-[44px] shrink-0"
             />
-            <span className="text-base sm:text-lg font-semibold text-gray-800">
+            <span className="text-base sm:text-lg font-semibold text-gray-800 dark:text-slate-100">
               CoRE Stack
             </span>
           </a>
 
-          <div className="flex flex-wrap gap-3 items-center justify-center">
+          <div className="flex flex-wrap gap-2.5 items-center justify-center">
+            <PlatformViewControls showBasemap={!isHomePage} />
             {isExploreDataPage && (
               <>
                 <HeaderTooltip text="Learn how to use CoRE Stack STAC specs with Geolibre">

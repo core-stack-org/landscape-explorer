@@ -219,11 +219,36 @@ and the iframe receives one `fitBounds` command after its initial load, so the
 initial map contains the full tehsil rather than a generic India extent. Layer
 toggles and lazy hydration do not issue another fit command.
 
-## Basemap and legends
+## Basemap, view mode, and legends
 
-The default is the same Google Satellite Hybrid tile source used by the
-existing KYL maps. It is wrapped in an inline MapLibre style with Google
-attribution. A deployment can replace it with another valid MapLibre style:
+Landscape Explorer defaults to **Theme-Matched Reference** (`auto-reference` in
+`src/config/basemaps.config.js`), which uses Carto Voyager in Light mode and
+OpenFreeMap Dark in Dark mode so administrative boundaries, rivers, roads, and
+thematic rasters remain easy to read out of the box.
+
+Any user can switch basemaps from the top navigation bar across 7 curated
+presets (`Theme-Matched Reference`, `Topographic & Relief`, `Light Data Canvas`,
+`Dark Data Canvas`, `Streets & Places`, `Satellite Imagery`, and `Satellite
+Hybrid`) or paste a custom HTTPS MapLibre `style.json` URL or `{z}/{x}/{y}`
+raster tile template. The same selector controls both `/explore_data` and the
+OpenLayers dashboards, and changes made inside GeoLibre's own basemap picker
+sync back to the navbar when they match a preset.
+
+- Switching between HTTPS MapLibre vector styles in `/explore_data` issues
+  GeoLibre's live `setBasemap` command without reloading the project or WMS
+  layers.
+- Raster presets (such as `Topographic & Relief`, `Satellite Imagery`, and
+  `Satellite Hybrid`) are wrapped in inline `data:application/json` MapLibre
+  styles so they work without cross-origin static asset CORS dependencies.
+- Village and Micro-Watershed boundary outlines automatically adapt contrast
+  between light basemaps (`#000000` / `#05081c`) and dark or satellite
+  basemaps (`#e2e8f0` / `#93c5fd`).
+- Platform appearance mode (`Auto (System)`, `Day / Night`, `Light`, `Dark`,
+  plus `Alt+Shift+D`) syncs with the GeoLibre iframe via `&theme=light|dark`
+  while preserving the user's live camera viewport across theme reloads.
+
+A deployment can still supply a custom build-time MapLibre style override when
+no user preference overrides it:
 
 ```dotenv
 REACT_APP_GEOLIBRE_BASEMAP_STYLE_URL=https://maps.example.org/style.json

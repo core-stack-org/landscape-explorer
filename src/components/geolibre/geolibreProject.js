@@ -2,6 +2,11 @@ import { DROUGHT_INTENSITY_CLASSES, withDroughtIntensity, DROUGHT_IMPACT_CLASSES
 import { interpolateRampColors } from "@geolibre/core";
 import { applyMissingDataStyle, boundaryColorForLayer, finiteMeasurement, hasLayerData, MISSING_DATA_COLOR, fixedPaletteExpression, naturalBreaksStyle, paletteCategories } from "./geolibreStyleUtils";
 import {
+  DEFAULT_BASEMAP_ID,
+  isDarkSurfaceBasemap,
+  resolveGeoLibreBasemapStyle,
+} from "../../config/basemaps.config";
+import {
   GEOLIBRE_CONFIG,
   GEOLIBRE_PROJECT_FORMAT_VERSION,
   resolveGeoLibreViewer,
@@ -18,31 +23,9 @@ const GEOLIBRE_FIELD_METADATA = CATALOG.fieldMetadataBySource;
 
 const DEFAULT_GEOSERVER_URL =
   "https://geoserver.core-stack.org:8443/geoserver/";
-const GOOGLE_SATELLITE_HYBRID_STYLE = {
-  version: 8,
-  name: "Google Satellite Hybrid",
-  sources: {
-    "google-satellite-hybrid": {
-      type: "raster",
-      tiles: ["https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}"],
-      tileSize: 256,
-      attribution: "© Google",
-      maxzoom: 20,
-    },
-  },
-  layers: [
-    {
-      id: "google-satellite-hybrid",
-      type: "raster",
-      source: "google-satellite-hybrid",
-    },
-  ],
-};
 export const DEFAULT_GEOLIBRE_BASEMAP_STYLE =
   process.env.REACT_APP_GEOLIBRE_BASEMAP_STYLE_URL ||
-  `data:application/json;charset=utf-8,${encodeURIComponent(
-    JSON.stringify(GOOGLE_SATELLITE_HYBRID_STYLE)
-  )}`;
+  resolveGeoLibreBasemapStyle(DEFAULT_BASEMAP_ID, "light");
 const EMPTY_FEATURE_COLLECTION = Object.freeze({
   type: "FeatureCollection",
   features: [],
@@ -1771,11 +1754,53 @@ export const hydrateGeoLibreVectorLayer = async ({
   }
 };
 
+export const applyProjectSurfaceAppearance = (
+  project,
+  { basemapStyleUrl, darkSurface = false } = {}
+) => {
+  if (!project?.layers) return project;
+  let changed = false;
+  const nextBasemapStyleUrl = basemapStyleUrl || project.basemapStyleUrl;
+  if (nextBasemapStyleUrl !== project.basemapStyleUrl) changed = true;
+
+  const nextLayers = project.layers.map((layer) => {
+    if (layer.type !== "geojson") return layer;
+    const catalogId = layer.id?.replace(/^corestack-/, "");
+    const outline = boundaryColorForLayer(catalogId, { darkSurface });
+    let updatedLayer = layer;
+    if (outline && updatedLayer.style?.strokeColor !== outline) {
+      updatedLayer = {
+        ...updatedLayer,
+        style: { ...updatedLayer.style, strokeColor: outline },
+      };
+    }
+    if (updatedLayer.geojson?.features?.length) {
+      updatedLayer = applyMissingDataStyle(updatedLayer, { darkSurface });
+    }
+    if (updatedLayer !== layer) changed = true;
+    return updatedLayer;
+  });
+
+  if (!changed) return project;
+  return {
+    ...project,
+    basemapStyleUrl: nextBasemapStyleUrl,
+    layers: nextLayers,
+    styles: Object.fromEntries(
+      nextLayers.map((layer) => [layer.id, layer.style])
+    ),
+  };
+};
+
 export const buildGeoLibreProject = async ({
   state,
   district,
   tehsil,
   viewport,
+  basemapId = null,
+  customBasemapUrl = "",
+  basemapStyleUrl = null,
+  theme = "light",
   geoserverUrl = process.env.REACT_APP_GEOSERVER_URL || DEFAULT_GEOSERVER_URL,
   signal,
   onProgress = () => {},
@@ -1830,13 +1855,25 @@ export const buildGeoLibreProject = async ({
     const styles = Object.fromEntries(
       orderedLayers.map((layer) => [layer.id, layer.style])
     );
-    const viewer = resolveGeoLibreViewer();
+    const viewer = resolveGeoLibreViewer(
+      theme === "dark" || theme === "light"
+        ? { ...GEOLIBRE_CONFIG, theme }
+        : GEOLIBRE_CONFIG
+    );
+    const effectiveBasemapId = basemapId || DEFAULT_BASEMAP_ID;
+    const resolvedBasemapStyleUrl =
+      basemapStyleUrl ||
+      resolveGeoLibreBasemapStyle(effectiveBasemapId, theme, {
+        customUrl: customBasemapUrl,
+        useEnvOverride: !basemapId,
+      });
+    const darkSurface = isDarkSurfaceBasemap(effectiveBasemapId, theme);
 
-    return {
+    const project = {
       version: GEOLIBRE_PROJECT_FORMAT_VERSION,
       name: `${tehsil}, ${district}: CoRE Stack landscape`,
       mapView: mapViewFromBounds(bounds, viewport),
-      basemapStyleUrl: DEFAULT_GEOLIBRE_BASEMAP_STYLE,
+      basemapStyleUrl: resolvedBasemapStyleUrl,
       basemapVisible: true,
       basemapOpacity: 1,
       layers: orderedLayers,
@@ -1886,6 +1923,10 @@ export const buildGeoLibreProject = async ({
           "Raster symbology is rendered by each catalog rasterStyle through GeoServer WMS. An empty rasterStyle uses the GeoServer layer default. Vector layers retain the verified GeoLibre parity profiles and expose live GeoServer GetStyles and GetLegendGraphic endpoints without depending on GitHub-hosted QML files.",
       },
     };
+    return applyProjectSurfaceAppearance(project, {
+      basemapStyleUrl: resolvedBasemapStyleUrl,
+      darkSurface,
+    });
   };
 
   onProgress({ phase: "project", message: "Opening this tehsil in GeoLibre…" });

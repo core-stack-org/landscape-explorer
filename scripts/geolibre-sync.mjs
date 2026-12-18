@@ -665,7 +665,7 @@ async function main() {
       { name: "Build Guard", cmd: "node scripts/geolibre-build-guard.mjs" },
       {
         name: "GeoLibre ESLint (0 warnings)",
-        cmd: "npx eslint --max-warnings=0 src/config/geolibre.config.js src/config/geolibre.config.test.js src/components/geolibre/",
+        cmd: "npx eslint --max-warnings=0 src/config/basemaps.config.js src/config/geolibre.config.js src/config/geolibre.config.test.js src/theme/ src/components/PlatformViewControls.jsx src/components/geolibre/",
       },
       { name: "GeoLibre Contract & Bridge Tests", cmd: "npm run test:geolibre" },
       { name: "Production CRA Build", cmd: "npm run build", env: { CI: "false" } },

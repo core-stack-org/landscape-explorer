@@ -10,6 +10,21 @@
   3. **Cloudflare Mirror:** `https://geolibre.app/demo/` (independent Cloudflare CDN upstream deployment; promotes immediately if any earlier candidate is stale or lags)
 - **Accepted Runtime Viewer Range:** `>= 3.6.0` through `3.x` (`supportedMajorVersion: 3`)
 - **Project Format Schema:** `0.2.0` (verified via `@geolibre/core`'s `parseProject()` & `serializeProject()`)
+- **Default Platform Basemap:** `Theme-Matched Reference` (`auto-reference`: Carto Voyager in Light mode ↔ OpenFreeMap Dark in Dark mode), user-switchable across 7 curated presets + custom style/tile URLs across both `/explore_data` (GeoLibre) and OpenLayers dashboards.
+- **Platform View Mode:** Adaptive Light / Dark / Auto (System) / Day-Night local schedule (`06:00–18:29` Light, `18:30–05:59` Dark), synced across the app shell, GeoLibre iframe (`?theme=light|dark`), and map boundary stroke contrast.
+
+---
+
+## Adaptive Light / Dark View Mode & User-Selectable Basemaps
+
+- **View Mode (`src/theme/appearanceStore.js`, `src/components/PlatformViewControls.jsx`):**
+  - Supports **Auto (System)** (`prefers-color-scheme` live listener with clock fallback), **Day / Night** (local time schedule, checked every minute and on tab focus), **Light**, and **Dark**, plus `Alt+Shift+D` quick toggle, URL overrides (`?theme=dark|light|auto|schedule`), and `localStorage` persistence.
+  - A pre-paint inline boot script in `public/index.html` applies `html.dark` and `color-scheme` before React hydrates to eliminate light/dark flash on load.
+  - `/explore_data` passes `&theme=dark|light` to the GeoLibre viewer (preserving the user's current map viewport across theme switches) and automatically shifts Village and Micro-Watershed boundary strokes (`#000000` / `#05081c` on light basemaps → `#e2e8f0` / `#93c5fd` on dark or satellite basemaps) while keeping scientific raster palettes untouched.
+- **Curated Basemap Catalog (`src/config/basemaps.config.js`):**
+  - Replaces the previous hardcoded Google Satellite Hybrid default with **Theme-Matched Reference** (`auto-reference`), giving clean administrative, road, river, and place-name context out of the box.
+  - Users can switch basemaps at any time from the top navigation bar (or via `?basemap=<id>`) across **7 presets**: `Theme-Matched Reference`, `Topographic & Relief` (OpenTopoMap), `Light Data Canvas` (OpenFreeMap Positron), `Dark Data Canvas` (OpenFreeMap Dark), `Streets & Places` (OpenFreeMap Liberty), `Satellite Imagery` (Esri World Imagery), and `Satellite Hybrid` (Google Hybrid), plus a **Custom URL** option supporting HTTPS MapLibre `style.json` URLs or `{z}/{x}/{y}` raster tile templates.
+  - Switching between HTTPS vector styles inside `/explore_data` uses GeoLibre's live `setBasemap` scripting command with zero project or WMS layer reload; switching in OpenLayers dashboards swaps the live `XYZ` tile source and attribution in place.
 
 ---
 
@@ -65,4 +80,4 @@ Landscape Explorer stays continually aligned with upstream GeoLibre through thre
 | Date (UTC) | Transition | Upstream Summary | Verification Gates |
 |---|---|---|---|
 <!-- GEOLIBRE_LEDGER_START -->
-| 2026-12-18 | `3.0.0` / `2.6.0` → `3.14.0` | Upgraded `@geolibre/core` to `3.14.0`; replaced frozen single-host `geolibre.core-stack.org` Docker pin with 4s hedged multi-host racing (`web.geolibre.app` → continuously-synced `geolibre.core-stack.org` → `geolibre.app/demo/`) + 15-min fast-mirror session affinity; added `scripts/geolibre-mirror-sync.mjs`, `parseProject()` 88-layer contract tests, dual-key drought compatibility, CI/CD workflows, and `AGENTS.md` governance ([v3.14.0](https://github.com/opengeos/GeoLibre/releases/tag/v3.14.0)) | Build guard, ESLint (`--max-warnings=0`), `test:geolibre` (7 suites, 187 tests incl. `parseProject` & 4s hedged race), `geolibre:mirror-sync --dry-run`, `CI=false npm run build` |
+| 2026-12-18 | `3.0.0` / `2.6.0` → `3.14.0` | Upgraded `@geolibre/core` to `3.14.0`; replaced frozen single-host `geolibre.core-stack.org` Docker pin with 4s hedged multi-host racing (`web.geolibre.app` → continuously-synced `geolibre.core-stack.org` → `geolibre.app/demo/`) + 15-min fast-mirror session affinity; added `scripts/geolibre-mirror-sync.mjs`, `parseProject()` 88-layer contract tests, dual-key drought compatibility, adaptive Light/Dark/Auto/Day-Night view mode synced to GeoLibre `?theme=`, 7 curated user-selectable basemaps + custom URL across GeoLibre & OpenLayers (`Theme-Matched Reference` default), CI/CD workflows, and `AGENTS.md` governance ([v3.14.0](https://github.com/opengeos/GeoLibre/releases/tag/v3.14.0)) | Build guard, ESLint (`--max-warnings=0`), `test:geolibre` (8 suites, 198 tests incl. `parseProject`, 4s hedged race, appearance & basemap catalog), `geolibre:mirror-sync --dry-run`, `CI=false npm run build` |

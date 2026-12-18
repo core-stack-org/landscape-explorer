@@ -78,7 +78,7 @@ Before committing or opening a PR touching GeoLibre integration, config, scripts
 
 ```bash
 node scripts/geolibre-build-guard.mjs
-npx eslint --max-warnings=0 src/config/geolibre.config.js src/config/geolibre.config.test.js src/components/geolibre/
+npx eslint --max-warnings=0 src/config/basemaps.config.js src/config/geolibre.config.js src/config/geolibre.config.test.js src/theme/ src/components/PlatformViewControls.jsx src/components/geolibre/
 npm run geolibre:check
 npm run test:geolibre
 CI=false npm run build

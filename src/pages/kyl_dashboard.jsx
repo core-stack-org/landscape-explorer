@@ -17,7 +17,6 @@ import "ol/ol.css";
 import XYZ from "ol/source/XYZ";
 import TileLayer from "ol/layer/Tile";
 import TileWMS from 'ol/source/TileWMS.js';
-import Control from "ol/control/Control.js";
 import { defaults as defaultControls } from "ol/control/defaults.js";
 import { Map, View } from "ol";
 import { Stroke, Style } from "ol/style.js";
@@ -43,6 +42,9 @@ import {
   initializeAnalytics,
 } from "../services/analytics";
 import getWebGlLayers from "../actions/getWebGlLayers.js";
+import { resolveOpenLayersBasemapConfig } from "../config/basemaps.config";
+import { getAppearanceSnapshot } from "../theme/appearanceStore";
+import { useOpenLayersBasemapSync } from "../theme/useOpenLayersBasemapSync";
 import VectorLayer from "ol/layer/Vector";
 import VectorSource from "ol/source/Vector";
 import Feature from "ol/Feature";
@@ -132,6 +134,7 @@ const KYLDashboardPage = () => {
   const mwsLayerRef = useRef(null);
   const waterbodiesLayerRef = useRef(null);
 
+  useOpenLayersBasemapSync(baseLayerRef);
   useMapHits(mapRef);
   useEffect(() => {
     const offMws = layerRegistry.register("mws", () => mwsLayerRef.current);
@@ -2200,35 +2203,24 @@ const KYLDashboardPage = () => {
       // Don't double-initialise if a previous ResizeObserver callback already ran
       if (mapRef.current) return;
 
+      const appearance = getAppearanceSnapshot();
       const baseLayer = new TileLayer({
         source: new XYZ({
-          url: `https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}`,
-          maxZoom: 30,
+          ...resolveOpenLayersBasemapConfig(
+            appearance.basemapId,
+            appearance.resolvedTheme,
+            { customUrl: appearance.customBasemapUrl }
+          ),
           transition: 500,
         }),
         preload: 4,
       });
       baseLayerRef.current = baseLayer;
 
-      class GoogleLogoControl extends Control {
-        constructor() {
-          const element = document.createElement('div');
-          element.style.pointerEvents = 'none';
-          element.style.position = 'absolute';
-          element.style.bottom = '5px';
-          element.style.left = '5px';
-          element.style.background = '#f2f2f27f';
-          element.style.fontSize = '10px';
-          element.style.padding = '5px';
-          element.innerHTML = '&copy; Google Satellite Hybrid contributors';
-          super({ element });
-        }
-      }
-
       const map = new Map({
         target: mapElement.current,
         layers: [baseLayer],
-        controls: defaultControls().extend([new GoogleLogoControl()]),
+        controls: defaultControls(),
         view: new View({
           center: INDIA_CENTER,
           zoom: 5,

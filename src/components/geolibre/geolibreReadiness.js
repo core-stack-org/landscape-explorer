@@ -16,6 +16,7 @@ export class GeoLibreReadiness {
     onReady,
     onHandshakeFailure = null,
     versionConfig = GEOLIBRE_CONFIG,
+    initialFittedScopes = null,
     now = () => performance.now(),
   }) {
     Object.assign(this, {
@@ -31,7 +32,8 @@ export class GeoLibreReadiness {
     this.sequence = 0;
     this.commandCount = 0;
     this.pendingCommands = new Map();
-    this.fittedScopes = new Set();
+    this.fittedScopes = new Set(initialFittedScopes || []);
+    this.initialFittedScopes = new Set(initialFittedScopes || []);
     this.startedLayers = new Set();
     this.startedAt = now();
     this.bootComplete = false;
@@ -161,7 +163,7 @@ export class GeoLibreReadiness {
       }
       this.handshake = true;
       this.bootComplete = false;
-      this.fittedScopes.clear();
+      this.fittedScopes = new Set(this.initialFittedScopes);
       this.startedLayers.clear();
       this.handshakeAt = this.now();
       this.log("iframe_ready", { version: data.version, sinceStartMs: Math.round(this.handshakeAt - this.startedAt) });
