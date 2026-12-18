@@ -1,6 +1,7 @@
 import { ExternalLink, ChevronLeft } from 'lucide-react';
 import AnalyzePanel from '../analyze/AnalyzePanel';
 import { ViewPills } from '../analyze/analyzeUi';
+import LocationCodeBadge from '../../LocationCodeBadge';
 import {
   colorPrimaryHover, colorInk, colorMuted, colorBorder, colorBorderSoft,
   colorPageBg, colorSurface, colorWater,
@@ -86,6 +87,7 @@ export default function VillageTab({
   view = 'overview',
   onSelectView,
   analyzeScope,
+  locationCode = null,
 }) {
   const r = record ?? {};
   // vill_name comes off the clicked vector-tile feature (confirmed real key);
@@ -177,6 +179,8 @@ export default function VillageTab({
           <div className="text-[11px]" style={{ color: colorMuted }}>Village {id}</div>
         </div>
       </div>
+
+      {locationCode && <LocationCodeBadge {...locationCode} />}
 
       {hasPopulation && (
         <Section>

@@ -2,7 +2,18 @@
  * Tolerant administrative-hierarchy resolver matching URL parameters
  * (`state`, `district`, `tehsil`/`block`, or `stateId`, `districtId`, `blockId`)
  * against the CoRE Stack `statesData` tree (from `getStates()` / `locations.json`).
+ *
+ * Strategy:
+ *  1. Exact / ID / punctuation-normalized match (`matchesItem`) first.
+ *  2. Historical India alias + Indic phonetic/typo fuzzy fallback (`scoreFuzzyMatch`),
+ *     while rejecting ambiguous close ties so wrong locations are never forced.
  */
+
+import {
+  STATE_ABBREVIATIONS,
+  normalizeIndicToponym,
+  scoreFuzzyMatch,
+} from "../utils/fuzzySearch";
 
 /**
  * Normalizes a place label or URL slug into a canonical comparison key.
@@ -47,6 +58,47 @@ function matchesItem(item, { name, id, idKey }) {
   return false;
 }
 
+function fuzzyMatchItem(items, queryName, { minScore = 0.78, allowStateAbbr = false } = {}) {
+  if (!Array.isArray(items) || !queryName || !String(queryName).trim()) return null;
+  const qNorm = normalizeIndicToponym(queryName);
+  if (!qNorm) return null;
+
+  if (allowStateAbbr && STATE_ABBREVIATIONS[qNorm]) {
+    const abbrName = STATE_ABBREVIATIONS[qNorm];
+    const direct = items.find((item) => normalizeIndicToponym(item?.label) === abbrName);
+    if (direct) return direct;
+  }
+
+  let best = null;
+  let bestScore = 0;
+  let secondScore = 0;
+
+  for (const item of items) {
+    if (!item?.label) continue;
+    const score = scoreFuzzyMatch(queryName, item.label);
+    if (score > bestScore) {
+      secondScore = bestScore;
+      bestScore = score;
+      best = item;
+    } else if (score > secondScore) {
+      secondScore = score;
+    }
+  }
+
+  if (!best || bestScore < minScore) return null;
+  // Guard against near-tie ambiguity below alias/exact tier
+  if (bestScore < 0.94 && bestScore - secondScore < 0.025) return null;
+  return best;
+}
+
+function findItemOrFuzzy(items, { name, id, idKey, allowFuzzy = true, allowStateAbbr = false }) {
+  if (!Array.isArray(items) || items.length === 0) return null;
+  const exact = items.find((item) => matchesItem(item, { name, id, idKey }));
+  if (exact) return exact;
+  if (!allowFuzzy || !name) return null;
+  return fuzzyMatchItem(items, name, { allowStateAbbr });
+}
+
 /**
  * Resolves state, district, and block/tehsil objects from `statesData`.
  *
@@ -56,12 +108,14 @@ function matchesItem(item, { name, id, idKey }) {
  *  - State + District + Tehsil -> `{ state, district, block }`
  *  - District + Tehsil (without state) -> uniquely resolves parent state if unambiguous
  *  - Tehsil ID (`blockId`) alone -> uniquely resolves parent state + district if found
+ *  - High-confidence historical aliases & Indic fuzzy typos when exact match is absent
  *
  * Never throws; returns nulls for unmatched levels.
  */
-export function resolveAdminHierarchy(statesData, query = {}) {
+export function resolveAdminHierarchy(statesData, query = {}, options = {}) {
   const empty = { state: null, district: null, block: null };
   if (!Array.isArray(statesData) || statesData.length === 0) return empty;
+  const allowFuzzy = options.fuzzy !== false;
 
   const stateName = query.state || "";
   const districtName = query.district || "";
@@ -72,18 +126,24 @@ export function resolveAdminHierarchy(statesData, query = {}) {
 
   // 1. Direct top-down resolution when state is specified.
   if (stateName || stateId) {
-    const matchedState =
-      statesData.find((s) =>
-        matchesItem(s, { name: stateName, id: stateId, idKey: "state_id" })
-      ) || null;
+    const matchedState = findItemOrFuzzy(statesData, {
+      name: stateName,
+      id: stateId,
+      idKey: "state_id",
+      allowFuzzy,
+      allowStateAbbr: true,
+    });
     if (!matchedState) return empty;
 
     const districts = Array.isArray(matchedState.district) ? matchedState.district : [];
     const matchedDistrict =
       districtName || districtId
-        ? districts.find((d) =>
-            matchesItem(d, { name: districtName, id: districtId, idKey: "district_id" })
-          ) || null
+        ? findItemOrFuzzy(districts, {
+            name: districtName,
+            id: districtId,
+            idKey: "district_id",
+            allowFuzzy,
+          })
         : null;
 
     if (!matchedDistrict) {
@@ -105,9 +165,12 @@ export function resolveAdminHierarchy(statesData, query = {}) {
     const blocks = Array.isArray(matchedDistrict.blocks) ? matchedDistrict.blocks : [];
     const matchedBlock =
       blockName || blockId
-        ? blocks.find((b) =>
-            matchesItem(b, { name: blockName, id: blockId, idKey: "block_id" })
-          ) || null
+        ? findItemOrFuzzy(blocks, {
+            name: blockName,
+            id: blockId,
+            idKey: "block_id",
+            allowFuzzy,
+          })
         : null;
 
     return { state: matchedState, district: matchedDistrict, block: matchedBlock };
@@ -127,23 +190,52 @@ export function resolveAdminHierarchy(statesData, query = {}) {
 
   // 3. Reverse lookup by districtId (or unambiguous district + tehsil pair).
   if (districtId || districtName) {
-    const candidates = [];
+    const exactCandidates = [];
     for (const s of statesData) {
       for (const d of s.district || []) {
         if (!matchesItem(d, { name: districtName, id: districtId, idKey: "district_id" })) {
           continue;
         }
         if (blockName || blockId) {
-          const b = (d.blocks || []).find((item) =>
-            matchesItem(item, { name: blockName, id: blockId, idKey: "block_id" })
-          );
-          if (b) candidates.push({ state: s, district: d, block: b });
+          const b = findItemOrFuzzy(d.blocks || [], {
+            name: blockName,
+            id: blockId,
+            idKey: "block_id",
+            allowFuzzy,
+          });
+          if (b) exactCandidates.push({ state: s, district: d, block: b });
         } else {
-          candidates.push({ state: s, district: d, block: null });
+          exactCandidates.push({ state: s, district: d, block: null });
         }
       }
     }
-    if (candidates.length === 1) return candidates[0];
+    if (exactCandidates.length === 1) return exactCandidates[0];
+
+    // Fuzzy/alias reverse lookup ONLY when exact lookup found zero matches
+    if (allowFuzzy && exactCandidates.length === 0 && districtName) {
+      const fuzzyCandidates = [];
+      for (const s of statesData) {
+        for (const d of s.district || []) {
+          const distScore = d?.label ? scoreFuzzyMatch(districtName, d.label) : 0;
+          if (distScore < 0.8) continue;
+          if (blockName || blockId) {
+            const b = findItemOrFuzzy(d.blocks || [], {
+              name: blockName,
+              id: blockId,
+              idKey: "block_id",
+              allowFuzzy: true,
+            });
+            if (b) fuzzyCandidates.push({ state: s, district: d, block: b, score: distScore });
+          } else {
+            fuzzyCandidates.push({ state: s, district: d, block: null, score: distScore });
+          }
+        }
+      }
+      if (fuzzyCandidates.length === 1) {
+        const { state: s, district: d, block: b } = fuzzyCandidates[0];
+        return { state: s, district: d, block: b };
+      }
+    }
   }
 
   return empty;

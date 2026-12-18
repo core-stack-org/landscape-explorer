@@ -93,18 +93,24 @@ sequenceDiagram
 
 1. **Scope:** state, district, and tehsil are read from the route so a project
    is reproducible and shareable.
-2. **Extent:** the Terrain WMS GetCapabilities response supplies the
+2. **Local-first geocoding:** `preferences.geocoding` defaults to the CoRE
+   Stack backend (`{ providerId: "corestack", baseUrl, apiKeys: {} }`, where
+   `baseUrl` strips `/api/v\d+` from `REACT_APP_API_URL`) instead of public
+   `"nominatim"`. When `REACT_APP_LOCAL_ONLY=true` and `REACT_APP_API_URL` is
+   unset, it sets `{ providerId: "none", apiKeys: {} }`. Override explicitly
+   with `REACT_APP_GEOCODER_PROVIDER`.
+3. **Extent:** the Terrain WMS GetCapabilities response supplies the
    authoritative extent for the configured Terrain coverage.
-3. **Catalog:** `geolibreLayers.js` is the single layer inventory. It assigns
+4. **Catalog:** `geolibreLayers.js` is the single layer inventory. It assigns
    the deployed KYL domain, GeoServer source, year, and order.
-4. **Cartography:** named raster styles are rendered directly by GeoServer WMS.
+5. **Cartography:** named raster styles are rendered directly by GeoServer WMS.
    Every layer exposes live GeoServer SLD and JSON/PNG legend endpoints. The
    finalized vector profiles remain in the project as a visual-parity safeguard
    because GeoLibre project JSON cannot attach a remote SLD to a predeclared
    WFS layer. GeoLibre handles native vector legends; KYL provides raster legends.
-5. **Loading:** only Terrain's WMS capabilities run at startup. Feature data is never preloaded; every
+6. **Loading:** only Terrain's WMS capabilities run at startup. Feature data is never preloaded; every
    vector hydrates once on first toggle, and rasters remain native lazy WMS layers.
-6. **Descriptions and units:** `src/config/geolibreCatalog.json` is the editable
+7. **Descriptions and units:** `src/config/geolibreCatalog.json` is the editable
    source for display wording. Its field dictionary comes from the column sheet
    of `stac_specs.xlsx`, with authored catalog edits retained. Exact
    GeoServer column names remain unchanged. After hydration, units appear in
@@ -112,9 +118,9 @@ sequenceDiagram
    and unresolved numeric measures are explicitly `unknown`. The public
    viewer's attribute-table headers remain raw names because its project
    format does not expose a field-header alias contract.
-7. **Download:** vector data remains available through GeoLibre and complete
+8. **Download:** vector data remains available through GeoLibre and complete
    raster coverage is exposed through WCS for **GeoTIFF (COG)** export.
-8. **Failure handling:** users receive short recovery guidance. A bounded
+9. **Failure handling:** users receive short recovery guidance. A bounded
    technical trace can be downloaded as a `.log` file when support needs it.
 
 ## Native layer organization
@@ -132,6 +138,7 @@ ordered top-first as:
 8. Restoration
 9. Industry
 10. NREGA
+11. Socio-Environmental (SHRUG) — lazy WFS layers (`shrug_pm25`, `shrug_rwi`, `shrug_viirs_nightlights`, `shrug_vcf_forest`, `shrug_secc_consumption`, `shrug_economic_census`)
 
 All groups are collapsed except Land, which starts expanded. Terrain is the one visible data layer at
 startup; every other layer is toggle-to-load. LULC has one Level 3 raster per
@@ -141,7 +148,7 @@ creating separate Level 1, Level 2, and Level 3 presentations. This named style
 is rendered through GeoServer's global WMS endpoint; downloads continue to use
 the single Level 3 WCS coverage.
 
-The catalog has 85 entries: 41 WMS rasters and 44 vector presentations.
+The catalog has 94 entries: 41 WMS rasters and 53 vector presentations (including the 6 multilevel SHRUG v2.2 WFS pipelines, with optional `/api/v1/generate_*` GeoJSON fallback when a tehsil WFS is unavailable).
 Trees contains canopy density and height for every published year (2017–2023,
 newest first), tree-cover NDVI, forest change, grassland trees, forest fringe,
 afforestation/deforestation base/statistics pairs, and NREGA plantation assets.

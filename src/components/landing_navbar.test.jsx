@@ -13,7 +13,7 @@ jest.mock("./landscape-explorer/utils/downloadHelper", () => ({
 }));
 
 describe("Explore Data navigation help", () => {
-  it("shows the quick tour, datasheet download, notebooks, and Geolibre usage guide", async () => {
+  it("shows datasheet download, STAC guide, notebooks, share link, and Geolibre usage guide", async () => {
     render(
       <LandingNavbar
         downloadScope={{ state: "BIHAR", district: "BANKA", tehsil: "BANKA" }}
@@ -50,11 +50,40 @@ describe("Explore Data navigation help", () => {
     ).toBe(
       "https://drive.google.com/drive/u/3/folders/1QZ28euPmgq2tOdx8tvAei92nZ2MFHY7z"
     );
+    expect(
+      screen.getByRole("link", { name: /Open CoRE Stack STAC Usage Guide/i })
+    ).toBeTruthy();
+  });
 
-    fireEvent.click(
-      screen.getByRole("button", { name: /Start the GeoLibre quick tour/i })
+  it("renders compact omnibox search and compact LocationCodeBadge when active", () => {
+    const onCodeSelect = jest.fn();
+    render(
+      <LandingNavbar
+        downloadScope={{ state: "Bihar", district: "Jamui", tehsil: "Jamui" }}
+        exploreSearch={{
+          statesData: [],
+          referenceCenter: { lat: 24.92, lon: 86.22 },
+          onCodeSelect,
+        }}
+        activeLocationCode={{
+          latitude: 24.92,
+          longitude: 86.22,
+          entityName: "Jamui",
+          state: "Bihar",
+          district: "Jamui",
+          tehsil: "Jamui",
+        }}
+      />
     );
-    expect(screen.getByRole("dialog")).toBeTruthy();
-    expect(screen.getByText("Find layers to explore")).toBeTruthy();
+
+    const searchInput = screen.getByRole("combobox");
+    fireEvent.change(searchInput, { target: { value: "7JWVJ6F7+46" } });
+    fireEvent.click(screen.getAllByRole("option")[0]);
+    expect(onCodeSelect).toHaveBeenCalledWith(
+      expect.objectContaining({ scheme: "olc", canonicalCode: "7JWVJ6F7+46" })
+    );
+
+    expect(screen.getByTestId("location-code-badge-compact")).toBeTruthy();
+    expect(screen.getByText(/DIGIPIN:/i)).toBeTruthy();
   });
 });

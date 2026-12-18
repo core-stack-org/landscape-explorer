@@ -1683,6 +1683,145 @@
           "Work Name"
         ]
       }
+    },
+    {
+      "id": "shrug_pm25",
+      "label": "PM2.5 Air Pollution (1998–2020)",
+      "category": "Stats",
+      "groupId": "shrug",
+      "groupName": "Socio-Environmental (SHRUG)",
+      "sourceType": "wfs",
+      "workspace": "pm25",
+      "sourcePattern": "pm25:pm25_{district}_{tehsil}",
+      "style": "shrug_pm25",
+      "defaultVisible": false,
+      "defaultProperty": "pm25_risk_tier",
+      "descriptionKey": "shrug_pm25_vector",
+      "tooltip": {
+        "titleExpression": "[\"concat\",\"Unit: \",[\"to-string\",[\"coalesce\",[\"get\",\"village_name\"],[\"get\",\"unit_id\"],[\"get\",\"uid\"],\"\"]]]",
+        "fields": [
+          "pm25_risk_tier",
+          "pm25_latest_mean",
+          "pm25_recent_5yr_mean",
+          "pm25_trend_per_year",
+          "pm25_years_above_naaqs_40"
+        ]
+      }
+    },
+    {
+      "id": "shrug_rwi",
+      "label": "Relative Wealth & Population (RWI)",
+      "category": "Stats",
+      "groupId": "shrug",
+      "groupName": "Socio-Environmental (SHRUG)",
+      "sourceType": "wfs",
+      "workspace": "rwi",
+      "sourcePattern": "rwi:rwi_{district}_{tehsil}",
+      "style": "shrug_rwi",
+      "defaultVisible": false,
+      "defaultProperty": "rwi_wealth_tier",
+      "descriptionKey": "shrug_rwi_vector",
+      "tooltip": {
+        "titleExpression": "[\"concat\",\"Unit: \",[\"to-string\",[\"coalesce\",[\"get\",\"village_name\"],[\"get\",\"unit_id\"],[\"get\",\"uid\"],\"\"]]]",
+        "fields": [
+          "rwi_wealth_tier",
+          "rwi_mean",
+          "pop_2021_sum",
+          "pop_2021_density_km2"
+        ]
+      }
+    },
+    {
+      "id": "shrug_viirs_nightlights",
+      "label": "VIIRS Night-Time Lights (2012–2023)",
+      "category": "Stats",
+      "groupId": "shrug",
+      "groupName": "Socio-Environmental (SHRUG)",
+      "sourceType": "wfs",
+      "workspace": "viirs_nightlights",
+      "sourcePattern": "viirs_nightlights:viirs_{district}_{tehsil}",
+      "style": "shrug_viirs_nightlights",
+      "defaultVisible": false,
+      "defaultProperty": "viirs_activity_tier",
+      "descriptionKey": "shrug_viirs_nightlights_vector",
+      "tooltip": {
+        "titleExpression": "[\"concat\",\"Unit: \",[\"to-string\",[\"coalesce\",[\"get\",\"village_name\"],[\"get\",\"unit_id\"],[\"get\",\"uid\"],\"\"]]]",
+        "fields": [
+          "viirs_activity_tier",
+          "viirs_latest_radiance",
+          "viirs_change_pct",
+          "viirs_trend_per_year"
+        ]
+      }
+    },
+    {
+      "id": "shrug_vcf_forest",
+      "label": "Tree Canopy Cover — MODIS VCF (2001–2020)",
+      "category": "Stats",
+      "groupId": "shrug",
+      "groupName": "Socio-Environmental (SHRUG)",
+      "sourceType": "wfs",
+      "workspace": "vcf_forest",
+      "sourcePattern": "vcf_forest:vcf_{district}_{tehsil}",
+      "style": "shrug_vcf_forest",
+      "defaultVisible": false,
+      "defaultProperty": "vcf_canopy_class",
+      "descriptionKey": "shrug_vcf_forest_vector",
+      "tooltip": {
+        "titleExpression": "[\"concat\",\"Unit: \",[\"to-string\",[\"coalesce\",[\"get\",\"village_name\"],[\"get\",\"unit_id\"],[\"get\",\"uid\"],\"\"]]]",
+        "fields": [
+          "vcf_canopy_class",
+          "vcf_latest_mean",
+          "vcf_net_change_pp",
+          "vcf_trajectory_class"
+        ]
+      }
+    },
+    {
+      "id": "shrug_secc_consumption",
+      "label": "Household Consumption & Poverty (SECC)",
+      "category": "Stats",
+      "groupId": "shrug",
+      "groupName": "Socio-Environmental (SHRUG)",
+      "sourceType": "wfs",
+      "workspace": "secc_consumption",
+      "sourcePattern": "secc_consumption:secc_cons_{district}_{tehsil}",
+      "style": "shrug_secc_consumption",
+      "defaultVisible": false,
+      "defaultProperty": "secc_poverty_tier",
+      "descriptionKey": "shrug_secc_consumption_vector",
+      "tooltip": {
+        "titleExpression": "[\"concat\",\"Unit: \",[\"to-string\",[\"coalesce\",[\"get\",\"village_name\"],[\"get\",\"unit_id\"],[\"get\",\"uid\"],\"\"]]]",
+        "fields": [
+          "secc_poverty_tier",
+          "secc_cons_pc_combined",
+          "secc_pov_rate_combined_pct",
+          "shrid_pc11_pca_tot_p"
+        ]
+      }
+    },
+    {
+      "id": "shrug_economic_census",
+      "label": "Non-Farm Enterprises & Workers (EC 2013)",
+      "category": "Stats",
+      "groupId": "shrug",
+      "groupName": "Socio-Environmental (SHRUG)",
+      "sourceType": "wfs",
+      "workspace": "economic_census",
+      "sourcePattern": "economic_census:ec13_{district}_{tehsil}",
+      "style": "shrug_economic_census",
+      "defaultVisible": false,
+      "defaultProperty": "ec13_enterprise_tier",
+      "descriptionKey": "shrug_economic_census_vector",
+      "tooltip": {
+        "titleExpression": "[\"concat\",\"Unit: \",[\"to-string\",[\"coalesce\",[\"get\",\"village_name\"],[\"get\",\"unit_id\"],[\"get\",\"uid\"],\"\"]]]",
+        "fields": [
+          "ec13_enterprise_tier",
+          "ec13_emp_all",
+          "ec13_count_all",
+          "ec13_female_emp_share_pct"
+        ]
+      }
     }
   ],
   "fieldMetadataBySource": {
@@ -3968,6 +4107,131 @@
       "drought_impact_2022": {"unit": "NA", "description": "Drought impact 2022"},
       "drought_impact_2023": {"unit": "NA", "description": "Drought impact 2023"},
       "drought_impact_2024": {"unit": "NA", "description": "Drought impact 2024"}
+    },
+    "shrug_pm25": {
+      "unit_id": {"unit": "NA", "description": "Analysis unit ID"},
+      "village_id": {"unit": "NA", "description": "Village ID"},
+      "village_name": {"unit": "NA", "description": "Village name"},
+      "primary_shrid2": {"unit": "NA", "description": "Primary SHRID2 census key"},
+      "area_km2": {"unit": "km2", "description": "Unit area"},
+      "pm25_risk_tier": {"unit": "NA", "description": "PM2.5 risk tier (LOW, MODERATE, HIGH, SEVERE)"},
+      "pm25_latest_mean": {"unit": "ug/m3", "description": "Latest mean PM2.5 concentration"},
+      "pm25_recent_5yr_mean": {"unit": "ug/m3", "description": "Recent 5-year mean PM2.5"},
+      "pm25_baseline_5yr_mean": {"unit": "ug/m3", "description": "Baseline 5-year mean PM2.5"},
+      "pm25_change_abs": {"unit": "ug/m3", "description": "Absolute PM2.5 change"},
+      "pm25_change_pct": {"unit": "percent", "description": "Percentage PM2.5 change"},
+      "pm25_trend_per_year": {"unit": "ug/m3/year", "description": "Annual PM2.5 linear trend"},
+      "pm25_peak_mean": {"unit": "ug/m3", "description": "Peak annual mean PM2.5"},
+      "pm25_peak_year": {"unit": "year", "description": "Peak PM2.5 year"},
+      "pm25_years_above_naaqs_40": {"unit": "count", "description": "Years above India NAAQS (40 ug/m3)"},
+      "pm25_years_above_who_5": {"unit": "count", "description": "Years above WHO guideline (5 ug/m3)"},
+      "pm25_overall_max": {"unit": "ug/m3", "description": "Overall peak pixel PM2.5"},
+      "pm25_num_cells": {"unit": "count", "description": "Raster sample count"},
+      "shrug_pm25_status": {"unit": "NA", "description": "SHRUG join status"},
+      "shrug_match_confidence": {"unit": "NA", "description": "SHRUG crosswalk match confidence"}
+    },
+    "shrug_rwi": {
+      "unit_id": {"unit": "NA", "description": "Analysis unit ID"},
+      "village_id": {"unit": "NA", "description": "Village ID"},
+      "village_name": {"unit": "NA", "description": "Village name"},
+      "primary_shrid2": {"unit": "NA", "description": "Primary SHRID2 census key"},
+      "area_km2": {"unit": "km2", "description": "Unit area"},
+      "rwi_wealth_tier": {"unit": "NA", "description": "Relative Wealth Index tier (LOW, MEDIUM, HIGH)"},
+      "rwi_mean": {"unit": "dimensionless", "description": "Mean Relative Wealth Index"},
+      "rwi_min": {"unit": "dimensionless", "description": "Minimum Relative Wealth Index"},
+      "rwi_max": {"unit": "dimensionless", "description": "Maximum Relative Wealth Index"},
+      "rwi_spread": {"unit": "dimensionless", "description": "RWI intra-unit spread"},
+      "rwi_mean_error": {"unit": "dimensionless", "description": "Mean RWI estimation error"},
+      "rwi_min_error": {"unit": "dimensionless", "description": "Minimum RWI error"},
+      "rwi_max_error": {"unit": "dimensionless", "description": "Maximum RWI error"},
+      "pop_2021_sum": {"unit": "count", "description": "Meta 2021 high-res population estimate"},
+      "pop_2021_density_km2": {"unit": "persons/km2", "description": "Population density (2021)"},
+      "rwi_num_cells": {"unit": "count", "description": "RWI raster cells"},
+      "rwi_error_num_cells": {"unit": "count", "description": "RWI error raster cells"},
+      "pop_2021_num_cells": {"unit": "count", "description": "Population raster cells"},
+      "shrug_rwi_status": {"unit": "NA", "description": "SHRUG join status"},
+      "shrug_match_confidence": {"unit": "NA", "description": "SHRUG crosswalk match confidence"}
+    },
+    "shrug_viirs_nightlights": {
+      "unit_id": {"unit": "NA", "description": "Analysis unit ID"},
+      "village_id": {"unit": "NA", "description": "Village ID"},
+      "village_name": {"unit": "NA", "description": "Village name"},
+      "primary_shrid2": {"unit": "NA", "description": "Primary SHRID2 census key"},
+      "area_km2": {"unit": "km2", "description": "Unit area"},
+      "viirs_activity_tier": {"unit": "NA", "description": "Night-time light activity tier (LOW, MEDIUM, HIGH)"},
+      "viirs_latest_radiance": {"unit": "nW/cm2/sr", "description": "Latest mean night-time radiance"},
+      "viirs_latest_sum_allocated": {"unit": "nW/cm2/sr", "description": "Allocated radiance sum"},
+      "viirs_baseline_3yr_mean": {"unit": "nW/cm2/sr", "description": "Baseline 3-year mean radiance"},
+      "viirs_recent_3yr_mean": {"unit": "nW/cm2/sr", "description": "Recent 3-year mean radiance"},
+      "viirs_change_abs": {"unit": "nW/cm2/sr", "description": "Absolute radiance change"},
+      "viirs_change_pct": {"unit": "percent", "description": "Percentage radiance change"},
+      "viirs_trend_per_year": {"unit": "nW/cm2/sr/year", "description": "Annual radiance trend"},
+      "viirs_peak_radiance": {"unit": "nW/cm2/sr", "description": "Peak annual radiance"},
+      "viirs_peak_year": {"unit": "year", "description": "Peak radiance year"},
+      "viirs_is_lit": {"unit": "boolean", "description": "Substantially lit unit flag"},
+      "viirs_num_cells": {"unit": "count", "description": "VIIRS raster sample count"},
+      "shrug_viirs_status": {"unit": "NA", "description": "SHRUG join status"},
+      "shrug_match_confidence": {"unit": "NA", "description": "SHRUG crosswalk match confidence"}
+    },
+    "shrug_vcf_forest": {
+      "unit_id": {"unit": "NA", "description": "Analysis unit ID"},
+      "village_id": {"unit": "NA", "description": "Village ID"},
+      "village_name": {"unit": "NA", "description": "Village name"},
+      "primary_shrid2": {"unit": "NA", "description": "Primary SHRID2 census key"},
+      "area_km2": {"unit": "km2", "description": "Unit area"},
+      "vcf_canopy_class": {"unit": "NA", "description": "Tree canopy class (SPARSE, OPEN, MODERATE, DENSE)"},
+      "vcf_latest_mean": {"unit": "percent", "description": "Latest mean tree canopy cover"},
+      "vcf_baseline_5yr_mean": {"unit": "percent", "description": "Baseline 5-year canopy mean"},
+      "vcf_mid_5yr_mean": {"unit": "percent", "description": "Mid-period 5-year canopy mean"},
+      "vcf_recent_5yr_mean": {"unit": "percent", "description": "Recent 5-year canopy mean"},
+      "vcf_net_change_pp": {"unit": "percent", "description": "Net canopy change (percentage points)"},
+      "vcf_trend_pp_per_year": {"unit": "percent/year", "description": "Annual canopy trend"},
+      "vcf_trajectory_class": {"unit": "NA", "description": "Canopy trajectory (GAIN, STABLE, LOSS)"},
+      "vcf_peak_mean": {"unit": "percent", "description": "Peak annual tree canopy cover"},
+      "vcf_trough_mean": {"unit": "percent", "description": "Minimum annual tree canopy cover"},
+      "vcf_interannual_sd": {"unit": "percent", "description": "Interannual canopy standard deviation"},
+      "vcf_num_cells": {"unit": "count", "description": "MODIS VCF sample count"},
+      "shrug_vcf_status": {"unit": "NA", "description": "SHRUG join status"},
+      "shrug_match_confidence": {"unit": "NA", "description": "SHRUG crosswalk match confidence"}
+    },
+    "shrug_secc_consumption": {
+      "unit_id": {"unit": "NA", "description": "Analysis unit ID"},
+      "village_id": {"unit": "NA", "description": "Village ID"},
+      "village_name": {"unit": "NA", "description": "Village name"},
+      "primary_shrid2": {"unit": "NA", "description": "Primary SHRID2 census key"},
+      "area_km2": {"unit": "km2", "description": "Unit area"},
+      "secc_poverty_tier": {"unit": "NA", "description": "Poverty tier (LOW, MEDIUM, HIGH)"},
+      "secc_cons_pc_combined": {"unit": "INR/year", "description": "Per-capita consumption (combined)"},
+      "secc_cons_pc_rural": {"unit": "INR/year", "description": "Per-capita consumption (rural)"},
+      "secc_cons_rural": {"unit": "INR/year", "description": "Household consumption (rural)"},
+      "secc_cons_pc_urban": {"unit": "INR/year", "description": "Per-capita consumption (urban)"},
+      "secc_cons_urban": {"unit": "INR/year", "description": "Household consumption (urban)"},
+      "secc_pov_rate_combined_pct": {"unit": "percent", "description": "SECC poverty headcount rate (combined)"},
+      "secc_pov_rate_tend_combined_pct": {"unit": "percent", "description": "Tendulkar poverty headcount rate (combined)"},
+      "secc_pov_rate_rural": {"unit": "dimensionless", "description": "Rural SECC poverty share"},
+      "secc_pov_rate_tend_rural": {"unit": "dimensionless", "description": "Rural Tendulkar poverty share"},
+      "secc_pov_rate_urban": {"unit": "dimensionless", "description": "Urban SECC poverty share"},
+      "secc_pov_rate_tend_urban": {"unit": "dimensionless", "description": "Urban Tendulkar poverty share"},
+      "shrid_pc11_pca_tot_p": {"unit": "count", "description": "Census 2011 total population (SHRID)"},
+      "shrug_secc_cons_status": {"unit": "NA", "description": "SHRUG join status"},
+      "shrug_match_confidence": {"unit": "NA", "description": "SHRUG crosswalk match confidence"}
+    },
+    "shrug_economic_census": {
+      "unit_id": {"unit": "NA", "description": "Analysis unit ID"},
+      "village_id": {"unit": "NA", "description": "Village ID"},
+      "village_name": {"unit": "NA", "description": "Village name"},
+      "primary_shrid2": {"unit": "NA", "description": "Primary SHRID2 census key"},
+      "area_km2": {"unit": "km2", "description": "Unit area"},
+      "ec13_enterprise_tier": {"unit": "NA", "description": "Enterprise employment tier (LOW, MEDIUM, HIGH)"},
+      "ec13_emp_all": {"unit": "count", "description": "Total non-farm enterprise workers (EC 2013)"},
+      "ec13_count_all": {"unit": "count", "description": "Total non-farm establishments (EC 2013)"},
+      "ec13_mean_firm_size": {"unit": "count", "description": "Mean workers per enterprise"},
+      "ec13_female_emp_share_pct": {"unit": "percent", "description": "Female worker share"},
+      "ec13_female_owner_share_pct": {"unit": "percent", "description": "Female owner share"},
+      "ec13_hired_emp_share_pct": {"unit": "percent", "description": "Hired worker share"},
+      "ec13_private_emp_share_pct": {"unit": "percent", "description": "Private enterprise employment share"},
+      "shrug_ec13_status": {"unit": "NA", "description": "SHRUG join status"},
+      "shrug_match_confidence": {"unit": "NA", "description": "SHRUG crosswalk match confidence"}
     }
   },
   "layerDescriptionsBySource": {
@@ -4003,7 +4267,13 @@
     "change_urbanization_vector": "MWS areas by built-up change class",
     "facilities_proximity_vector": "Village distances to nearby facilities",
     "green_credits_vector": "Land parcels registered under India’s Green Credit Programme",
-    "factory_csr_vector": "Factory and CSR locations from the Annual Survey of Industries."
+    "factory_csr_vector": "Factory and CSR locations from the Annual Survey of Industries.",
+    "shrug_pm25_vector": "Multi-year satellite PM2.5 air pollution concentration and NAAQS exceedance metrics (SHRUG v2.2).",
+    "shrug_rwi_vector": "Meta Relative Wealth Index and 2021 high-resolution population estimates (SHRUG v2.2).",
+    "shrug_viirs_nightlights_vector": "VIIRS night-time light radiance dynamics and economic activity tiers (2012–2023, SHRUG v2.2).",
+    "shrug_vcf_forest_vector": "MODIS Vegetation Continuous Fields tree canopy cover and trajectories (2001–2020, SHRUG v2.2).",
+    "shrug_secc_consumption_vector": "SECC small-area per-capita household consumption and poverty headcount estimates (SHRUG v2.2).",
+    "shrug_economic_census_vector": "Economic Census 2013 non-farm establishments, employment, and ownership shares (SHRUG v2.2)."
   },
   "popupLabelModes": {"hover": "field_name", "identify": "description", "autoMaxLength": 20},
   "fieldPatternsBySource": {
@@ -4018,6 +4288,10 @@
     "swb3": [
       {"pattern": "^area_\\d{2}-\\d{2}$", "unit": "ha"},
       {"pattern": "^(?:k|kr|krz)_\\d{2}-\\d{2}$", "unit": "percent"}
-    ]
+    ],
+    "shrug_pm25": [{"pattern": "^pm25_(?:mean|min|max)_\\d{4}$", "unit": "ug/m3"}],
+    "shrug_viirs_nightlights": [{"pattern": "^viirs_(?:median|average_masked|mean)_(?:mean|sum|max|min)_\\d{4}$", "unit": "nW/cm2/sr"}],
+    "shrug_vcf_forest": [{"pattern": "^vcf_(?:mean|min|max)_\\d{4}$", "unit": "percent"}],
+    "shrug_economic_census": [{"pattern": "^ec13_(?:emp|count)_(?:gov|priv|coop|self|female_gov|female_priv|female_coop|female_self|hired|shric_\\d+)$", "unit": "count"}]
   }
 }

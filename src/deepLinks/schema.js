@@ -114,6 +114,10 @@ export const ROUTE_SPECS = Object.freeze({
       "bbox",
       "basemap",
       "hover",
+      "code",
+      "olc",
+      "digipin",
+      "q",
     ],
   },
   [ROUTES.KYL_DASHBOARD]: {
@@ -146,6 +150,10 @@ export const ROUTE_SPECS = Object.freeze({
       "lon",
       "zoom",
       "z",
+      "code",
+      "olc",
+      "digipin",
+      "q",
     ],
   },
   [ROUTES.STEWARDSHIP]: {

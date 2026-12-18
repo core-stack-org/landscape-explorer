@@ -8,6 +8,9 @@ import {
   parseKylDashboardDeepLink,
 } from "./codec";
 import { resolveAdminHierarchy } from "./locationResolver";
+import { resolveApiRoot, searchCatalogIndex, searchTehsilEntities, buildCatalogSearchIndex, buildTehsilEntitiesIndex } from "../utils/fuzzySearch";
+import { ALL_FILTERS } from "../components/utils/filtersIndex";
+import { parseLocationSearchInput } from "../utils/locationCodes";
 import { useDeepLinkWriter } from "./useDeepLink";
 
 const MAP_PROJECTION = "EPSG:3857";
@@ -95,6 +98,7 @@ export function useKylDeepLinkSync({
   panelView,
   setPanelView,
   overlayActionsRef,
+  setSearchLatLong = null,
 }) {
   const location = useLocation();
   const { patchParams, flush } = useDeepLinkWriter();
@@ -108,6 +112,7 @@ export function useKylDeepLinkSync({
   const [entitiesRestored, setEntitiesRestored] = useState(false);
   const initialBlockRestoredRef = useRef(false);
   const initialViewAppliedRef = useRef(false);
+  const initialCodeAppliedRef = useRef(false);
   const waterbodyRestoreAttachedRef = useRef(false);
 
   const hasInitialEntityParams = Boolean(
@@ -118,7 +123,11 @@ export function useKylDeepLinkSync({
       initialLinkRef.current.tab ||
       initialLinkRef.current.view ||
       initialLinkRef.current.layer ||
-      initialLinkRef.current.overlays.length > 0
+      initialLinkRef.current.overlays.length > 0 ||
+      initialLinkRef.current.code ||
+      initialLinkRef.current.olc ||
+      initialLinkRef.current.digipin ||
+      initialLinkRef.current.q
   );
 
   // 1. Apply immediate non-async deep-link defaults (year, boundary visibility) once.
@@ -137,14 +146,78 @@ export function useKylDeepLinkSync({
   }, []);
 
   // 2. Resolve admin scope (state / district / tehsil) from URL once statesData loads.
+  //    Also supports deep links with only ?code= / ?olc= / ?digipin= / ?q=<spatial code>.
   useEffect(() => {
     if (scopeHydrated) return;
     const initial = initialLinkRef.current;
+    const hasSpatialParam = Boolean(initial.code || initial.olc || initial.digipin || initial.q);
+
     if (!hasAnyAdminParam(initial.scope)) {
+      if (!hasSpatialParam) {
+        setScopeHydrated(true);
+        setEntitiesRestored(true);
+        return;
+      }
+
+      if (!Array.isArray(statesData) || statesData.length === 0) return;
+
+      const parsedSpatial = initial.parsedCode || parseLocationSearchInput(
+        initial.code || initial.olc || initial.digipin || initial.q
+      );
+
+      if (parsedSpatial && Number.isFinite(parsedSpatial.latitude) && Number.isFinite(parsedSpatial.longitude)) {
+        if (setSearchLatLong) {
+          setSearchLatLong([parsedSpatial.latitude, parsedSpatial.longitude]);
+        } else if (mapRef.current && !initialViewAppliedRef.current) {
+          initialViewAppliedRef.current = true;
+          const view = mapRef.current.getView?.();
+          view?.cancelAnimations?.();
+          view?.setCenter?.(fromLonLat([parsedSpatial.longitude, parsedSpatial.latitude], MAP_PROJECTION));
+          view?.setZoom?.(parsedSpatial.isCoarse ? 11 : 15);
+        }
+
+        const apiRoot = resolveApiRoot(process.env.REACT_APP_API_URL);
+        if (apiRoot && typeof fetch === "function") {
+          let cancelled = false;
+          fetch(
+            `${apiRoot}/api/v2/get_admin_details_by_latlon/?code=${encodeURIComponent(
+              parsedSpatial.canonicalCode
+            )}`
+          )
+            .then((resp) => (resp.ok ? resp.json() : null))
+            .then((body) => {
+              if (cancelled) return;
+              const adm = body?.data?.admin_details;
+              if (adm) {
+                const resolved = resolveAdminHierarchy(statesData, {
+                  state: adm.State,
+                  district: adm.District,
+                  tehsil: adm.Tehsil,
+                });
+                if (resolved.state) setState(resolved.state);
+                if (resolved.district) setDistrict(resolved.district);
+                if (resolved.block) setBlock(resolved.block);
+              }
+              setScopeHydrated(true);
+              setEntitiesRestored(true);
+            })
+            .catch(() => {
+              if (!cancelled) {
+                setScopeHydrated(true);
+                setEntitiesRestored(true);
+              }
+            });
+          return () => {
+            cancelled = true;
+          };
+        }
+      }
+
       setScopeHydrated(true);
       setEntitiesRestored(true);
       return;
     }
+
     if (!Array.isArray(statesData) || statesData.length === 0) return;
 
     const resolved = resolveAdminHierarchy(statesData, initial.scope);
@@ -155,7 +228,7 @@ export function useKylDeepLinkSync({
     if (!resolved.block || !hasInitialEntityParams) {
       setEntitiesRestored(true);
     }
-  }, [hasInitialEntityParams, scopeHydrated, setBlock, setDistrict, setState, statesData]);
+  }, [hasInitialEntityParams, mapRef, scopeHydrated, setBlock, setDistrict, setSearchLatLong, setState, statesData]);
 
   // 3. Restore lower-level entities, overlays, layer, tab/view, and camera once
   //    the initial tehsil's boundaries are loaded.
@@ -166,7 +239,7 @@ export function useKylDeepLinkSync({
     const initial = initialLinkRef.current;
     initialBlockRestoredRef.current = true;
 
-    // 3a. Camera override (if explicitly supplied in the URL)
+    // 3a. Camera override (or spatial code target when no explicit camera URL coords exist)
     if (
       !initialViewAppliedRef.current &&
       initial.camera?.mode === "camera" &&
@@ -177,6 +250,74 @@ export function useKylDeepLinkSync({
       view.cancelAnimations();
       view.setCenter(fromLonLat([initial.camera.lng, initial.camera.lat], MAP_PROJECTION));
       view.setZoom(initial.camera.zoom);
+    } else if (
+      !initialCodeAppliedRef.current &&
+      initial.parsedCode &&
+      Number.isFinite(initial.parsedCode.latitude) &&
+      Number.isFinite(initial.parsedCode.longitude)
+    ) {
+      initialCodeAppliedRef.current = true;
+      initialViewAppliedRef.current = true;
+      if (setSearchLatLong) {
+        setSearchLatLong([initial.parsedCode.latitude, initial.parsedCode.longitude]);
+      } else if (mapRef.current) {
+        const view = mapRef.current.getView();
+        view.cancelAnimations();
+        view.setCenter(
+          fromLonLat([initial.parsedCode.longitude, initial.parsedCode.latitude], MAP_PROJECTION)
+        );
+        view.setZoom(initial.parsedCode.isCoarse ? 11 : 15);
+      }
+    }
+
+    // 3b-pre. Resolve free-text `?q=` entity or indicator match within loaded tehsil if explicit entity IDs weren't given
+    if (
+      initial.q &&
+      initial.mwsIds.length === 0 &&
+      !initial.villageId &&
+      !initial.waterbodyId
+    ) {
+      const mwsFeatures = mwsLayerRef.current?.getSource?.()?.getFeatures?.() || [];
+      const boundaryFeatures = boundaryLayerRef?.current?.getSource?.()?.getFeatures?.() || [];
+      const entityIndex = buildTehsilEntitiesIndex({
+        mwsFeatures,
+        boundaryFeatures,
+        villageJson,
+      });
+      const hits = searchTehsilEntities(entityIndex, initial.q, { limit: 1, minScore: 0.72 });
+      const top = hits[0];
+      if (top?.entityType === "mws" && mwsLayerRef.current) {
+        const matched = mwsFeatures.find((f) => String(f.get("uid")) === String(top.entityId));
+        if (matched) {
+          setManualSelectedMWS([top.entityId]);
+          updateSelectedMWSStyle([top.entityId]);
+          setHighlightMWS(top.entityId);
+          setSelectedMWSProfile(matched.getProperties());
+          setMapHits((prev) => ({
+            ...prev,
+            mws: { uid: top.entityId, properties: matched.getProperties() },
+            clickId: prev.clickId + 1,
+          }));
+          setActiveTab("mws");
+        }
+      } else if (top?.entityType === "village") {
+        setMapHits((prev) => ({
+          ...prev,
+          village: { id: top.entityId, properties: top.properties || { vill_name: top.label } },
+          clickId: prev.clickId + 1,
+        }));
+        setActiveTab("village");
+      } else if (!initial.layer && handleLayerSelection) {
+        const catIndex = buildCatalogSearchIndex({ filters: ALL_FILTERS });
+        const catHit = searchCatalogIndex(catIndex, initial.q, {
+          limit: 1,
+          minScore: 0.78,
+          entityTypes: ["indicator_filter"],
+        })[0];
+        if (catHit?.item) {
+          handleLayerSelection(catHit.item);
+        }
+      }
     }
 
     // 3b. MWS selection

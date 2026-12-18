@@ -11,6 +11,8 @@ import {
   sanitizeGeoLibreProjectPlugins,
 } from "../components/geolibre/geolibreProject";
 import LandingNavbar from "../components/landing_navbar";
+import { GEOLIBRE_LAYERS } from "../config/geolibreLayers";
+import { resolveApiRoot } from "../utils/fuzzySearch";
 import {
   blockAtom,
   districtAtom,
@@ -99,12 +101,23 @@ const LandscapeExplorer = () => {
   const lazyAbortRef = useRef(null);
   const workspaceReadyRef = useRef(false);
   const viewReaderRef = useRef(null);
+  const commandRef = useRef(null);
   const latestViewerProjectRef = useRef(null);
   const initialDeepLinkRef = useRef({ scopeKey: "", parsed: null });
+  const initialCodeFocusedRef = useRef("");
+  const [activeLocationCode, setActiveLocationCode] = useState(null);
+  const [resolvedFromSpatial, setResolvedFromSpatial] = useState(null);
 
   const parsedDeepLink = useMemo(
     () => parseExploreDataDeepLink(routeLocation.search),
     [routeLocation.search]
+  );
+
+  const hasSpatialToken = Boolean(
+    parsedDeepLink.code ||
+      parsedDeepLink.olc ||
+      parsedDeepLink.digipin ||
+      parsedDeepLink.q
   );
 
   const needsAdminLookup = Boolean(
@@ -119,6 +132,71 @@ const LandscapeExplorer = () => {
         parsedDeepLink.scope.district ||
         parsedDeepLink.scope.tehsil)
   );
+
+  useEffect(() => {
+    if (needsAdminLookup || !hasSpatialToken || !Array.isArray(statesData)) {
+      return undefined;
+    }
+    if (
+      parsedDeepLink.scope.state &&
+      parsedDeepLink.scope.district &&
+      parsedDeepLink.scope.tehsil
+    ) {
+      return undefined;
+    }
+    const apiRoot = resolveApiRoot(process.env.REACT_APP_API_URL);
+    const parsedCode = parsedDeepLink.parsedCode;
+    if (!apiRoot || typeof fetch !== "function" || !parsedCode) return undefined;
+
+    const queryUrl = Number.isFinite(parsedCode.latitude) && Number.isFinite(parsedCode.longitude)
+      ? `${apiRoot}/api/v2/get_admin_details_by_latlon/?code=${encodeURIComponent(
+          parsedCode.canonicalCode || ""
+        )}&latitude=${parsedCode.latitude}&longitude=${parsedCode.longitude}`
+      : `${apiRoot}/api/v2/search/?q=${encodeURIComponent(
+          parsedDeepLink.code || parsedDeepLink.olc || parsedDeepLink.digipin || parsedDeepLink.q
+        )}&limit=1`;
+
+    let cancelled = false;
+    setResolvingScope(true);
+    fetch(queryUrl)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((body) => {
+        if (cancelled) return;
+        const adm =
+          body?.data?.admin_details ||
+          body?.data?.results?.[0]?.hierarchy ||
+          null;
+        if (!adm) return;
+        const matched = resolveAdminHierarchy(statesData, {
+          state: adm.state || adm.State,
+          district: adm.district || adm.District,
+          block: adm.tehsil || adm.Tehsil || adm.block || adm.Block,
+        });
+        if (matched.state && matched.district && matched.block) {
+          setResolvedFromSpatial(matched);
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setResolvingScope(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    hasSpatialToken,
+    needsAdminLookup,
+    parsedDeepLink.code,
+    parsedDeepLink.digipin,
+    parsedDeepLink.olc,
+    parsedDeepLink.parsedCode,
+    parsedDeepLink.q,
+    parsedDeepLink.scope.district,
+    parsedDeepLink.scope.state,
+    parsedDeepLink.scope.tehsil,
+    statesData,
+  ]);
 
   useEffect(() => {
     if (statesData !== null) return undefined;
@@ -146,14 +224,17 @@ const LandscapeExplorer = () => {
       state:
         parsedDeepLink.scope.state ||
         labelOf(resolvedFromIds?.state) ||
+        labelOf(resolvedFromSpatial?.state) ||
         labelOf(selectedState),
       district:
         parsedDeepLink.scope.district ||
         labelOf(resolvedFromIds?.district) ||
+        labelOf(resolvedFromSpatial?.district) ||
         labelOf(selectedDistrict),
       tehsil:
         parsedDeepLink.scope.tehsil ||
         labelOf(resolvedFromIds?.block) ||
+        labelOf(resolvedFromSpatial?.block) ||
         labelOf(selectedTehsil),
     }),
     [
@@ -161,6 +242,7 @@ const LandscapeExplorer = () => {
       parsedDeepLink.scope.state,
       parsedDeepLink.scope.tehsil,
       resolvedFromIds,
+      resolvedFromSpatial,
       selectedDistrict,
       selectedState,
       selectedTehsil,
@@ -249,6 +331,25 @@ const LandscapeExplorer = () => {
     setProject(null);
     setError("");
 
+    const fallbackSpatialCamera =
+      !initialOptions.camera &&
+      initialOptions.parsedCode &&
+      Number.isFinite(initialOptions.parsedCode.latitude) &&
+      Number.isFinite(initialOptions.parsedCode.longitude)
+        ? initialOptions.parsedCode.bbox
+          ? { mode: "bbox", bbox: initialOptions.parsedCode.bbox }
+          : {
+              mode: "camera",
+              center: [
+                initialOptions.parsedCode.longitude,
+                initialOptions.parsedCode.latitude,
+              ],
+              zoom:
+                initialOptions.parsedCode.zoom ||
+                (initialOptions.parsedCode.isCoarse ? 13 : 15),
+            }
+        : null;
+
     buildGeoLibreProject({
       state: scope.state,
       district: scope.district,
@@ -256,7 +357,7 @@ const LandscapeExplorer = () => {
       initialVisibleLayers: initialOptions.hasExplicitLayers
         ? initialOptions.layers
         : null,
-      initialCamera: initialOptions.camera,
+      initialCamera: initialOptions.camera || fallbackSpatialCamera,
       basemapStyleUrl: initialOptions.basemap,
       signal: controller.signal,
       viewport: {
@@ -308,7 +409,153 @@ const LandscapeExplorer = () => {
     if (latestViewerProjectRef.current) {
       syncProjectToUrl(latestViewerProjectRef.current, { debounceMs: 0 });
     }
-  }, [syncProjectToUrl]);
+    const parsedCode = initialDeepLink.parsedCode;
+    if (
+      parsedCode &&
+      Number.isFinite(parsedCode.latitude) &&
+      Number.isFinite(parsedCode.longitude) &&
+      initialCodeFocusedRef.current !== `${scopeKey}:${parsedCode.canonicalCode}`
+    ) {
+      initialCodeFocusedRef.current = `${scopeKey}:${parsedCode.canonicalCode}`;
+      const label = parsedCode.displayCode || parsedCode.canonicalCode;
+      commandRef.current?.focusLocation?.({
+        lat: parsedCode.latitude,
+        lon: parsedCode.longitude,
+        zoom: parsedCode.zoom || (parsedCode.isCoarse ? 13 : 15),
+        bbox: parsedCode.bbox || undefined,
+        label,
+      });
+      setActiveLocationCode({
+        latitude: parsedCode.latitude,
+        longitude: parsedCode.longitude,
+        entityType: parsedCode.entityType || "point",
+        entityId: parsedCode.entityId || null,
+        entityName: label,
+        state: scope.state,
+        district: scope.district,
+        tehsil: scope.tehsil,
+        code: parsedCode.canonicalCode || label,
+      });
+    }
+  }, [initialDeepLink.parsedCode, scope.district, scope.state, scope.tehsil, scopeKey, syncProjectToUrl]);
+
+  const handleSearchLocationSelect = useCallback(
+    (loc) => {
+      if (!loc?.state) return;
+      const nextState = loc.state;
+      const nextDistrict = loc.district || null;
+      const nextBlock = loc.block || null;
+      setSelectedState(nextState);
+      setSelectedDistrict(nextDistrict);
+      setSelectedTehsil(nextBlock);
+      setActiveLocationCode(null);
+
+      if (nextState?.label && nextDistrict?.label && nextBlock?.label) {
+        patchParams(
+          {
+            state: nextState.label,
+            district: nextDistrict.label,
+            tehsil: nextBlock.label,
+          },
+          { replace: false }
+        );
+      }
+    },
+    [patchParams, setSelectedDistrict, setSelectedState, setSelectedTehsil]
+  );
+
+  const handleSearchCodeSelect = useCallback(
+    (parsed) => {
+      if (!parsed || !Number.isFinite(parsed.latitude) || !Number.isFinite(parsed.longitude)) {
+        return;
+      }
+      const label = parsed.label || parsed.displayCode || parsed.canonicalCode;
+      const targetZoom = parsed.zoom || (parsed.isCoarse ? 13 : 15);
+      commandRef.current?.focusLocation?.({
+        lat: parsed.latitude,
+        lon: parsed.longitude,
+        zoom: targetZoom,
+        bbox: parsed.bbox || undefined,
+        label,
+      });
+      setActiveLocationCode({
+        latitude: parsed.latitude,
+        longitude: parsed.longitude,
+        entityType: parsed.entityType || "point",
+        entityId: parsed.entityId || null,
+        entityName: label,
+        state: scope.state || parsed.hierarchy?.state || null,
+        district: scope.district || parsed.hierarchy?.district || null,
+        tehsil: scope.tehsil || parsed.hierarchy?.tehsil || null,
+        code: parsed.canonicalCode || label,
+      });
+      if (hasLocation) {
+        patchParams(
+          {
+            code: parsed.canonicalCode || label,
+            ...formatCameraParams({
+              lat: parsed.latitude,
+              lng: parsed.longitude,
+              zoom: targetZoom,
+            }),
+          },
+          { replace: true, removeKeys: ["olc", "digipin"] }
+        );
+      }
+    },
+    [hasLocation, patchParams, scope.district, scope.state, scope.tehsil]
+  );
+
+  const handleSearchLayerSelect = useCallback(
+    (item) => {
+      const layerId =
+        item?.geolibreLayerId ||
+        (item?.layerId?.startsWith("corestack-")
+          ? item.layerId
+          : `corestack-${item?.layerId}`);
+      if (!layerId) return;
+      commandRef.current?.setVisibility?.(layerId, true);
+    },
+    []
+  );
+
+  const referenceCenter = useMemo(() => {
+    const center =
+      latestViewerProjectRef.current?.mapView?.center || project?.mapView?.center;
+    if (Array.isArray(center) && center.length >= 2) {
+      return { lon: center[0], lat: center[1], label: scope.tehsil || scope.district };
+    }
+    return null;
+  }, [project?.mapView?.center, scope.district, scope.tehsil]);
+
+  const exploreSearchConfig = useMemo(
+    () => ({
+      statesData: statesData || [],
+      currentScope: {
+        state: selectedState || scope.state,
+        district: selectedDistrict || scope.district,
+        block: selectedTehsil || scope.tehsil,
+      },
+      layers: GEOLIBRE_LAYERS,
+      referenceCenter,
+      onLocationSelect: handleSearchLocationSelect,
+      onCodeSelect: handleSearchCodeSelect,
+      onLayerSelect: handleSearchLayerSelect,
+    }),
+    [
+      handleSearchCodeSelect,
+      handleSearchLayerSelect,
+      handleSearchLocationSelect,
+      referenceCenter,
+      scope.district,
+      scope.state,
+      scope.tehsil,
+      selectedDistrict,
+      selectedState,
+      selectedTehsil,
+      statesData,
+    ]
+  );
 
   const resolveShareUrl = useCallback(async () => {
     if (!hasLocation) return window.location.href;
@@ -345,13 +592,22 @@ const LandscapeExplorer = () => {
         camera: liveView,
         basemap: initialDeepLink.basemap,
         hover: initialDeepLink.hover === true,
+        code: activeLocationCode?.code || initialDeepLink.code,
+        olc: activeLocationCode?.code ? "" : initialDeepLink.olc,
+        digipin: activeLocationCode?.code ? "" : initialDeepLink.digipin,
+        q: initialDeepLink.q,
       },
       { origin: window.location.origin }
     );
   }, [
+    activeLocationCode?.code,
     hasLocation,
     initialDeepLink.basemap,
+    initialDeepLink.code,
+    initialDeepLink.digipin,
     initialDeepLink.hover,
+    initialDeepLink.olc,
+    initialDeepLink.q,
     patchParams,
     project,
     scope,
@@ -435,7 +691,12 @@ const LandscapeExplorer = () => {
   if (!hasLocation && resolvingScope) {
     return (
       <div className="flex h-screen flex-col bg-slate-100">
-        <LandingNavbar downloadScope={scope} />
+        <LandingNavbar
+          downloadScope={scope}
+          exploreSearch={exploreSearchConfig}
+          activeLocationCode={activeLocationCode}
+          onClearLocationCode={() => setActiveLocationCode(null)}
+        />
         <main className="flex min-h-0 flex-1 items-center justify-center p-6">
           <div className="max-w-md rounded-2xl bg-white p-7 text-center shadow-xl">
             <div className="mx-auto h-9 w-9 animate-spin rounded-full border-4 border-purple-100 border-t-purple-700" />
@@ -454,7 +715,12 @@ const LandscapeExplorer = () => {
   if (!hasLocation) {
     return (
       <div className="flex h-screen flex-col bg-slate-100">
-        <LandingNavbar downloadScope={scope} />
+        <LandingNavbar
+          downloadScope={scope}
+          exploreSearch={exploreSearchConfig}
+          activeLocationCode={activeLocationCode}
+          onClearLocationCode={() => setActiveLocationCode(null)}
+        />
         <main className="flex min-h-0 flex-1 items-center justify-center p-6">
           <div className="max-w-md rounded-2xl bg-white p-7 text-center shadow-xl">
             <h1 className="text-xl font-semibold text-slate-900">
@@ -490,6 +756,9 @@ const LandscapeExplorer = () => {
       <LandingNavbar
         downloadScope={scope}
         resolveShareUrl={resolveShareUrl}
+        exploreSearch={exploreSearchConfig}
+        activeLocationCode={activeLocationCode}
+        onClearLocationCode={() => setActiveLocationCode(null)}
       />
       <GeoLibreFrame
         key={`${scopeKey}:${retryKey}`}
@@ -499,6 +768,7 @@ const LandscapeExplorer = () => {
         legends={legends}
         hoverEnabled={initialDeepLink.hover === true}
         viewReaderRef={viewReaderRef}
+        commandRef={commandRef}
         onWorkspaceReady={handleWorkspaceReady}
         onProjectState={handleProjectState}
         onRetry={() => setRetryKey((value) => value + 1)}

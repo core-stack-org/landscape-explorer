@@ -254,4 +254,63 @@ describe("LandscapeExplorer (/explore_data) deep-link integration", () => {
       jest.useRealTimers();
     }
   });
+
+  it("focuses spatial ?olc= deep link via commandRef, updates badge, and handles omnibox layer/code selection", async () => {
+    mockRouterState.reset(
+      "/explore_data?state=Bihar&district=Jamui&tehsil=Jamui&olc=7JWVJ6F7%2B46"
+    );
+
+    render(
+      <RecoilRoot initializeState={({ set }) => set(stateDataAtom, STATES_FIXTURE)}>
+        <LandscapeExplorer />
+      </RecoilRoot>
+    );
+
+    await waitFor(() => expect(buildGeoLibreProject).toHaveBeenCalledTimes(1));
+    expect(buildGeoLibreProject).toHaveBeenCalledWith(
+      expect.objectContaining({
+        initialCamera: expect.objectContaining({
+          mode: "bbox",
+          bbox: expect.any(Array),
+        }),
+      })
+    );
+
+    const mockFocusLocation = jest.fn();
+    const mockSetVisibility = jest.fn();
+    capturedFrameProps.commandRef.current = {
+      focusLocation: mockFocusLocation,
+      setVisibility: mockSetVisibility,
+    };
+
+    act(() => {
+      capturedFrameProps.onWorkspaceReady?.();
+    });
+
+    expect(mockFocusLocation).toHaveBeenCalledWith(
+      expect.objectContaining({ label: "7JWVJ6F7+46", zoom: 15 })
+    );
+    expect(capturedNavbarProps.activeLocationCode).toEqual(
+      expect.objectContaining({ code: "7JWVJ6F7+46" })
+    );
+
+    act(() => {
+      capturedNavbarProps.exploreSearch.onLayerSelect({ layerId: "shrug_pm25" });
+    });
+    expect(mockSetVisibility).toHaveBeenCalledWith("corestack-shrug_pm25", true);
+
+    act(() => {
+      capturedNavbarProps.exploreSearch.onCodeSelect({
+        latitude: 24.92,
+        longitude: 86.22,
+        canonicalCode: "7MP8W6CC+CC",
+        displayCode: "7MP8W6CC+CC",
+      });
+    });
+    expect(mockFocusLocation).toHaveBeenLastCalledWith(
+      expect.objectContaining({ lat: 24.92, lon: 86.22, label: "7MP8W6CC+CC" })
+    );
+    const params = new URLSearchParams(mockRouterState.location.search);
+    expect(params.get("code")).toBe("7MP8W6CC+CC");
+  });
 });
