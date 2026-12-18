@@ -37,7 +37,7 @@ Whenever you begin a session in this repository (especially when touching `/expl
 
 Why manual/frozen GeoLibre Docker deployments (such as the Oct 21, 2026 `https://geolibre.core-stack.org/` snapshot) are prohibited, and how CoRE Stack's mirror works properly:
 
-1. **Fast automatic failover when the official platform lags ("Happy Eyeballs"):**
+1. **Fast automatic failover when the primary viewer lags:**
    - At `t = 0s`, `GeoLibreFrame` loads `https://web.geolibre.app/` (or a 15-minute `sessionStorage`-cached fast mirror if `web.geolibre.app` already lagged earlier in the user's tab session).
    - If the primary host has not completed a compatible `geolibre:ready` handshake within **4 seconds** (`REACT_APP_GEOLIBRE_HEDGE_DELAY_MS`), `GeoLibreFrame` races `https://geolibre.core-stack.org/` **in parallel** without aborting the primary load (and immediately promotes `https://geolibre.app/demo/` on Cloudflare if any candidate responds with a stale version `< 3.6.0` or lags another 4s).
    - The **first compatible `3.x` host wins immediately**, unmounts slower standby iframes, and loads the user's map in seconds instead of waiting 90 seconds.
@@ -62,7 +62,7 @@ Whenever you upgrade GeoLibre or modify the `/explore_data` integration:
 
 1. **Update `docs/GEOLIBRE_STATUS.md`** with:
    - The verified baseline version (`GeoLibre vX.Y.Z`, `@geolibre/core@X.Y.Z`, project format `0.2.0`).
-   - Plain-language highlights of what the upstream GeoLibre upgrade actually improves for CoRE Stack users.
+   - A concise summary of what the upstream GeoLibre update changes for CoRE Stack users.
    - Explicit ops/deployment notes (e.g., whether any `.env` variable needs updating — normally **none**).
    - Exact verification commands run and their results.
 2. **Write clear PR / commit summaries** stating:

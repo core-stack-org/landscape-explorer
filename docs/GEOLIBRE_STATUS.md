@@ -1,6 +1,6 @@
 # CoRE Stack GeoLibre Integration Status & Upgrade Ledger
 
-> Plain-language operational status for CoRE Stack engineers, ops/deployment teams, researchers, and AI agents working on `core-stack-org/landscape-explorer`.
+> Operational status and upgrade log for the GeoLibre integration in `core-stack-org/landscape-explorer`.
 
 - **Current Verified Baseline:** `GeoLibre v3.14.0` (`@geolibre/core@3.14.0`)
 - **Last Verified:** `2026-12-18`
@@ -41,7 +41,7 @@
 ## Important Ops Notice for CoRE Stack Deployment Engineers
 
 1. **Keep `https://geolibre.core-stack.org/` continuously updated instead of running the frozen Oct 21, 2026 Docker container:**
-   - Run `node scripts/geolibre-mirror-sync.mjs --print-ops-setup` for copy-paste setup options:
+   - Run `node scripts/geolibre-mirror-sync.mjs --print-ops-setup` to print the deployment commands:
      - **Option A (Recommended — GitHub Actions → S3 + CloudFront):** Set `vars.GEOLIBRE_MIRROR_S3_BUCKET` (plus `vars.GEOLIBRE_MIRROR_CF_DISTRIBUTION_ID` and AWS credentials) or `secrets.GEOLIBRE_MIRROR_RSYNC_TARGET` on `core-stack-org/landscape-explorer`. `.github/workflows/geolibre-autoupdate.yml` will automatically sync the verified prebuilt static `opengeos/geolibre-web` bundle after KYL's 88-layer `@geolibre/core` tests pass.
      - **Option B (Zero-Docker static nginx on the `geolibre.core-stack.org` VM):** Schedule `node scripts/geolibre-mirror-sync.mjs --local-dir /var/www/geolibre` every 6 hours via cron/systemd and serve `/var/www/geolibre` from nginx `location /`.
      - **Option C (Temporary Docker auto-pull):** Replace the frozen Oct 2026 container with `ghcr.io/opengeos/geolibre:latest` on a daily pull/restart timer.
@@ -59,7 +59,7 @@ Landscape Explorer stays continually aligned with upstream GeoLibre through thre
 1. **Hedged Multi-Host Rolling Viewers:** `web.geolibre.app` (Fastly) + continuously-synced `geolibre.core-stack.org` (CoRE Stack) + `geolibre.app/demo/` (Cloudflare) give both instant upstream features and fast automatic failover when any one host lags.
 2. **Automated GitHub Actions CI/CD:**
    - **`.github/workflows/geolibre-ci.yml`**: Enforces the build guard, zero-warning GeoLibre ESLint, `@geolibre/core` `parseProject()` schema validation across all 88 KYL layers, hedged failover tests, and the CRA build on every PR/push.
-   - **`.github/workflows/geolibre-autoupdate.yml`**: Runs twice weekly (Mon & Thu 09:30 IST) + manual dispatch — opens verified sync PRs for compatible `3.x` releases, syncs CoRE Stack's mirror when configured, and opens deduplicated GitHub Issues if an upstream release breaks verification or crosses to `v4.x` (while CoRE Stack's verified `3.x` mirror keeps production running with zero downtime!).
+   - **`.github/workflows/geolibre-autoupdate.yml`**: Runs twice weekly (Mon & Thu 09:30 IST) + manual dispatch — opens verified sync PRs for compatible `3.x` releases, syncs CoRE Stack's mirror when configured, and opens deduplicated GitHub Issues if an upstream release breaks verification or crosses to `v4.x` (while CoRE Stack's verified `3.x` mirror keeps production running without interruption).
 3. **Agent Governance (`AGENTS.md` & `CLAUDE.md`):** Any AI coding agent used in this repo checks `npm run geolibre:check`, updates responsibly via `npm run geolibre:sync`, and keeps this ledger updated for CoRE Stack teammates.
 
 ---

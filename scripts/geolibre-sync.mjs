@@ -462,7 +462,7 @@ function renderPrBody({ fromVersion, toVersion, missedReleases, verification, fa
     "### What Changed",
     `- Updated \`@geolibre/core\` in \`package.json\` and \`package-lock.json\` to \`^${toVersion}\` (\`${toVersion}\`).`,
     `- Updated \`GEOLIBRE_CONFIG.version\` in \`src/config/geolibre.config.js\` and \`.env.example\` to \`${toVersion}\`.`,
-    `- Appended a plain-language team status entry to \`docs/GEOLIBRE_STATUS.md\`.`,
+    `- Updated the upgrade log in \`docs/GEOLIBRE_STATUS.md\`.`,
     "",
     "### Upstream GeoLibre Highlights",
     ...releaseSection,
