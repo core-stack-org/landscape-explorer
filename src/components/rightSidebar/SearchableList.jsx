@@ -11,6 +11,7 @@ export default function SearchableList({
   items,
   total,
   getLabel,
+  getSearchText = null,
   renderRow,
   maxHeight = 296,
   searchPlaceholder = 'Search',
@@ -25,7 +26,10 @@ export default function SearchableList({
     return () => clearTimeout(t);
   }, [query]);
 
-  const index = useMemo(() => buildSearchIndex(items, getLabel), [items, getLabel]);
+  const index = useMemo(
+    () => buildSearchIndex(items, getLabel, getSearchText),
+    [items, getLabel, getSearchText]
+  );
   const matches = useMemo(() => filterIndex(index, debounced), [index, debounced]);
   const showSearch = total > SEARCH_THRESHOLD;
   const showLetters = total > LETTER_HEADER_THRESHOLD && !debounced.trim();

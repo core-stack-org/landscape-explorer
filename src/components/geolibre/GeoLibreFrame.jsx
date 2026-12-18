@@ -119,6 +119,8 @@ const GeoLibreFrame = ({
   onWorkspaceReady,
   hoverEnabled = false,
   viewerConfig = GEOLIBRE_CONFIG,
+  viewReaderRef = null,
+  commandRef = null,
 }) => {
   const frameRefs = useRef(new Map());
   const bridgeRef = useRef(null);
@@ -325,6 +327,25 @@ const GeoLibreFrame = ({
   useEffect(() => {
     if (candidates.length === 0) return undefined;
 
+    if (viewReaderRef) {
+      viewReaderRef.current = () =>
+        bridgeRef.current
+          ? bridgeRef.current.queryView()
+          : Promise.resolve(liveProjectRef.current?.mapView ?? null);
+    }
+    if (commandRef) {
+      commandRef.current = {
+        focusLocation: (opts) =>
+          bridgeRef.current ? bridgeRef.current.focusLocation(opts) : Promise.resolve(false),
+        setVisibility: (layerId, visible) =>
+          bridgeRef.current ? bridgeRef.current.setLayerVisibility(layerId, visible) : false,
+        queryView: () =>
+          bridgeRef.current
+            ? bridgeRef.current.queryView()
+            : Promise.resolve(liveProjectRef.current?.mapView ?? null),
+      };
+    }
+
     const rejectCandidate = (candidate, reason, reportedVersion, message) => {
       rejectedUrlsRef.current.add(candidate.url);
       addTechnicalLog("viewer_candidate_rejected", {
@@ -497,12 +518,14 @@ const GeoLibreFrame = ({
     window.addEventListener("message", handleMessage);
     return () => {
       window.removeEventListener("message", handleMessage);
+      if (viewReaderRef) viewReaderRef.current = null;
+      if (commandRef) commandRef.current = null;
       bridgeRef.current?.dispose();
       bridgeRef.current = null;
       sentSignatureRef.current = "";
       sentStructureSignatureRef.current = "";
     };
-  }, [addTechnicalLog, candidateKey, candidates, viewerConfig]);
+  }, [addTechnicalLog, candidateKey, candidates, commandRef, viewReaderRef, viewerConfig]);
 
   useEffect(() => {
     const previousHoverEnabled = previousHoverEnabledRef.current;

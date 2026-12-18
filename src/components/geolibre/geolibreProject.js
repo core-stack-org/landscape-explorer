@@ -17,6 +17,8 @@ import {
 } from "../../config/geolibreLayers";
 import { fieldDefinitionFor } from "../../config/geolibreFieldUnits";
 import CATALOG from "../../config/geolibreCatalog.json";
+import { normalizeGeoLibreLayerSlug, parseSafeHttpUrl } from "../../deepLinks/codec";
+import { resolveApiRoot } from "../../utils/fuzzySearch";
 
 const PRESENTATION = CATALOG.layers;
 const GEOLIBRE_FIELD_METADATA = CATALOG.fieldMetadataBySource;
@@ -670,6 +672,62 @@ const STYLE_PROFILES = {
     fillOpacity: 1,
     circleRadius: 10,
   },
+  shrug_pm25: categoryStyle(
+    "pm25_risk_tier",
+    [
+      ["LOW", "#22c55e", "Low (<15 ug/m3)"],
+      ["MODERATE", "#eab308", "Moderate (15-40 ug/m3)"],
+      ["HIGH", "#f97316", "High (40-60 ug/m3)"],
+      ["SEVERE", "#b91c1c", "Severe (>=60 ug/m3)"],
+    ],
+    { ...thematicStyle, fillOpacity: 0.72 }
+  ),
+  shrug_rwi: categoryStyle(
+    "rwi_wealth_tier",
+    [
+      ["LOW", "#d73027", "Low (RWI < -0.35)"],
+      ["MEDIUM", "#fee08b", "Medium (-0.35 to 0.35)"],
+      ["HIGH", "#1a9850", "High (RWI > 0.35)"],
+    ],
+    { ...thematicStyle, fillOpacity: 0.72 }
+  ),
+  shrug_viirs_nightlights: categoryStyle(
+    "viirs_activity_tier",
+    [
+      ["LOW", "#313695", "Low (<0.5 nW/cm2/sr)"],
+      ["MEDIUM", "#4575b4", "Medium (0.5-2.5 nW/cm2/sr)"],
+      ["HIGH", "#facc15", "High (>=2.5 nW/cm2/sr)"],
+    ],
+    { ...thematicStyle, fillOpacity: 0.72 }
+  ),
+  shrug_vcf_forest: categoryStyle(
+    "vcf_canopy_class",
+    [
+      ["SPARSE", "#fef3c7", "Sparse (<10%)"],
+      ["OPEN", "#a7f3d0", "Open (10-40%)"],
+      ["MODERATE", "#34d399", "Moderate (40-70%)"],
+      ["DENSE", "#065f46", "Dense (>=70%)"],
+    ],
+    { ...thematicStyle, fillOpacity: 0.72 }
+  ),
+  shrug_secc_consumption: categoryStyle(
+    "secc_poverty_tier",
+    [
+      ["LOW", "#22c55e", "Low poverty (<15%)"],
+      ["MEDIUM", "#f59e0b", "Medium poverty (15-35%)"],
+      ["HIGH", "#dc2626", "High poverty (>=35%)"],
+    ],
+    { ...thematicStyle, fillOpacity: 0.72 }
+  ),
+  shrug_economic_census: categoryStyle(
+    "ec13_enterprise_tier",
+    [
+      ["LOW", "#cbd5e1", "Low (<25 workers)"],
+      ["MEDIUM", "#38bdf8", "Medium (25-150 workers)"],
+      ["HIGH", "#1d4ed8", "High (>=150 workers)"],
+    ],
+    { ...thematicStyle, fillOpacity: 0.72 }
+  ),
 };
 
 const LEGEND_PROFILES = {
@@ -833,6 +891,38 @@ const LEGEND_PROFILES = {
     ["Triple Cropping", "#73861D"],
     ["Shrubs and Scrubs", "#8c7a4f"],
   ],
+  shrug_pm25: [
+    ["Low (<15 ug/m3)", "#22c55e"],
+    ["Moderate (15-40 ug/m3)", "#eab308"],
+    ["High (40-60 ug/m3)", "#f97316"],
+    ["Severe (>=60 ug/m3)", "#b91c1c"],
+  ],
+  shrug_rwi: [
+    ["Low (RWI < -0.35)", "#d73027"],
+    ["Medium (-0.35 to 0.35)", "#fee08b"],
+    ["High (RWI > 0.35)", "#1a9850"],
+  ],
+  shrug_viirs_nightlights: [
+    ["Low (<0.5 nW/cm2/sr)", "#313695"],
+    ["Medium (0.5-2.5 nW/cm2/sr)", "#4575b4"],
+    ["High (>=2.5 nW/cm2/sr)", "#facc15"],
+  ],
+  shrug_vcf_forest: [
+    ["Sparse (<10%)", "#fef3c7"],
+    ["Open (10-40%)", "#a7f3d0"],
+    ["Moderate (40-70%)", "#34d399"],
+    ["Dense (>=70%)", "#065f46"],
+  ],
+  shrug_secc_consumption: [
+    ["Low poverty (<15%)", "#22c55e"],
+    ["Medium poverty (15-35%)", "#f59e0b"],
+    ["High poverty (>=35%)", "#dc2626"],
+  ],
+  shrug_economic_census: [
+    ["Low (<25 workers)", "#cbd5e1"],
+    ["Medium (25-150 workers)", "#38bdf8"],
+    ["High (>=150 workers)", "#1d4ed8"],
+  ],
 };
 
 const legendShape = (catalogLayer) =>
@@ -877,6 +967,27 @@ const GROUPS_TOP_FIRST = Array.from(
   new Map(PRESENTATION.map(entry => [entry.groupId, { id: entry.groupId, name: entry.groupName, collapsed: entry.groupId !== "land" }])).values()
 );
 
+export const resolveGeoLibreGeocodingPreferences = () => {
+  const envProvider = String(process.env.REACT_APP_GEOCODER_PROVIDER || "").trim();
+  const localOnly = process.env.REACT_APP_LOCAL_ONLY === "true";
+  const baseUrl = resolveApiRoot(process.env.REACT_APP_API_URL || "");
+  if (envProvider) {
+    return {
+      providerId: envProvider,
+      ...(baseUrl ? { baseUrl } : {}),
+      apiKeys: {},
+    };
+  }
+  if (localOnly && !baseUrl) {
+    return { providerId: "none", apiKeys: {} };
+  }
+  return {
+    providerId: "corestack",
+    ...(baseUrl ? { baseUrl } : {}),
+    apiKeys: {},
+  };
+};
+
 const projectPreferences = {
   map: {
     restrictBounds: false,
@@ -890,7 +1001,7 @@ const projectPreferences = {
     scaleUnit: "metric",
   },
   environmentVariables: [],
-  geocoding: { providerId: "nominatim", apiKeys: {} },
+  geocoding: resolveGeoLibreGeocodingPreferences(),
 };
 
 const normalizeBaseUrl = (url) => `${url.replace(/\/+$/, "")}/`;
@@ -1264,6 +1375,8 @@ const coreStackMetadata = (layer, layerName, sourceUrl, style, baseUrl) => ({
     afforestation_stats: "ha", deforestation_stats: "ha", degradation_stats: "ha",
     urbanization_stats: "ha", cropintensity_stats: "ha", shrubland_diversion_stats: "ha",
     restoration_stats: "ha", forest_fire: "MW",
+    shrug_pm25: "category", shrug_rwi: "category", shrug_viirs_nightlights: "category",
+    shrug_vcf_forest: "category", shrug_secc_consumption: "category", shrug_economic_census: "category",
   }[layer.styleProfile] || ({
     distance_to_drainage_line: "m", dem: "m",
     soil_health_raster_n: "kg/ha", soil_health_raster_P: "kg/ha",
@@ -1300,10 +1413,14 @@ const buildVectorLayer = ({
   failure,
   loaded = false,
   baseUrl,
+  visibleOverride,
 }) => {
   const outline = boundaryColorForLayer(catalogLayer.id);
   const style = { ...layerStyle(catalogLayer, data), ...(outline ? { strokeColor: outline, simpleStyleEnabled: true } : {}) };
-  const isDefaultDisplay = catalogLayer.defaultVisible === true;
+  const isDefaultDisplay =
+    typeof visibleOverride === "boolean"
+      ? visibleOverride
+      : catalogLayer.defaultVisible === true;
   const loadState = failure ? "error" : loaded ? "loaded" : "unloaded";
   return applyMissingDataStyle({
     id: `corestack-${catalogLayer.id}`,
@@ -1354,7 +1471,13 @@ const buildVectorLayer = ({
   });
 };
 
-const buildRasterLayer = ({ catalogLayer, layerName, baseUrl, bounds }) => {
+const buildRasterLayer = ({
+  catalogLayer,
+  layerName,
+  baseUrl,
+  bounds,
+  visibleOverride,
+}) => {
   const wmsSource = buildWmsSource(baseUrl, catalogLayer, layerName, bounds);
   const wcsDownloadUrl = buildWcsUrl(baseUrl, catalogLayer, layerName);
   const source = {
@@ -1366,18 +1489,23 @@ const buildRasterLayer = ({ catalogLayer, layerName, baseUrl, bounds }) => {
     wmsUrl: wmsSource.url,
   };
   const style = layerStyle(catalogLayer);
+  const hasVisibleOverride = typeof visibleOverride === "boolean";
   return {
     id: `corestack-${catalogLayer.id}`,
     name: displayLayerName(catalogLayer),
     description: catalogLayer.description,
     type: "raster",
     source,
-    visible: catalogLayer.defaultVisible === true && !catalogLayer.startupDelayMs,
+    visible: hasVisibleOverride
+      ? visibleOverride
+      : catalogLayer.defaultVisible === true && !catalogLayer.startupDelayMs,
     opacity: 1,
     style,
     metadata: {
       service: "wms",
-      ...(catalogLayer.defaultVisible && catalogLayer.startupDelayMs ? { startupDelayMs: catalogLayer.startupDelayMs } : {}),
+      ...(!hasVisibleOverride && catalogLayer.defaultVisible && catalogLayer.startupDelayMs
+        ? { startupDelayMs: catalogLayer.startupDelayMs }
+        : {}),
       corestack: {
         ...coreStackMetadata(
           catalogLayer,
@@ -1673,11 +1801,83 @@ const withLazyLoadFailure = (project, layerId, failure) => {
   };
 };
 
+export const SHRUG_MULTILEVEL_ENDPOINTS = Object.freeze({
+  "corestack-shrug_pm25": "generate_pm25",
+  "corestack-shrug_rwi": "generate_rwi",
+  "corestack-shrug_viirs_nightlights": "generate_viirs_nightlights",
+  "corestack-shrug_vcf_forest": "generate_vcf_forest",
+  "corestack-shrug_secc_consumption": "generate_secc_consumption",
+  "corestack-shrug_economic_census": "generate_economic_census",
+});
+
+const resolveApiV1Base = (apiUrl = process.env.REACT_APP_API_URL || "") => {
+  const trimmed = String(apiUrl || "").trim().replace(/\/+$/, "");
+  if (!trimmed) return "";
+  if (/\/api\/v1$/i.test(trimmed)) return trimmed;
+  return `${trimmed.replace(/\/api\/v\d+$/i, "")}/api/v1`;
+};
+
+/**
+ * Fallback loader for SHRUG v2.2 vector layers when the GeoServer WFS endpoint
+ * has not been pre-published or returns empty features for the tehsil.
+ */
+export const fetchShrugMultilevelFallback = async ({
+  layerId,
+  scope,
+  signal,
+  apiUrl = process.env.REACT_APP_API_URL,
+  fetchImpl = typeof fetch === "function" ? fetch : null,
+  fetchFeatureCollection = fetchWfsFeatureCollection,
+} = {}) => {
+  const endpointSlug = SHRUG_MULTILEVEL_ENDPOINTS[layerId];
+  const apiBase = resolveApiV1Base(apiUrl);
+  if (!endpointSlug || !apiBase || !fetchImpl || !scope?.state || !scope?.district || !scope?.tehsil) {
+    return null;
+  }
+
+  const response = await fetchImpl(`${apiBase}/${endpointSlug}/`, {
+    method: "POST",
+    signal,
+    headers: {
+      "Content-Type": "application/json",
+      Accept: "application/json",
+      "ngrok-skip-browser-warning": "1",
+    },
+    body: JSON.stringify({
+      state: scope.state,
+      district: scope.district,
+      block: scope.tehsil,
+      level: "tehsil",
+      detail_level: "compact",
+      return_result: true,
+      output_format: "geojson",
+      sync_to_geoserver: true,
+    }),
+  });
+  if (!response.ok) return null;
+
+  const payload = await response.json();
+  const direct =
+    (isFeatureCollection(payload) && payload) ||
+    (isFeatureCollection(payload?.geojson) && payload.geojson) ||
+    (isFeatureCollection(payload?.result?.geojson) && payload.result.geojson) ||
+    (isFeatureCollection(payload?.data?.geojson) && payload.data.geojson);
+  if (direct) return direct;
+
+  const wfsUrl = payload?.result?.geoserver?.wfs_url || payload?.geoserver?.wfs_url;
+  if (wfsUrl && fetchFeatureCollection) {
+    return fetchFeatureCollection({ url: wfsUrl }, { signal });
+  }
+  return null;
+};
+
 export const hydrateGeoLibreVectorLayer = async ({
   project,
   layerId,
   signal,
   fetchFeatureCollection = fetchWfsFeatureCollection,
+  fallbackApiUrl = undefined,
+  fetchFallback = fetchShrugMultilevelFallback,
 }) => {
   const layer = project?.layers?.find((item) => item.id === layerId);
   if (!layer || layer.type !== "geojson") {
@@ -1696,8 +1896,44 @@ export const hydrateGeoLibreVectorLayer = async ({
     throw new Error(`GeoLibre vector layer ${layer.name} has no WFS URL.`);
   }
 
+  const isShrugLayer = Boolean(SHRUG_MULTILEVEL_ENDPOINTS[layerId]);
+  const apiUrlToUse = fallbackApiUrl !== undefined ? fallbackApiUrl : process.env.REACT_APP_API_URL;
+
   try {
-    const rawData = await fetchFeatureCollection(request, { signal });
+    let rawData = null;
+    let primaryError = null;
+    try {
+      rawData = await fetchFeatureCollection(request, { signal });
+    } catch (err) {
+      if (signal?.aborted) throw err;
+      primaryError = err;
+    }
+
+    if (
+      isShrugLayer &&
+      apiUrlToUse &&
+      fetchFallback &&
+      (primaryError || !rawData?.features?.length)
+    ) {
+      try {
+        const fallbackData = await fetchFallback({
+          layerId,
+          scope: project?.metadata?.scope,
+          signal,
+          apiUrl: apiUrlToUse,
+          fetchFeatureCollection,
+        });
+        if (isFeatureCollection(fallbackData)) {
+          rawData = fallbackData;
+          primaryError = null;
+        }
+      } catch (fallbackErr) {
+        if (signal?.aborted) throw fallbackErr;
+      }
+    }
+
+    if (primaryError) throw primaryError;
+
     const category = nregaCategoryForLayer(layer);
     let data = category ? withNormalizedWorkCategory(rawData) : rawData;
     const hydratedProject = category
@@ -1801,6 +2037,8 @@ export const buildGeoLibreProject = async ({
   customBasemapUrl = "",
   basemapStyleUrl = null,
   theme = "light",
+  initialVisibleLayers = null,
+  initialCamera = null,
   geoserverUrl = process.env.REACT_APP_GEOSERVER_URL || DEFAULT_GEOSERVER_URL,
   signal,
   onProgress = () => {},
@@ -1837,8 +2075,20 @@ export const buildGeoLibreProject = async ({
     );
   }
   const createProject = () => {
+    const hasExplicitLayers = Array.isArray(initialVisibleLayers);
+    const requestedLayerSet = hasExplicitLayers
+      ? new Set(
+          initialVisibleLayers
+            .map(normalizeGeoLibreLayerSlug)
+            .filter(Boolean)
+        )
+      : null;
+
     const layers = GEOLIBRE_LAYERS.map((catalogLayer) => {
       const layerName = catalogLayer.layerName(scope);
+      const visibleOverride = hasExplicitLayers
+        ? requestedLayerSet.has(catalogLayer.id)
+        : undefined;
       if (catalogLayer.sourceType === "wfs") {
         return buildVectorLayer({
           catalogLayer,
@@ -1847,9 +2097,16 @@ export const buildGeoLibreProject = async ({
           data: EMPTY_FEATURE_COLLECTION,
           request: buildWfsRequest(baseUrl, catalogLayer, layerName),
           loaded: false,
+          visibleOverride,
         });
       }
-      return buildRasterLayer({ catalogLayer, layerName, baseUrl, bounds });
+      return buildRasterLayer({
+        catalogLayer,
+        layerName,
+        baseUrl,
+        bounds,
+        visibleOverride,
+      });
     });
     const orderedLayers = orderGeoLibreLayers(layers);
     const styles = Object.fromEntries(
@@ -1861,18 +2118,52 @@ export const buildGeoLibreProject = async ({
         : GEOLIBRE_CONFIG
     );
     const effectiveBasemapId = basemapId || DEFAULT_BASEMAP_ID;
+    const safeBasemap = parseSafeHttpUrl(basemapStyleUrl);
     const resolvedBasemapStyleUrl =
-      basemapStyleUrl ||
+      safeBasemap ||
       resolveGeoLibreBasemapStyle(effectiveBasemapId, theme, {
         customUrl: customBasemapUrl,
         useEnvOverride: !basemapId,
       });
     const darkSurface = isDarkSurfaceBasemap(effectiveBasemapId, theme);
 
+    let mapView = mapViewFromBounds(bounds, viewport);
+    let deepLinkView = null;
+    if (
+      initialCamera?.mode === "camera" &&
+      Array.isArray(initialCamera.center) &&
+      initialCamera.center.every(Number.isFinite) &&
+      Number.isFinite(initialCamera.zoom)
+    ) {
+      mapView = {
+        center: initialCamera.center,
+        zoom: initialCamera.zoom,
+        bearing: Number.isFinite(initialCamera.bearing) ? initialCamera.bearing : 0,
+        pitch: Number.isFinite(initialCamera.pitch) ? initialCamera.pitch : 0,
+        bbox: bounds,
+      };
+      deepLinkView = {
+        mode: "camera",
+        center: mapView.center,
+        zoom: mapView.zoom,
+        bearing: mapView.bearing,
+        pitch: mapView.pitch,
+      };
+    } else if (
+      initialCamera?.mode === "bbox" &&
+      validBounds(initialCamera.bbox)
+    ) {
+      mapView = mapViewFromBounds(initialCamera.bbox, viewport);
+      deepLinkView = {
+        mode: "bbox",
+        bbox: initialCamera.bbox,
+      };
+    }
+
     const project = {
       version: GEOLIBRE_PROJECT_FORMAT_VERSION,
       name: `${tehsil}, ${district}: CoRE Stack landscape`,
-      mapView: mapViewFromBounds(bounds, viewport),
+      mapView,
       basemapStyleUrl: resolvedBasemapStyleUrl,
       basemapVisible: true,
       basemapOpacity: 1,
@@ -1885,7 +2176,10 @@ export const buildGeoLibreProject = async ({
         opacity: 1,
       })),
       styles,
-      preferences: projectPreferences,
+      preferences: {
+        ...projectPreferences,
+        geocoding: resolveGeoLibreGeocodingPreferences(),
+      },
       plugins: coreStackPluginState(),
       legend: {
         panelVisible: true,
@@ -1904,6 +2198,8 @@ export const buildGeoLibreProject = async ({
           notice: "CoRE Stack datasets are available under CC BY 4.0",
         },
         scope: { level: "tehsil", state, district, tehsil, bounds },
+        ...(deepLinkView ? { deepLinkView } : {}),
+        ...(hasExplicitLayers ? { deepLinkLayers: [...requestedLayerSet] } : {}),
         geolibre: {
           applicationVersion: GEOLIBRE_CONFIG.version,
           projectFormatVersion: GEOLIBRE_PROJECT_FORMAT_VERSION,

@@ -9,6 +9,7 @@ import {
   parseFortnightRecords,
   rasterBoundsFromWmsCapabilities,
   sanitizeGeoLibreProjectPlugins,
+  resolveGeoLibreGeocodingPreferences,
   withAverageDeltaG,
   withAverageNdvi,
   withLulcAreaFractions,
@@ -929,7 +930,7 @@ describe("GeoLibre 2.6 project generation", () => {
 
     expect(project.version).toBe("0.2.0");
     expect(project.layers).toHaveLength(GEOLIBRE_LAYERS.length);
-    expect(project.layers).toHaveLength(88);
+    expect(project.layers).toHaveLength(94);
     expect(project.layers.every(layer => {
       const catalog = GEOLIBRE_LAYERS.find(item => `corestack-${item.id}` === layer.id);
       return layer.name === `${catalog.label}${catalog.category === "NA" ? "" : ` · ${catalog.category}`}`;
@@ -1241,6 +1242,7 @@ describe("GeoLibre 2.6 project generation", () => {
       "restoration",
       "industry",
       "nrega",
+      "shrug",
     ]);
   });
 
@@ -2128,7 +2130,7 @@ test("MWS boundary uses its published source, carries field meaning, hover and U
 test("all vector layers carry finalized hover titles or fields and preserve click attributes", async () => {
   const project = await buildGeoLibreProject({ ...location });
   const vectors = project.layers.filter(layer => layer.type === "geojson");
-  expect(vectors).toHaveLength(47);
+  expect(vectors).toHaveLength(53);
   expect(vectors.every(layer => layer.popup?.hover && (layer.popup.fields.some(field => field.hover) || layer.popup.titleExpression))).toBe(true);
   expect(vectors.some(layer => layer.id === "corestack-ndvi_combined_stats")).toBe(false);
   const admin = vectors.find(layer => layer.id === "corestack-administrative_boundaries");
@@ -2368,4 +2370,91 @@ describe("@geolibre/core schema contract", () => {
         ?.style?.strokeColor
     ).toBe("#e2e8f0");
   });
+});
+
+test("includes all 6 multilevel SHRUG v2.2 WFS layers with categorized styles, units, and fallback support", async () => {
+  const project = await buildGeoLibreProject({ ...location });
+  const expectedShrug = [
+    { id: "corestack-shrug_pm25", workspace: "pm25", typeName: "pm25:pm25_cachar_lakhipur", field: "pm25_risk_tier", numField: "pm25_latest_mean", unit: "ug/m3" },
+    { id: "corestack-shrug_rwi", workspace: "rwi", typeName: "rwi:rwi_cachar_lakhipur", field: "rwi_wealth_tier", numField: "rwi_mean", unit: "dimensionless" },
+    { id: "corestack-shrug_viirs_nightlights", workspace: "viirs_nightlights", typeName: "viirs_nightlights:viirs_cachar_lakhipur", field: "viirs_activity_tier", numField: "viirs_latest_radiance", unit: "nW/cm2/sr" },
+    { id: "corestack-shrug_vcf_forest", workspace: "vcf_forest", typeName: "vcf_forest:vcf_cachar_lakhipur", field: "vcf_canopy_class", numField: "vcf_latest_mean", unit: "percent" },
+    { id: "corestack-shrug_secc_consumption", workspace: "secc_consumption", typeName: "secc_consumption:secc_cons_cachar_lakhipur", field: "secc_poverty_tier", numField: "secc_cons_pc_combined", unit: "INR/year" },
+    { id: "corestack-shrug_economic_census", workspace: "economic_census", typeName: "economic_census:ec13_cachar_lakhipur", field: "ec13_enterprise_tier", numField: "ec13_emp_all", unit: "count" },
+  ];
+
+  for (const spec of expectedShrug) {
+    const layer = project.layers.find((item) => item.id === spec.id);
+    expect(layer).toBeTruthy();
+    expect(layer.visible).toBe(false);
+    expect(layer.metadata.loadState).toBe("unloaded");
+    expect(layer.groupId).toBe("shrug");
+    expect(layer.source.typeName).toBe(spec.typeName);
+    expect(layer.style.vectorStyleMode).toBe("categorized");
+    expect(layer.style.vectorStyleProperty).toBe(spec.field);
+
+    const catLayer = GEOLIBRE_LAYERS.find((item) => `corestack-${item.id}` === spec.id);
+    const { fields } = vectorFieldPresentation(catLayer, {
+      features: [{ properties: { [spec.field]: layer.style.vectorStyleStops[0].value, [spec.numField]: 12.5 } }],
+    });
+    expect(fields[spec.numField].unit).toBe(spec.unit);
+  }
+
+  // Fallback helper hydrates cleanly when primary WFS returns 404/empty
+  const wfsFail = jest.fn(async () => {
+    throw new Error("WFS request failed with HTTP 404.");
+  });
+  const fallbackLoader = jest.fn(async () => ({
+    type: "FeatureCollection",
+    features: [{ type: "Feature", properties: { uid: "12_1001", pm25_risk_tier: "HIGH", pm25_latest_mean: 48.2 }, geometry: null }],
+  }));
+  const hydrated = await hydrateGeoLibreVectorLayer({
+    project,
+    layerId: "corestack-shrug_pm25",
+    fetchFeatureCollection: wfsFail,
+    fallbackApiUrl: "https://geoserver.core-stack.org/api/v1",
+    fetchFallback: fallbackLoader,
+  });
+  const ready = hydrated.layers.find((item) => item.id === "corestack-shrug_pm25");
+  expect(fallbackLoader).toHaveBeenCalledTimes(1);
+  expect(ready.metadata.loadState).toBe("loaded");
+  expect(ready.metadata.featureCount).toBe(1);
+});
+
+test("uses local-first CoRE Stack geocoder preferences instead of nominatim", async () => {
+  const prevApi = process.env.REACT_APP_API_URL;
+  const prevLocal = process.env.REACT_APP_LOCAL_ONLY;
+  const prevProvider = process.env.REACT_APP_GEOCODER_PROVIDER;
+  try {
+    delete process.env.REACT_APP_GEOCODER_PROVIDER;
+    delete process.env.REACT_APP_LOCAL_ONLY;
+    process.env.REACT_APP_API_URL = "http://127.0.0.1:8000/api/v1";
+
+    const project = await buildGeoLibreProject({ ...location });
+    expect(project.preferences.geocoding).toEqual({
+      providerId: "corestack",
+      baseUrl: "http://127.0.0.1:8000",
+      apiKeys: {},
+    });
+
+    delete process.env.REACT_APP_API_URL;
+    process.env.REACT_APP_LOCAL_ONLY = "true";
+    expect(resolveGeoLibreGeocodingPreferences()).toEqual({
+      providerId: "none",
+      apiKeys: {},
+    });
+
+    process.env.REACT_APP_GEOCODER_PROVIDER = "custom-local";
+    expect(resolveGeoLibreGeocodingPreferences()).toEqual({
+      providerId: "custom-local",
+      apiKeys: {},
+    });
+  } finally {
+    if (prevApi === undefined) delete process.env.REACT_APP_API_URL;
+    else process.env.REACT_APP_API_URL = prevApi;
+    if (prevLocal === undefined) delete process.env.REACT_APP_LOCAL_ONLY;
+    else process.env.REACT_APP_LOCAL_ONLY = prevLocal;
+    if (prevProvider === undefined) delete process.env.REACT_APP_GEOCODER_PROVIDER;
+    else process.env.REACT_APP_GEOCODER_PROVIDER = prevProvider;
+  }
 });
