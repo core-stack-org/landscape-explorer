@@ -30,4 +30,26 @@ describe('SelectButton fuzzy dropdown filtering', () => {
     fireEvent.change(input, { target: { value: '2910' } });
     expect(screen.getByText('Karsiyang')).toBeTruthy();
   });
+
+  it('renders disabled safely when stateData is a non-array error object or null', () => {
+    const { container, rerender } = render(
+      <SelectButton
+        stateData={{ Exception: 'no such table: geoadmin_statesoi' }}
+        handleItemSelect={jest.fn()}
+        setState={jest.fn()}
+        currVal={null}
+      />
+    );
+    expect(container.querySelector('input[role="combobox"]').disabled).toBe(true);
+
+    rerender(
+      <SelectButton
+        stateData={null}
+        handleItemSelect={jest.fn()}
+        setState={jest.fn()}
+        currVal={null}
+      />
+    );
+    expect(container.querySelector('input[role="combobox"]').disabled).toBe(true);
+  });
 });

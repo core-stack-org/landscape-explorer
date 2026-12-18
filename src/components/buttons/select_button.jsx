@@ -5,8 +5,10 @@ import { scoreFuzzyMatch } from '../../utils/fuzzySearch';
 const SelectButton = ({ stateData, handleItemSelect, setState, currVal, isClearable }) => {
   // ---------- sort by label, keeping original untouched ----------
   const sortedOptions = useMemo(() => {
-    if (!stateData) return [];
-    return [...stateData].sort((a, b) => a.label.localeCompare(b.label));
+    if (!Array.isArray(stateData)) return [];
+    return [...stateData].sort((a, b) =>
+      String(a?.label ?? '').localeCompare(String(b?.label ?? ''))
+    );
   }, [stateData]);
 
   const fuzzyFilterOption = useCallback((option, rawInput) => {
@@ -54,7 +56,7 @@ const SelectButton = ({ stateData, handleItemSelect, setState, currVal, isCleara
         value={currVal}
         filterOption={fuzzyFilterOption}
         onChange={(e) => handleItemSelect(setState, e)}
-        isDisabled={!stateData}
+        isDisabled={!Array.isArray(stateData)}
         isClearable={isClearable}
       />
     </div>
