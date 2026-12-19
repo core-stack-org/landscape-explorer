@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import Map from "ol/Map";
 import View from "ol/View";
@@ -18,9 +18,44 @@ import FilterListIcon from "@mui/icons-material/FilterList";
 import SelectReact from "react-select";
 import StewardDetailPage from "../components/steward_detailPage.jsx";
 import { useSearchParams } from "react-router-dom";
-import { useMap, useMapsLibrary } from "@vis.gl/react-google-maps";
+import { parseStewardshipDeepLink } from "../deepLinks";
+import { parseLocationSearchInput } from "../utils/locationCodes";
+import {
+  createDebouncedOmniboxSearch,
+  expandStateAbbreviationsInQuery,
+  getPlaceAliases,
+  normalizeIndicToponym,
+  scoreFuzzyMatch,
+  searchBackendOmnibox,
+} from "../utils/fuzzySearch";
+import { useMapsLibrary } from "@vis.gl/react-google-maps";
+
+const isGooglePlacesEnabled = () =>
+  process.env.REACT_APP_ENABLE_GOOGLE_PLACES === "true" &&
+  process.env.REACT_APP_LOCAL_ONLY !== "true" &&
+  Boolean(String(process.env.REACT_APP_GOOGLE_KEY || "").trim());
+
+const PlansGooglePlacesBridge = ({ onServicesChange }) => {
+  const placesLib = useMapsLibrary("places");
+  useEffect(() => {
+    if (!placesLib) {
+      onServicesChange(null, null);
+      return undefined;
+    }
+    const auto = new placesLib.AutocompleteService();
+    // PlacesService needs a map or a div — a detached div works fine, nothing renders
+    const svc = new placesLib.PlacesService(document.createElement("div"));
+    onServicesChange(auto, svc);
+    return () => onServicesChange(null, null);
+  }, [placesLib, onServicesChange]);
+  return null;
+};
+import { Search, MapPin, Compass, X as ClearIcon } from "lucide-react";
 import StewardIcon from "../assets/steward_icon_final.png";
 import planIcon from "../assets/plan_icon_final.png";
+import { resolveOpenLayersBasemapConfig } from "../config/basemaps.config";
+import { getAppearanceSnapshot } from "../theme/appearanceStore";
+import { useOpenLayersBasemapSync } from "../theme/useOpenLayersBasemapSync";
 
 const P = {
   base:    "oklch(49.6% 0.265 301.924)",
@@ -102,10 +137,45 @@ const fetchStewardListing = async (stateId, organizationId = null, districtId = 
   return res.json();
 };
 
-const fetchDistrictCentroid = async (districtName) => {
-  const url = `${process.env.REACT_APP_GEOSERVER_URL}pan_india_asset/ows`;
+const escapeCqlLiteral = (val) => String(val || "").replace(/'/g, "''");
 
-  const tryFetch = async (cqlFilter) => {
+const toTitleCase = (str) =>
+  String(str || "")
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
+    .join(" ");
+
+const extractFeatureCentroid = (feature) => {
+  if (!feature) return null;
+  if (Array.isArray(feature.bbox) && feature.bbox.length >= 4) {
+    return {
+      lon: (feature.bbox[0] + feature.bbox[2]) / 2,
+      lat: (feature.bbox[1] + feature.bbox[3]) / 2,
+    };
+  }
+  const coords = feature.geometry?.coordinates?.[0]?.[0];
+  if (Array.isArray(coords) && coords.length) {
+    const lons = coords.map((c) => c[0]);
+    const lats = coords.map((c) => c[1]);
+    return {
+      lon: (Math.min(...lons) + Math.max(...lons)) / 2,
+      lat: (Math.min(...lats) + Math.max(...lats)) / 2,
+    };
+  }
+  return null;
+};
+
+const fetchDistrictCentroid = async (districtName) => {
+  if (!districtName || !String(districtName).trim()) return null;
+  const geoserverRoot = String(process.env.REACT_APP_GEOSERVER_URL || "").trim();
+  const url = geoserverRoot
+    ? `${geoserverRoot.replace(/\/+$/, "")}/pan_india_asset/ows`
+    : null;
+
+  const tryFetchFeatures = async (cqlFilter) => {
+    if (!url) return [];
     const params = new URLSearchParams({
       service:      "WFS",
       version:      "1.0.0",
@@ -116,58 +186,94 @@ const fetchDistrictCentroid = async (districtName) => {
     });
     const res  = await fetch(`${url}?${params}`);
     const data = await res.json();
-    const feature = data.features?.[0];
-    if (!feature) return null;
-    if (feature.bbox) {
-      return {
-        lon: (feature.bbox[0] + feature.bbox[2]) / 2,
-        lat: (feature.bbox[1] + feature.bbox[3]) / 2,
-      };
-    }
-    const coords = feature.geometry?.coordinates?.[0]?.[0];
-    if (coords) {
-      const lons = coords.map(c => c[0]);
-      const lats = coords.map(c => c[1]);
-      return {
-        lon: (Math.min(...lons) + Math.max(...lons)) / 2,
-        lat: (Math.min(...lats) + Math.max(...lats)) / 2,
-      };
-    }
-    return null;
+    return Array.isArray(data?.features) ? data.features : [];
   };
 
-  // Build a list of name variants to try in order
-  const variants = [districtName];
-
-  // "Keonjhar (Kendujhar)" → try "Kendujhar" (inside parens)
+  // Build ordered deduplicated variants: raw, parens, pre-parens, Indic/historical aliases
+  const seedNames = [String(districtName).trim()];
   const insideParens = districtName.match(/\(([^)]+)\)/)?.[1]?.trim();
-  if (insideParens) variants.push(insideParens);
-
-  // "Keonjhar (Kendujhar)" → try "Keonjhar" (before parens)
+  if (insideParens) seedNames.push(insideParens);
   const beforeParens = districtName.replace(/\s*\(.*\)/, "").trim();
-  if (beforeParens && beforeParens !== districtName) variants.push(beforeParens);
+  if (beforeParens && beforeParens !== districtName) seedNames.push(beforeParens);
 
-  // Try each variant with exact match first
+  const variants = [];
+  const seenNorm = new Set();
+  const pushVariant = (candidate) => {
+    const trimmed = String(candidate || "").trim();
+    const norm = normalizeIndicToponym(trimmed);
+    if (!trimmed || !norm || seenNorm.has(norm)) return;
+    seenNorm.add(norm);
+    variants.push(trimmed);
+  };
+
+  for (const seed of seedNames) {
+    pushVariant(seed);
+    for (const alias of getPlaceAliases(seed)) {
+      pushVariant(toTitleCase(alias));
+    }
+  }
+
   for (const name of variants) {
     try {
-      const result = await tryFetch(`Name='${name}'`);
-      if (result) return result;
+      const escaped = escapeCqlLiteral(name);
+      const exactFeatures = await tryFetchFeatures(`Name='${escaped}'`);
+      const centroid = extractFeatureCentroid(exactFeatures[0]);
+      if (centroid) return centroid;
+      const ilikeFeatures = await tryFetchFeatures(`Name ILIKE '${escaped}'`);
+      const ilikeCentroid = extractFeatureCentroid(ilikeFeatures[0]);
+      if (ilikeCentroid) return ilikeCentroid;
     } catch {}
   }
 
-  // Final fallback: ILIKE wildcard on the longest word in the name
-  const longestWord = districtName
-    .replace(/[()]/g, " ")
+  // Fallback: ILIKE wildcard on the longest token, selecting best fuzzy match
+  const longestWord = normalizeIndicToponym(beforeParens || districtName)
     .split(/\s+/)
     .filter(Boolean)
     .sort((a, b) => b.length - a.length)[0];
 
-  if (longestWord && longestWord.length >= 4) {
+  if (longestWord && longestWord.length >= 3) {
     try {
-      const result = await tryFetch(`Name ILIKE '%${longestWord}%'`);
-      if (result) return result;
+      const candidates = await tryFetchFeatures(
+        `Name ILIKE '%${escapeCqlLiteral(longestWord)}%'`
+      );
+      let bestFeature = null;
+      let bestScore = 0;
+      for (const feat of candidates) {
+        const featName = feat?.properties?.Name || feat?.properties?.name || "";
+        const score = featName ? scoreFuzzyMatch(districtName, [featName]) : 0.6;
+        if (score > bestScore) {
+          bestScore = score;
+          bestFeature = feat;
+        }
+      }
+      const centroid = extractFeatureCentroid(bestFeature);
+      if (centroid && bestScore >= 0.55) return centroid;
     } catch {}
   }
+
+  // Local-first fallback: resolve district centroid from /api/v2/search/ when GeoServer WFS is offline
+  try {
+    const remote = await searchBackendOmnibox(beforeParens || districtName, {}, { limit: 5 });
+    const hits = Array.isArray(remote?.results) ? remote.results : [];
+    const scored = hits
+      .map((item) => {
+        const lat = Number(item?.centroid?.lat ?? item?.latitude);
+        const lon = Number(item?.centroid?.lon ?? item?.longitude);
+        if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
+        const typeBonus = item?.entity_type === "district" ? 0.2 : 0;
+        const textScore = scoreFuzzyMatch(districtName, [
+          item?.name,
+          item?.display_title,
+          item?.hierarchy?.district,
+        ].filter(Boolean));
+        return { lat, lon, score: textScore + typeBonus };
+      })
+      .filter(Boolean)
+      .sort((a, b) => b.score - a.score);
+    if (scored[0] && scored[0].score >= 0.55) {
+      return { lat: scored[0].lat, lon: scored[0].lon };
+    }
+  } catch {}
 
   console.warn(`Centroid fetch failed for all variants of: ${districtName}`);
   return null;
@@ -475,6 +581,8 @@ const PlansPage = () => {
     const navigate       = useNavigate();
     const location       = useLocation();
     const mapElement     = useRef(null);
+    const baseLayerRef   = useRef(null);
+    useOpenLayersBasemapSync(baseLayerRef);
     const mapRef         = useRef(null);
     const bubbleLayerRef = useRef(null);
     const planLayerRef   = useRef(null);
@@ -514,47 +622,310 @@ const PlansPage = () => {
     const [selectedVillage, setSelectedVillage] = useState(null);
     const [villageOptions, setVillageOptions] = useState([]);
 
-    //  NEW — village search via Google Places Autocomplete
-    const placesLib = useMapsLibrary("places");
+    // Village search: strictly local-first (Google Places opt-in only when explicitly enabled)
+    const googlePlacesEnabled = isGooglePlacesEnabled();
     const autocompleteServiceRef = useRef(null);
-    const placesServiceRef        = useRef(null);
+    const placesServiceRef       = useRef(null);
+    const latestVillageQueryRef  = useRef("");
+    const debouncedVillageSearch = useMemo(
+      () => createDebouncedOmniboxSearch({ delayMs: 220, limit: 6 }),
+      []
+    );
+    const handleGoogleServicesChange = useCallback((auto, svc) => {
+      autocompleteServiceRef.current = auto;
+      placesServiceRef.current = svc;
+    }, []);
+
+    useEffect(() => () => debouncedVillageSearch.cancel(), [debouncedVillageSearch]);
 
     const [villageSearchText, setVillageSearchText]   = useState("");
     const [villageSuggestions, setVillageSuggestions] = useState([]);
+    const [isVillageSearchOpen, setIsVillageSearchOpen] = useState(false);
+    const villageSearchWrapperRef = useRef(null);
     const fromStewardMap = location.state?.fromStewardMap;
+
+    useEffect(() => {
+      const handleOutside = (e) => {
+        if (villageSearchWrapperRef.current && !villageSearchWrapperRef.current.contains(e.target)) {
+          setIsVillageSearchOpen(false);
+        }
+      };
+      document.addEventListener("mousedown", handleOutside);
+      return () => document.removeEventListener("mousedown", handleOutside);
+    }, []);
 
     
 
   useEffect(() => {
-    const params = new URLSearchParams(location.search);
-
-    if (params.get("view") === "steward") {
+    const parsed = parseStewardshipDeepLink(location.search);
+    if (parsed.view === "stewards") {
       setViewMode("stewards");
+    } else if (parsed.view === "plans") {
+      setViewMode("plans");
     }
   }, [location.search]);
 
-    useEffect(() => {
-      if (!placesLib) return;
-      autocompleteServiceRef.current = new placesLib.AutocompleteService();
-      // PlacesService needs a map or a div — a detached div works fine, nothing renders
-      placesServiceRef.current = new placesLib.PlacesService(document.createElement("div"));
-    }, [placesLib]);
-
     const handleVillageInputChange = (text) => {
       setVillageSearchText(text);
-      if (!text.trim() || !autocompleteServiceRef.current) {
+      latestVillageQueryRef.current = text;
+      const trimmed = String(text || "").trim();
+      if (!trimmed) {
+        debouncedVillageSearch.cancel();
         setVillageSuggestions([]);
+        setIsVillageSearchOpen(false);
         return;
       }
-      autocompleteServiceRef.current.getPlacePredictions(
-        { input: text, componentRestrictions: { country: "in" } },
-        (predictions) => setVillageSuggestions(predictions || [])
-      );
+
+      setIsVillageSearchOpen(true);
+      const localHits = [];
+
+      // 1. Spatial code / coordinate / everyday Indian input detection
+      const parsed = parseLocationSearchInput(trimmed, null);
+      const searchTerms =
+        (parsed?.scheme === "indian_address" || parsed?.scheme === "transliterated_query") &&
+        parsed.cleanedQuery
+          ? parsed.cleanedQuery
+          : expandStateAbbreviationsInQuery(trimmed);
+
+      if (parsed && Number.isFinite(parsed.latitude) && Number.isFinite(parsed.longitude)) {
+        localHits.push({
+          id: `code-${parsed.canonicalCode || trimmed}`,
+          kind: "code",
+          title: parsed.displayCode || parsed.canonicalCode,
+          subtitle:
+            (parsed.parseTrace && parsed.parseTrace[0]) ||
+            `${parsed.scheme?.toUpperCase()} · ${parsed.latitude.toFixed(4)}, ${parsed.longitude.toFixed(4)}`,
+          latitude: parsed.latitude,
+          longitude: parsed.longitude,
+        });
+      } else if (parsed?.scheme === "short_url_hint") {
+        localHits.push({
+          id: `warn-${trimmed}`,
+          kind: "warning",
+          title: parsed.displayCode,
+          subtitle: parsed.warning,
+        });
+      }
+
+      // 2. Loaded plan villages in active state/district
+      if (Array.isArray(statePlansRef.current) && statePlansRef.current.length) {
+        const planMatches = [];
+        for (const p of statePlansRef.current) {
+          const vLabel = p.village_name || p.village || p.plan || p.name;
+          if (!vLabel) continue;
+          const score = scoreFuzzyMatch(searchTerms, [vLabel, p.plan, p.facilitator_name].filter(Boolean));
+          if (score >= 0.55) {
+            planMatches.push({
+              id: `plan-${p.id || vLabel}-${planMatches.length}`,
+              kind: "plan",
+              title: vLabel,
+              subtitle: [p.plan && p.plan !== vLabel ? p.plan : null, p.facilitator_name]
+                .filter(Boolean)
+                .join(" · ") || "Stewardship Plan",
+              plan: p,
+              score,
+            });
+          }
+        }
+        planMatches.sort((a, b) => b.score - a.score);
+        localHits.push(...planMatches.slice(0, 4));
+      }
+
+      // 3. Districts & States (alias, Indic script, abbreviation + typo tolerant)
+      const distEntries = Object.entries(districtLookupRef.current || {});
+      if (distEntries.length) {
+        const distMatches = [];
+        for (const [districtId, districtName] of distEntries) {
+          const score = scoreFuzzyMatch(searchTerms, [districtName]);
+          if (score >= 0.62) {
+            distMatches.push({
+              id: `dist-${districtId}`,
+              kind: "district",
+              title: districtName,
+              subtitle: "District",
+              districtId: Number(districtId),
+              districtName,
+              score,
+            });
+          }
+        }
+        distMatches.sort((a, b) => b.score - a.score);
+        localHits.push(...distMatches.slice(0, 3));
+      }
+
+      if (Array.isArray(metaStatsRef.current?.state_breakdown)) {
+        const stateMatches = [];
+        for (const s of metaStatsRef.current.state_breakdown) {
+          const score = scoreFuzzyMatch(searchTerms, [s.state_name]);
+          if (score >= 0.65) {
+            stateMatches.push({
+              id: `state-${s.state_id}`,
+              kind: "state",
+              title: s.state_name,
+              subtitle: "State",
+              stateData: s,
+              score,
+            });
+          }
+        }
+        stateMatches.sort((a, b) => b.score - a.score);
+        localHits.push(...stateMatches.slice(0, 2));
+      }
+
+      setVillageSuggestions(localHits);
+
+      // 4. Local-first CoRE Stack backend gazetteer (/api/v2/search/)
+      if (trimmed.length >= 2 && parsed?.scheme !== "short_url_hint") {
+        debouncedVillageSearch.run(trimmed, {}).then((res) => {
+          if (latestVillageQueryRef.current !== text) return;
+          const remoteHits = (res?.results || []).slice(0, 5).map((r) => ({
+            id: `remote-${r.entity_type || "place"}-${r.entity_id || r.name}`,
+            kind: r.entity_type === "district" ? "remote_district" : "remote_place",
+            title: r.display_title || r.name,
+            subtitle: [
+              r.entity_type ? String(r.entity_type).toUpperCase() : null,
+              r.hierarchy?.tehsil,
+              r.hierarchy?.district,
+              r.hierarchy?.state,
+            ]
+              .filter(Boolean)
+              .join(" · "),
+            latitude: Number(r.centroid?.lat ?? r.latitude),
+            longitude: Number(r.centroid?.lon ?? r.longitude),
+            hierarchy: r.hierarchy || null,
+          }));
+          if (remoteHits.length > 0) {
+            setVillageSuggestions((prev) => {
+              const seen = new Set(prev.map((x) => x.id));
+              return [...prev, ...remoteHits.filter((x) => !seen.has(x.id))];
+            });
+          }
+        });
+      }
+
+      // 5. Google Places (ONLY when explicitly opted-in via env and not local-only)
+      if (googlePlacesEnabled && autocompleteServiceRef.current && trimmed.length >= 2) {
+        autocompleteServiceRef.current.getPlacePredictions(
+          { input: trimmed, componentRestrictions: { country: "in" } },
+          (predictions) => {
+            if (latestVillageQueryRef.current !== text) return;
+            const googleHits = (predictions || []).slice(0, 4).map((p) => ({
+              id: `gplace-${p.place_id}`,
+              kind: "google_place",
+              place_id: p.place_id,
+              description: p.description,
+              title: p.structured_formatting?.main_text || p.description,
+              subtitle: p.structured_formatting?.secondary_text || "India",
+            }));
+            setVillageSuggestions((prev) => {
+              const seen = new Set(prev.map((x) => x.id));
+              return [...prev, ...googleHits.filter((x) => !seen.has(x.id))];
+            });
+          }
+        );
+      }
     };
 
-const handleVillageSuggestionSelect = (placeId, description) => {
-      setVillageSearchText(description);
+const handleVillageSuggestionSelect = async (suggestion) => {
+      const label = suggestion?.title || suggestion?.description || "";
+      setVillageSearchText(label);
       setVillageSuggestions([]);
+      setIsVillageSearchOpen(false);
+
+      if (suggestion?.kind === "code" && Number.isFinite(suggestion.latitude) && Number.isFinite(suggestion.longitude)) {
+        mapRef.current?.getView()?.animate({
+          center: [suggestion.longitude, suggestion.latitude],
+          zoom: 14,
+          duration: 700,
+        });
+        return;
+      }
+
+      if (suggestion?.kind === "state" && suggestion.stateData) {
+        await handleStatePinClick(suggestion.stateData);
+        return;
+      }
+
+      if (suggestion?.kind === "district") {
+        setMapLoading(true);
+        try {
+          if (bubbleLayerRef.current) {
+            mapRef.current.removeLayer(bubbleLayerRef.current);
+            bubbleLayerRef.current = null;
+          }
+          if (districtLayerRef.current) {
+            mapRef.current.removeLayer(districtLayerRef.current);
+            districtLayerRef.current = null;
+          }
+          setIsStateView(false);
+          currentDistrictRef.current = {
+            district_id: suggestion.districtId,
+            district_name: suggestion.districtName,
+          };
+          const [centroid, plans, districtStats, dprData, trackingData] = await Promise.all([
+            fetchDistrictCentroid(suggestion.districtName),
+            fetchPlansByDistrict(suggestion.districtId, orgRef.current?.value ?? null),
+            fetchMetaStats(orgRef.current?.value ?? null, null, suggestion.districtId),
+            fetchDprReportStatus({ organizationId: orgRef.current?.value ?? null, districtId: suggestion.districtId }),
+            fetchStatusTracking({ organizationId: orgRef.current?.value ?? null, districtId: suggestion.districtId }),
+          ]);
+          if (centroid) {
+            mapRef.current?.getView()?.animate({
+              center: [centroid.lon, centroid.lat],
+              zoom: 9,
+              duration: 600,
+            });
+          }
+          addPlanDots(plans);
+          setMetaStats(districtStats);
+          setDprStatus(dprData);
+          setStatusTracking(trackingData);
+        } catch (err) {
+          console.error("District search selection failed:", err);
+        } finally {
+          setMapLoading(false);
+        }
+        return;
+      }
+
+      if (suggestion?.kind === "plan" && suggestion.plan) {
+        const p = suggestion.plan;
+        const lat = Number(p.latitude ?? p.lat);
+        const lon = Number(p.longitude ?? p.lng ?? p.lon);
+        if (Number.isFinite(lat) && Number.isFinite(lon)) {
+          mapRef.current?.getView()?.animate({
+            center: [lon, lat],
+            zoom: 14,
+            duration: 700,
+          });
+        }
+        addPlanDots([p]);
+        return;
+      }
+
+      if (suggestion?.kind === "warning") {
+        return;
+      }
+
+      if (
+        (suggestion?.kind === "remote_place" || suggestion?.kind === "remote_district") &&
+        Number.isFinite(suggestion.latitude) &&
+        Number.isFinite(suggestion.longitude)
+      ) {
+        mapRef.current?.getView()?.animate({
+          center: [suggestion.longitude, suggestion.latitude],
+          zoom: suggestion.kind === "remote_district" ? 9 : 13,
+          duration: 700,
+        });
+        return;
+      }
+
+      if (!googlePlacesEnabled) {
+        return;
+      }
+
+      const placeId = suggestion?.place_id;
+      const description = suggestion?.description || label;
       placesServiceRef.current?.getDetails(
         { placeId, fields: ["geometry", "address_components", "name"] },
         async (place) => {
@@ -570,7 +941,7 @@ const handleVillageSuggestionSelect = (placeId, description) => {
           const components  = place?.address_components ?? [];
           const stateName    = components.find((c) => c.types.includes("administrative_area_level_1"))?.long_name;
           const districtName = components.find((c) => c.types.includes("administrative_area_level_2"))?.long_name;
-          const searchTerm    = (place?.name || description.split(",")[0] || "").toLowerCase();
+          const searchTerm   = place?.name || description.split(",")[0] || "";
 
           if (bubbleLayerRef.current) {
             mapRef.current.removeLayer(bubbleLayerRef.current);
@@ -584,19 +955,26 @@ const handleVillageSuggestionSelect = (placeId, description) => {
           setMapLoading(true);
 
           try {
-            // 1️⃣ Try district-level match first (more specific)
+            // 1. Try fuzzy district-level match first
             if (districtName) {
-              const nameToId = Object.fromEntries(
-                Object.entries(districtLookupRef.current).map(([id, name]) => [name.toLowerCase(), Number(id)])
-              );
-              const districtId = nameToId[districtName.toLowerCase()];
-              if (districtId) {
-                currentDistrictRef.current = { district_id: districtId, district_name: districtName };
+              let bestDistrictId = null;
+              let bestDistrictLabel = districtName;
+              let bestDistrictScore = 0;
+              for (const [id, name] of Object.entries(districtLookupRef.current || {})) {
+                const s = scoreFuzzyMatch(districtName, [name]);
+                if (s >= 0.72 && s > bestDistrictScore) {
+                  bestDistrictScore = s;
+                  bestDistrictId = Number(id);
+                  bestDistrictLabel = name;
+                }
+              }
+              if (bestDistrictId) {
+                currentDistrictRef.current = { district_id: bestDistrictId, district_name: bestDistrictLabel };
                 const [plans, districtStats, dprData, trackingData] = await Promise.all([
-                  fetchPlansByDistrict(districtId, orgRef.current?.value ?? null),
-                  fetchMetaStats(orgRef.current?.value ?? null, null, districtId),
-                  fetchDprReportStatus({ organizationId: orgRef.current?.value ?? null, districtId }),
-                  fetchStatusTracking({ organizationId: orgRef.current?.value ?? null, districtId }),
+                  fetchPlansByDistrict(bestDistrictId, orgRef.current?.value ?? null),
+                  fetchMetaStats(orgRef.current?.value ?? null, null, bestDistrictId),
+                  fetchDprReportStatus({ organizationId: orgRef.current?.value ?? null, districtId: bestDistrictId }),
+                  fetchStatusTracking({ organizationId: orgRef.current?.value ?? null, districtId: bestDistrictId }),
                 ]);
                 addPlanDots(plans);
                 setMetaStats(districtStats);
@@ -606,11 +984,17 @@ const handleVillageSuggestionSelect = (placeId, description) => {
               }
             }
 
-            // 2️⃣ Fall back to state-level, filtered by village name
+            // 2. Fall back to fuzzy state-level + village filter
             if (stateName && metaStatsRef.current?.state_breakdown) {
-              const matchedState = metaStatsRef.current.state_breakdown.find(
-                (s) => s.state_name?.toLowerCase() === stateName.toLowerCase()
-              );
+              let matchedState = null;
+              let bestStateScore = 0;
+              for (const s of metaStatsRef.current.state_breakdown) {
+                const sc = scoreFuzzyMatch(stateName, [s.state_name]);
+                if (sc >= 0.72 && sc > bestStateScore) {
+                  bestStateScore = sc;
+                  matchedState = s;
+                }
+              }
               if (matchedState) {
                 currentStateRef.current = { state_id: matchedState.state_id, state_name: matchedState.state_name };
                 const [plans, stateStats, dprData, trackingData] = await Promise.all([
@@ -619,10 +1003,12 @@ const handleVillageSuggestionSelect = (placeId, description) => {
                   fetchDprReportStatus({ organizationId: orgRef.current?.value ?? null, stateId: matchedState.state_id }),
                   fetchStatusTracking({ organizationId: orgRef.current?.value ?? null, stateId: matchedState.state_id }),
                 ]);
-                const matchedPlans = plans.filter((p) =>
-                  p.village_name?.toLowerCase().includes(searchTerm) ||
-                  p.village?.toLowerCase().includes(searchTerm)
-                );
+                const matchedPlans = searchTerm
+                  ? plans.filter((p) => {
+                      const vName = p.village_name || p.village || "";
+                      return vName && scoreFuzzyMatch(searchTerm, [vName]) >= 0.65;
+                    })
+                  : [];
                 addPlanDots(matchedPlans.length ? matchedPlans : plans);
                 setMetaStats(stateStats);
                 setDprStatus(dprData);
@@ -640,16 +1026,20 @@ const handleVillageSuggestionSelect = (placeId, description) => {
 
     // ── MAP INIT ────────────────────────────────────────────────
     useEffect(() => {
+        const appearance = getAppearanceSnapshot();
+        const baseLayer = new TileLayer({
+            source: new XYZ(
+                resolveOpenLayersBasemapConfig(
+                    appearance.basemapId,
+                    appearance.resolvedTheme,
+                    { customUrl: appearance.customBasemapUrl }
+                )
+            ),
+        });
+        baseLayerRef.current = baseLayer;
         const map = new Map({
         target: mapElement.current,
-        layers: [
-            new TileLayer({
-            source: new XYZ({
-                url: "https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}",
-                maxZoom: 30,
-            }),
-            }),
-        ],
+        layers: [baseLayer],
         view: new View({
           center: [78.9, 23.6],
           zoom: 5,
@@ -781,7 +1171,7 @@ const handleVillageSuggestionSelect = (placeId, description) => {
       }).then(async() => {
         if (!districtId) return;
 
-  if (view === "steward") {
+  if (view === "steward" || view === "stewards") {
     setViewMode("stewards");
     viewModeRef.current = "stewards";
   }
@@ -1203,10 +1593,17 @@ const STEWARD_DOT_HOVERED = () =>
     const handleStatePinClick = async (stateData) => {
       currentStateRef.current = stateData;
       setMapLoading(true);
-       setSearchParams({
-    state: stateData.state_id,
-    stateName: stateData.state_name,
-  }, { replace: true });
+      setSearchParams(
+        (prev) => {
+          const params = new URLSearchParams(prev);
+          params.set("state", stateData.state_id);
+          params.set("stateName", stateData.state_name);
+          params.delete("district");
+          params.delete("districtName");
+          return params;
+        },
+        { replace: true }
+      );
 
       if (bubbleLayerRef.current) {
         mapRef.current.removeLayer(bubbleLayerRef.current);
@@ -1790,8 +2187,8 @@ setStatusTracking(trackingData);
               </button>
             )}
 
-              <div className="absolute top-4 left-1/2 -translate-x-1/2 z-[1000] w-80">
-              <div className="relative">
+            <div className="absolute top-4 left-1/2 -translate-x-1/2 z-[1000] flex flex-col sm:flex-row items-center gap-2.5 w-[92%] max-w-[660px]">
+              <div className="relative w-full sm:w-72">
                 <div className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 z-10"
                   style={{ color: P.muted }}>
                   <FilterListIcon style={{ fontSize: 18 }} />
@@ -1800,10 +2197,84 @@ setStatusTracking(trackingData);
                   value={organization}
                   onChange={handleOrgChange}
                   options={filteredOrgOptions}
+                  filterOption={(option, input) =>
+                    !input || scoreFuzzyMatch(input, [option.label]) >= 0.48
+                  }
                   isClearable
                   placeholder="Filter by organization"
                   styles={selectStyles}
                 />
+              </div>
+
+              <div ref={villageSearchWrapperRef} className="relative w-full sm:w-72">
+                {googlePlacesEnabled && (
+                  <PlansGooglePlacesBridge onServicesChange={handleGoogleServicesChange} />
+                )}
+                <Search
+                  size={15}
+                  className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 z-10"
+                  style={{ color: P.muted }}
+                />
+                <input
+                  type="text"
+                  value={villageSearchText}
+                  onChange={(e) => handleVillageInputChange(e.target.value)}
+                  onFocus={() => {
+                    if (villageSuggestions.length > 0) setIsVillageSearchOpen(true);
+                  }}
+                  placeholder="Search village, district, Plus Code, DIGIPIN…"
+                  aria-label="Search village, district, or spatial code"
+                  className="w-full h-[38px] rounded-xl bg-white/95 pl-9 pr-8 text-xs font-medium shadow-md focus:outline-none focus:ring-2"
+                  style={{ border: `1px solid ${P.border}`, color: P.text }}
+                />
+                {villageSearchText && (
+                  <button
+                    type="button"
+                    aria-label="Clear village search"
+                    onClick={() => {
+                      setVillageSearchText("");
+                      setVillageSuggestions([]);
+                      setIsVillageSearchOpen(false);
+                    }}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-0.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+                  >
+                    <ClearIcon size={13} />
+                  </button>
+                )}
+
+                {isVillageSearchOpen && villageSuggestions.length > 0 && (
+                  <div
+                    role="listbox"
+                    className="absolute left-0 right-0 top-full mt-1 max-h-64 overflow-y-auto rounded-xl bg-white shadow-xl z-[1050]"
+                    style={{ border: `1px solid ${P.border}` }}
+                  >
+                    {villageSuggestions.map((item) => {
+                      const ItemIcon = item.kind === "code" ? Compass : MapPin;
+                      return (
+                        <button
+                          key={item.id || item.place_id}
+                          type="button"
+                          role="option"
+                          aria-selected="false"
+                          onClick={() => handleVillageSuggestionSelect(item)}
+                          className="flex w-full items-start gap-2 border-b border-slate-100 last:border-b-0 px-3 py-2 text-left hover:bg-purple-50/60"
+                        >
+                          <ItemIcon size={14} className="mt-0.5 shrink-0" style={{ color: P.base }} />
+                          <div className="min-w-0 flex-1">
+                            <div className="truncate text-xs font-semibold" style={{ color: P.text }}>
+                              {item.title}
+                            </div>
+                            {item.subtitle && (
+                              <div className="truncate text-[11px]" style={{ color: P.muted }}>
+                                {item.subtitle}
+                              </div>
+                            )}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
             </div>
 

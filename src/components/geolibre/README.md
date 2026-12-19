@@ -93,18 +93,24 @@ sequenceDiagram
 
 1. **Scope:** state, district, and tehsil are read from the route so a project
    is reproducible and shareable.
-2. **Extent:** the Terrain WMS GetCapabilities response supplies the
+2. **Local-first geocoding:** `preferences.geocoding` defaults to the CoRE
+   Stack backend (`{ providerId: "corestack", baseUrl, apiKeys: {} }`, where
+   `baseUrl` strips `/api/v\d+` from `REACT_APP_API_URL`) instead of public
+   `"nominatim"`. When `REACT_APP_LOCAL_ONLY=true` and `REACT_APP_API_URL` is
+   unset, it sets `{ providerId: "none", apiKeys: {} }`. Override explicitly
+   with `REACT_APP_GEOCODER_PROVIDER`.
+3. **Extent:** the Terrain WMS GetCapabilities response supplies the
    authoritative extent for the configured Terrain coverage.
-3. **Catalog:** `geolibreLayers.js` is the single layer inventory. It assigns
+4. **Catalog:** `geolibreLayers.js` is the single layer inventory. It assigns
    the deployed KYL domain, GeoServer source, year, and order.
-4. **Cartography:** named raster styles are rendered directly by GeoServer WMS.
+5. **Cartography:** named raster styles are rendered directly by GeoServer WMS.
    Every layer exposes live GeoServer SLD and JSON/PNG legend endpoints. The
    finalized vector profiles remain in the project as a visual-parity safeguard
    because GeoLibre project JSON cannot attach a remote SLD to a predeclared
    WFS layer. GeoLibre handles native vector legends; KYL provides raster legends.
-5. **Loading:** only Terrain's WMS capabilities run at startup. Feature data is never preloaded; every
+6. **Loading:** only Terrain's WMS capabilities run at startup. Feature data is never preloaded; every
    vector hydrates once on first toggle, and rasters remain native lazy WMS layers.
-6. **Descriptions and units:** `src/config/geolibreCatalog.json` is the editable
+7. **Descriptions and units:** `src/config/geolibreCatalog.json` is the editable
    source for display wording. Its field dictionary comes from the column sheet
    of `stac_specs.xlsx`, with authored catalog edits retained. Exact
    GeoServer column names remain unchanged. After hydration, units appear in
@@ -112,9 +118,9 @@ sequenceDiagram
    and unresolved numeric measures are explicitly `unknown`. The public
    viewer's attribute-table headers remain raw names because its project
    format does not expose a field-header alias contract.
-7. **Download:** vector data remains available through GeoLibre and complete
+8. **Download:** vector data remains available through GeoLibre and complete
    raster coverage is exposed through WCS for **GeoTIFF (COG)** export.
-8. **Failure handling:** users receive short recovery guidance. A bounded
+9. **Failure handling:** users receive short recovery guidance. A bounded
    technical trace can be downloaded as a `.log` file when support needs it.
 
 ## Native layer organization
@@ -132,6 +138,7 @@ ordered top-first as:
 8. Restoration
 9. Industry
 10. NREGA
+11. Socio-Environmental (SHRUG) — lazy WFS layers (`shrug_pm25`, `shrug_rwi`, `shrug_viirs_nightlights`, `shrug_vcf_forest`, `shrug_secc_consumption`, `shrug_economic_census`)
 
 All groups are collapsed except Land, which starts expanded. Terrain is the one visible data layer at
 startup; every other layer is toggle-to-load. LULC has one Level 3 raster per
@@ -141,7 +148,7 @@ creating separate Level 1, Level 2, and Level 3 presentations. This named style
 is rendered through GeoServer's global WMS endpoint; downloads continue to use
 the single Level 3 WCS coverage.
 
-The catalog has 85 entries: 41 WMS rasters and 44 vector presentations.
+The catalog has 94 entries: 41 WMS rasters and 53 vector presentations (including the 6 multilevel SHRUG v2.2 WFS pipelines, with optional `/api/v1/generate_*` GeoJSON fallback when a tehsil WFS is unavailable).
 Trees contains canopy density and height for every published year (2017–2023,
 newest first), tree-cover NDVI, forest change, grassland trees, forest fringe,
 afforestation/deforestation base/statistics pairs, and NREGA plantation assets.
@@ -186,18 +193,15 @@ Layer descriptions reference `layerDescriptionsBySource` through each layer's
 without a matching workbook entry have a short, editable `description` in the
 same catalog file.
 
-The project requests `popup.maxWidth: 480`. GeoLibre's current hover renderer
-still caps its shell at 280px and prevents labels from shrinking; the width
-setting currently affects click popups. `upstream/hover-tooltip-layout.patch`
-adds wrapping and honors the configured width in the public viewer's MapLibre,
-Mapbox and Cesium hover paths. The hosted viewer needs that upstream change
-before wider, wrapping hover tooltips can take effect.
+The project requests `popup.maxWidth: 480`. Configurable popup widths landed
+upstream in GeoLibre 3.x (`#2537`) and are active automatically via the rolling
+`https://web.geolibre.app/` deployment.
 
 `droughtPresentation.js` adds display summaries after GeoServer data loads:
 
 | Display field | Direct source and calculation |
 |---|---|
-| `drought_peak_<year>` | Highest class in the published `drlb_<year>` weekly JSON array: 0 No drought, 1 Mild drought, 2 Moderate drought, 3 Severe drought. Missing or malformed weekly data produces no class. |
+| `drought_peak_<year>` | Highest class in the published `drought_labels_<year>` (or legacy `drlb_<year>`) weekly JSON array: 0 No drought, 1 Mild drought, 2 Moderate drought, 3 Severe drought. Missing or malformed weekly data produces no class. |
 | `drought_peak_intensity` | Highest valid annual peak across the available years. This annual maximum is a GeoLibre summary, not a published classification or drought declaration. |
 | `drought_impact_<year>` | Parse `se_mo_<year>`, which contains up to three published moderate/severe pathway counts. Combine the documented path IDs into crop/soil/vegetation impact groups, then show the group with the largest recorded count; preserve ties. |
 | `drought_dominant_impact` | Sum those recorded group counts across valid years and select the largest group. This grouping and cross-year summary are GeoLibre presentation choices, not source fields or an official causal finding. |
@@ -222,11 +226,36 @@ and the iframe receives one `fitBounds` command after its initial load, so the
 initial map contains the full tehsil rather than a generic India extent. Layer
 toggles and lazy hydration do not issue another fit command.
 
-## Basemap and legends
+## Basemap, view mode, and legends
 
-The default is the same Google Satellite Hybrid tile source used by the
-existing KYL maps. It is wrapped in an inline MapLibre style with Google
-attribution. A deployment can replace it with another valid MapLibre style:
+Landscape Explorer defaults to **Theme-Matched Reference** (`auto-reference` in
+`src/config/basemaps.config.js`), which uses Carto Voyager in Light mode and
+OpenFreeMap Dark in Dark mode so administrative boundaries, rivers, roads, and
+thematic rasters remain easy to read out of the box.
+
+Any user can switch basemaps from the top navigation bar across 7 curated
+presets (`Theme-Matched Reference`, `Topographic & Relief`, `Light Data Canvas`,
+`Dark Data Canvas`, `Streets & Places`, `Satellite Imagery`, and `Satellite
+Hybrid`) or paste a custom HTTPS MapLibre `style.json` URL or `{z}/{x}/{y}`
+raster tile template. The same selector controls both `/explore_data` and the
+OpenLayers dashboards, and changes made inside GeoLibre's own basemap picker
+sync back to the navbar when they match a preset.
+
+- Switching between HTTPS MapLibre vector styles in `/explore_data` issues
+  GeoLibre's live `setBasemap` command without reloading the project or WMS
+  layers.
+- Raster presets (such as `Topographic & Relief`, `Satellite Imagery`, and
+  `Satellite Hybrid`) are wrapped in inline `data:application/json` MapLibre
+  styles so they work without cross-origin static asset CORS dependencies.
+- Village and Micro-Watershed boundary outlines automatically adapt contrast
+  between light basemaps (`#000000` / `#05081c`) and dark or satellite
+  basemaps (`#e2e8f0` / `#93c5fd`).
+- Platform appearance mode (`Auto (System)`, `Day / Night`, `Light`, `Dark`,
+  plus `Alt+Shift+D`) syncs with the GeoLibre iframe via `&theme=light|dark`
+  while preserving the user's live camera viewport across theme reloads.
+
+A deployment can still supply a custom build-time MapLibre style override when
+no user preference overrides it:
 
 ```dotenv
 REACT_APP_GEOLIBRE_BASEMAP_STYLE_URL=https://maps.example.org/style.json
@@ -243,46 +272,66 @@ GeoLibre's native raster sources and avoiding redundant tile reloads. The
 separate `legend` project field retains the complete layer ordering and grouping
 for GeoLibre's Print Layout legend.
 
-## Version configuration
+## Version configuration, hedged failover, & continuous sync
 
-The default hosted viewer accepts any GeoLibre release from `2.6.0` up to, but
-not including, `4.0.0`. Compatible 2.x and 3.x hosted upgrades need no KYL code change.
-The compatibility policy is configured in
-`../../config/geolibre.config.js`:
+The default hosted viewer pool uses `https://web.geolibre.app/` (official
+rolling upstream on Fastly CDN) at `t = 0s`, paired with **4-second staggered
+hedged multi-host racing** against CoRE Stack's continuously-updated mirror
+(`https://geolibre.core-stack.org/`) and the Cloudflare upstream mirror
+(`https://geolibre.app/demo/`). Every candidate must announce a compatible
+GeoLibre release from `3.6.0` up to, but not including, `4.0.0`.
+
+- When `web.geolibre.app` responds within 4 seconds, no standby iframe is ever
+  mounted.
+- When `web.geolibre.app` lags past 4 seconds (`REACT_APP_GEOLIBRE_HEDGE_DELAY_MS`),
+  `GeoLibreFrame` mounts `https://geolibre.core-stack.org/` in parallel (and
+  immediately promotes `https://geolibre.app/demo/` if a candidate is stale or
+  lags another 4 seconds). The first compatible `3.x` host wins, unmounts slower
+  candidates, and is cached in `sessionStorage` for 15 minutes so subsequent
+  tehsil opens in the same tab load immediately from the fast host.
+- Keep `https://geolibre.core-stack.org/` continuously synced from upstream
+  `opengeos/geolibre-web` using `npm run geolibre:mirror-sync` (and automated
+  CI in `.github/workflows/geolibre-autoupdate.yml`) rather than a frozen manual
+  Docker container. See [`../../../docs/GEOLIBRE_STATUS.md`](../../../docs/GEOLIBRE_STATUS.md)
+  and [`../../../AGENTS.md`](../../../AGENTS.md).
+
+The compatibility policy is configured in `../../config/geolibre.config.js`:
 
 ```js
 export const GEOLIBRE_CONFIG = Object.freeze({
-  version: process.env.REACT_APP_GEOLIBRE_VERSION || "2.6.0",
-  minimumCompatibleVersion: "2.6.0",
+  version: process.env.REACT_APP_GEOLIBRE_VERSION || "3.14.0",
+  minimumCompatibleVersion: "3.6.0",
   supportedMajorVersion: 3, // inclusive major-version ceiling
   // ...
 });
 ```
 
-`version` records the preferred/tested release and fills `{version}` in a
-versioned URL template. It cannot select the release served by the unversioned
+`version` records the latest verified upstream release and fills `{version}` in
+a versioned URL template. It cannot select the release served by the unversioned
 `https://web.geolibre.app/` deployment.
 
-For an exactly pinned self-hosted release, set:
+For an intentionally self-hosted, CI-synced versioned mirror, set:
 
 ```dotenv
-REACT_APP_GEOLIBRE_VERSION=2.6.0
+REACT_APP_GEOLIBRE_VERSION=3.14.0
 REACT_APP_GEOLIBRE_URL_TEMPLATE=https://maps.example.org/geolibre/{version}/
 REACT_APP_GEOLIBRE_STRICT_VERSION=true
+REACT_APP_GEOLIBRE_ALLOW_SELF_HOSTED=true
 ```
 
 The hosted URL follows GeoLibre's current web deployment and may also be served
 from an existing browser cache. KYL checks its reported version, accepts the
-compatible 2.x/3.x range, and rejects releases outside that range. The minimum
-version supplies the lower bound; `supportedMajorVersion` is the inclusive
-upper major-version bound. This check alone does not provide an older hosted
-build when the rolling site upgrades beyond the ceiling. `{version}` is replaced
-automatically for versioned deployments. A major-version update should update
-the compatibility rules and project/bridge tests, not just the version value.
+compatible 3.x range (`>= 3.6.0`), and rejects releases outside that range. The
+minimum version supplies the lower bound; `supportedMajorVersion` is the
+inclusive upper major-version bound. This check alone does not provide an older
+hosted build when the rolling site upgrades beyond the ceiling. `{version}` is
+replaced automatically for versioned deployments. A major-version update (`4.x`)
+must update the compatibility rules and project/bridge tests (including
+`@geolibre/core`'s `parseProject()` contract test), not just the version value.
 The small badge over the iframe reports the version that actually completed the
 GeoLibre handshake and whether its deployment URL is `rolling` or `pinned`.
 
-GeoLibre's application version (`2.6.0`) is separate from its project schema
+GeoLibre's application version (`3.14.0`) is separate from its project schema
 version (`0.2.0`). Do not change the project format merely when upgrading the
 application.
 

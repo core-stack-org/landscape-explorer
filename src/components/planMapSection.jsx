@@ -7,6 +7,9 @@ import { defaults as defaultControls } from "ol/control";
 import MouseWheelZoom from "ol/interaction/MouseWheelZoom";
 import PinchZoom from "ol/interaction/PinchZoom";
 import DoubleClickZoom from "ol/interaction/DoubleClickZoom";
+import { resolveOpenLayersBasemapConfig } from "../config/basemaps.config";
+import { getAppearanceSnapshot } from "../theme/appearanceStore";
+import { useOpenLayersBasemapSync } from "../theme/useOpenLayersBasemapSync";
 
 const MapSection = ({
   title,
@@ -17,19 +20,26 @@ const MapSection = ({
   plan
 }) => {
   const mapEl = useRef(null);
+  const baseLayerRef = useRef(null);
   const [map, setMap] = useState(null);
+  useOpenLayersBasemapSync(baseLayerRef);
 
   useEffect(() => {
     if (!plan) return;
+    const appearance = getAppearanceSnapshot();
+    const baseLayer = new TileLayer({
+      source: new XYZ(
+        resolveOpenLayersBasemapConfig(
+          appearance.basemapId,
+          appearance.resolvedTheme,
+          { customUrl: appearance.customBasemapUrl }
+        )
+      ),
+    });
+    baseLayerRef.current = baseLayer;
     const mapInstance = new Map({
       target: mapEl.current,
-      layers: [
-        new TileLayer({
-          source: new XYZ({
-            url: "https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}",
-          }),
-        }),
-      ],
+      layers: [baseLayer],
       view: new View({
         center: [78.9, 23.6],
         zoom: 8,

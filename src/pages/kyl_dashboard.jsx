@@ -17,7 +17,6 @@ import "ol/ol.css";
 import XYZ from "ol/source/XYZ";
 import TileLayer from "ol/layer/Tile";
 import TileWMS from 'ol/source/TileWMS.js';
-import Control from "ol/control/Control.js";
 import { defaults as defaultControls } from "ol/control/defaults.js";
 import { Map, View } from "ol";
 import { Stroke, Style } from "ol/style.js";
@@ -34,7 +33,8 @@ import KYLLeftSidebar from "../components/kyl_leftSidebar";
 import KYLRightSidebar from "../components/kyl_rightSidebar.jsx";
 import useMapHits from "../components/rightSidebar/useMapHits.js";
 import { layerRegistry } from "../components/rightSidebar/layerRegistry.js";
-import { mapHitsAtom } from "../components/rightSidebar/atoms.js";
+import { activeTabAtom, mapHitsAtom, panelViewAtom } from "../components/rightSidebar/atoms.js";
+import { useKylDeepLinkSync } from "../deepLinks/useKylDeepLinkSync";
 import KYLMapContainer from "../components/kyl_mapContainer.jsx";
 
 import { toast } from "react-hot-toast";
@@ -43,6 +43,9 @@ import {
   initializeAnalytics,
 } from "../services/analytics";
 import getWebGlLayers from "../actions/getWebGlLayers.js";
+import { resolveOpenLayersBasemapConfig } from "../config/basemaps.config";
+import { getAppearanceSnapshot } from "../theme/appearanceStore";
+import { useOpenLayersBasemapSync } from "../theme/useOpenLayersBasemapSync";
 import VectorLayer from "ol/layer/Vector";
 import VectorSource from "ol/source/Vector";
 import Feature from "ol/Feature";
@@ -56,8 +59,9 @@ import LayerErrorToast from '../actions/LayerErrorToast';
 import Overlay from "ol/Overlay";
 import ScaleLine from "ol/control/ScaleLine";
 
-import { FILTER_BY_NAME, getFormattedSelectedFilters as getFormattedFilters } from "../components/utils/filtersIndex.js";
+import { FILTER_BY_NAME, ALL_FILTERS, getFormattedSelectedFilters as getFormattedFilters } from "../components/utils/filtersIndex.js";
 import { getAllPatternTypes, getSubcategoriesForCategory, getPathwaysForSubcategory, getFormattedSelectedPatterns as getFormattedPatterns } from "../components/utils/patternsIndex.js";
+import { resolveAdminHierarchy } from "../deepLinks/locationResolver";
 import { selectPattern, isPatternSelected } from "../components/utils/patternSelectionLogic.js";
 import { buildMWSIndex, buildVillageIndex, deriveSelection, buildVillageNameIndex } from "../components/utils/dataIndexes.js";
 import { createFeatureStyleFn } from "../components/utils/styleRegistry.js";
@@ -132,6 +136,7 @@ const KYLDashboardPage = () => {
   const mwsLayerRef = useRef(null);
   const waterbodiesLayerRef = useRef(null);
 
+  useOpenLayersBasemapSync(baseLayerRef);
   useMapHits(mapRef);
   useEffect(() => {
     const offMws = layerRegistry.register("mws", () => mwsLayerRef.current);
@@ -172,7 +177,10 @@ const KYLDashboardPage = () => {
   const [filterSelections, setFilterSelections] = useRecoilState(filterSelectionsAtom);
   const [patternSelections, setPatternSelections] = useState({ selectedMWSPatterns: {}, selectedVillagePatterns: {} });
 
-  const lulcYear = useRecoilValue(yearAtom);
+  const [lulcYear, setLulcYear] = useRecoilState(yearAtom);
+  const [activeTab, setActiveTab] = useRecoilState(activeTabAtom);
+  const [panelView, setPanelView] = useRecoilState(panelViewAtom);
+  const overlayActionsRef = useRef({});
 
   const [indicatorType, setIndicatorType] = useState(null);
   const [showMWS, setShowMWS] = useState(true);
@@ -662,7 +670,7 @@ const KYLDashboardPage = () => {
   // The village under the last click — distinct from boundaryLayer's existing
   // yellow "isSelected" (villages intersecting the MWS selection); this is
   // specifically the one the Village tab is showing.
-  const mapHits = useRecoilValue(mapHitsAtom);
+  const [mapHits, setMapHits] = useRecoilState(mapHitsAtom);
   const clickedVillageId = mapHits.village?.id ?? null;
   useEffect(() => {
     if (!boundaryLayerRef.current) return;
@@ -2200,35 +2208,24 @@ const KYLDashboardPage = () => {
       // Don't double-initialise if a previous ResizeObserver callback already ran
       if (mapRef.current) return;
 
+      const appearance = getAppearanceSnapshot();
       const baseLayer = new TileLayer({
         source: new XYZ({
-          url: `https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}`,
-          maxZoom: 30,
+          ...resolveOpenLayersBasemapConfig(
+            appearance.basemapId,
+            appearance.resolvedTheme,
+            { customUrl: appearance.customBasemapUrl }
+          ),
           transition: 500,
         }),
         preload: 4,
       });
       baseLayerRef.current = baseLayer;
 
-      class GoogleLogoControl extends Control {
-        constructor() {
-          const element = document.createElement('div');
-          element.style.pointerEvents = 'none';
-          element.style.position = 'absolute';
-          element.style.bottom = '5px';
-          element.style.left = '5px';
-          element.style.background = '#f2f2f27f';
-          element.style.fontSize = '10px';
-          element.style.padding = '5px';
-          element.innerHTML = '&copy; Google Satellite Hybrid contributors';
-          super({ element });
-        }
-      }
-
       const map = new Map({
         target: mapElement.current,
         layers: [baseLayer],
-        controls: defaultControls().extend([new GoogleLogoControl()]),
+        controls: defaultControls(),
         view: new View({
           center: INDIA_CENTER,
           zoom: 5,
@@ -2402,6 +2399,47 @@ const KYLDashboardPage = () => {
     setSelectedWaterbodyData([]);
   };
 
+  const [mapCenterRef, setMapCenterRef] = useState(null);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return undefined;
+    const syncCenter = () => {
+      try {
+        const view = map.getView?.();
+        const center = view?.getCenter?.();
+        if (center) {
+          const [lon, lat] = toLonLat(center);
+          const zoomVal = view?.getZoom?.();
+          let bbox = null;
+          try {
+            const size = map.getSize?.();
+            const ext = size ? view?.calculateExtent?.(size) : null;
+            if (Array.isArray(ext) && ext.length === 4 && ext.every(Number.isFinite)) {
+              const [west, south] = toLonLat([ext[0], ext[1]]);
+              const [east, north] = toLonLat([ext[2], ext[3]]);
+              if ([west, south, east, north].every(Number.isFinite) && west <= east && south <= north) {
+                bbox = [west, south, east, north];
+              }
+            }
+          } catch {}
+          if (Number.isFinite(lat) && Number.isFinite(lon)) {
+            setMapCenterRef({
+              lat,
+              lon,
+              zoom: Number.isFinite(Number(zoomVal)) ? Number(zoomVal) : null,
+              bbox,
+              label: block?.label || district?.label || state?.label || null,
+            });
+          }
+        }
+      } catch {}
+    };
+    syncCenter();
+    map.on("moveend", syncCenter);
+    return () => map.un("moveend", syncCenter);
+  }, [mapRef.current, state?.label, district?.label, block?.label]);
+
   const searchUserLatLong = async () => {
     setIsLoading(true);
     try {
@@ -2411,19 +2449,19 @@ const KYLDashboardPage = () => {
       );
       response = await response.json();
 
-      const matchedState = statesData.find(
-        (s) => s.label.trim().toLowerCase() === response.State.toLowerCase()
-      );
-      const matchedDistrict = matchedState.district.find(
-        (s) => s.label.trim().toLowerCase() === response.District.toLowerCase()
-      );
-      const matchedTehsil = matchedDistrict.blocks.find(
-        (s) => s.label.trim().toLowerCase() === response.Tehsil.toLowerCase()
-      );
+      const matched = resolveAdminHierarchy(statesData, {
+        state: response.State,
+        district: response.District,
+        block: response.Tehsil,
+      });
 
-      setState(matchedState);
-      setDistrict(matchedDistrict);
-      setBlock(matchedTehsil);
+      if (!matched.state || !matched.district || !matched.block) {
+        throw new Error("Admin boundary not mapped in local statesData");
+      }
+
+      if (matched.state.state_id !== state?.state_id) setState(matched.state);
+      if (matched.district.district_id !== district?.district_id) setDistrict(matched.district);
+      if (matched.block.block_id !== block?.block_id) setBlock(matched.block);
       setHighlightMWS(response.mws_id);
     } catch (err) {
       console.log(err);
@@ -2787,11 +2825,171 @@ const KYLDashboardPage = () => {
     if (district && block) resetAllStates();
   }, [district, block]);
 
+  const { resolveShareUrl } = useKylDeepLinkSync({
+    statesData,
+    state,
+    setState,
+    district,
+    setDistrict,
+    block,
+    setBlock,
+    lulcYear,
+    setLulcYear,
+    showMWS,
+    setShowMWS,
+    showVillages,
+    setShowVillages,
+    showWB,
+    showFarmBoundaries,
+    showPlans,
+    showStewards,
+    showConnectivity,
+    currentLayer,
+    handleLayerSelection,
+    manualSelectedMWS,
+    setManualSelectedMWS,
+    updateSelectedMWSStyle,
+    setSelectedMWSProfile,
+    setHighlightMWS,
+    setSelectedWaterbodyProfile,
+    mapRef,
+    mwsLayerRef,
+    boundaryLayerRef,
+    waterbodiesLayerRef,
+    boundaryLoadedVersion,
+    villageJson,
+    mapHits,
+    setMapHits,
+    activeTab,
+    setActiveTab,
+    panelView,
+    setPanelView,
+    overlayActionsRef,
+    setSearchLatLong,
+  });
+
+  const animateMapToLonLat = (lon, lat, zoom = 14) => {
+    const view = mapRef.current?.getView?.();
+    if (!view || !Number.isFinite(lat) || !Number.isFinite(lon)) return;
+    view.animate({
+      center: fromLonLat([lon, lat]),
+      zoom: Math.max(view.getZoom() || 10, zoom),
+      duration: 600,
+    });
+  };
+
+  const omniboxEntityData = useMemo(() => {
+    const mwsFeatures = mwsLayerRef.current?.getSource?.()?.getFeatures?.() || null;
+    const boundaryFeatures = boundaryLayerRef.current?.getSource?.()?.getFeatures?.() || null;
+    const waterbodyFeatures = waterbodiesLayerRef.current?.getSource?.()?.getFeatures?.() || null;
+    if (!dataJson && !villageJson && !mwsFeatures && !boundaryFeatures && !waterbodyFeatures) {
+      return null;
+    }
+    return {
+      dataJson,
+      villageJson,
+      mwsFeatures,
+      boundaryFeatures,
+      waterbodyFeatures,
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dataJson, villageJson, boundaryLoadedVersion, showWB, selectedWaterbodyData]);
+
+  const handleOmniboxCodeSelect = (parsed) => {
+    if (!parsed || !Number.isFinite(parsed.latitude) || !Number.isFinite(parsed.longitude)) {
+      return;
+    }
+    animateMapToLonLat(
+      parsed.longitude,
+      parsed.latitude,
+      parsed.zoom || (parsed.isCoarse ? 13 : 15)
+    );
+    if (parsed.scheme !== "place") {
+      setSearchLatLong([parsed.latitude, parsed.longitude]);
+    }
+  };
+
+  const handleOmniboxEntitySelect = (item) => {
+    if (!item) return;
+    const id = item.entityId ?? item.id;
+    const focusFeatureCenter = (layerRef, matchFn) => {
+      try {
+        const feats = layerRef?.current?.getSource?.()?.getFeatures?.() || [];
+        const matched = feats.find((f) => matchFn(f.getProperties?.() || {}, f));
+        const geom = matched?.getGeometry?.();
+        if (geom) {
+          const [lon, lat] = toLonLat(getCenter(geom.getExtent()));
+          animateMapToLonLat(lon, lat, 14);
+          return matched;
+        }
+      } catch {}
+      if (Number.isFinite(item.latitude) && Number.isFinite(item.longitude)) {
+        animateMapToLonLat(item.longitude, item.latitude, 14);
+      }
+      return null;
+    };
+
+    if (item.entityType === "mws" && id != null) {
+      setManualSelectedMWS([id]);
+      updateSelectedMWSStyle([id]);
+      setHighlightMWS(id);
+      const feat = focusFeatureCenter(mwsLayerRef, (p) => String(p.uid) === String(id));
+      setSelectedMWSProfile(feat?.getProperties?.() || item.properties || { uid: id });
+      setMapHits((prev) => ({
+        ...prev,
+        mws: { uid: id, properties: feat?.getProperties?.() || item.properties || { uid: id } },
+        clickId: prev.clickId + 1,
+      }));
+      setActiveTab("mws");
+      return;
+    }
+
+    if (item.entityType === "village" && id != null) {
+      const feat = focusFeatureCenter(
+        boundaryLayerRef,
+        (p) => String(p.vill_ID ?? p.village_id ?? p.id) === String(id)
+      );
+      setMapHits((prev) => ({
+        ...prev,
+        village: {
+          id,
+          properties: feat?.getProperties?.() || item.properties || { vill_name: item.label },
+        },
+        clickId: prev.clickId + 1,
+      }));
+      setActiveTab("village");
+      return;
+    }
+
+    if (item.entityType === "waterbody" && id != null) {
+      setShowWB(true);
+      const feat = focusFeatureCenter(
+        waterbodiesLayerRef,
+        (p) => String(p.UID ?? p.wb_id ?? p.id) === String(id)
+      );
+      setMapHits((prev) => ({
+        ...prev,
+        waterbody: {
+          id,
+          properties: feat?.getProperties?.() || item.properties || { UID: id },
+        },
+        clickId: prev.clickId + 1,
+      }));
+      setActiveTab("waterbody");
+    }
+  };
+
+  const handleOmniboxFilterSelect = (item) => {
+    if (item?.item) {
+      handleLayerSelection?.(item.item);
+    }
+  };
+
 
   return (
     <div className="h-screen bg-white flex flex-col overflow-hidden">
       <div className="ui-scaled shrink-0 bg-white border-b border-gray-100">
-        <LandingNavbar />
+        <LandingNavbar resolveShareUrl={resolveShareUrl} />
       </div>
       <div className="flex flex-1 min-h-0 p-4 gap-4">
         {/* Left Sidebar */}
@@ -2851,6 +3049,12 @@ const KYLDashboardPage = () => {
             mapRef={mapRef}
             currentLayer={currentLayer}
             setSearchLatLong={setSearchLatLong}
+            entityData={omniboxEntityData}
+            filters={ALL_FILTERS}
+            referenceCenter={mapCenterRef}
+            onCodeSelect={handleOmniboxCodeSelect}
+            onEntitySelect={handleOmniboxEntitySelect}
+            onFilterSelect={handleOmniboxFilterSelect}
             showConnectivity={showConnectivity}
             showPlans={showPlans}
             setShowPlans={setShowPlans}
@@ -2923,6 +3127,7 @@ const KYLDashboardPage = () => {
           handleRemoveMWS={handleRemoveMWS}
           showFarmBoundaries={showFarmBoundaries}
           setShowFarmBoundaries={setShowFarmBoundaries}
+          overlayActionsRef={overlayActionsRef}
 
         />
       </div>

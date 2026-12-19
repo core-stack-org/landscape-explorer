@@ -262,17 +262,15 @@ explicit eviction policy.
 
 ## Validate proportionally
 
-Always run:
+Always run (see also root `AGENTS.md` for GeoLibre upstream sync rules):
 
 ```bash
 git diff --check
-CI=true npm test -- --watchAll=false --runInBand \
-  src/App.test.jsx \
-  src/config/geolibre.config.test.js \
-  src/components/geolibre/geolibreProject.test.js \
-  src/components/geolibre/GeoLibreFrame.test.jsx \
-  src/components/geolibre/GeoLibreLegend.test.jsx
-npm run build
+node scripts/geolibre-build-guard.mjs
+npm run geolibre:check
+npx eslint --max-warnings=0 src/config/geolibre.config.js src/config/geolibre.config.test.js src/components/geolibre/
+npm run test:geolibre
+CI=false npm run build
 ```
 
 Then use `npm start` and a real query-string scope. Exercise only relevant

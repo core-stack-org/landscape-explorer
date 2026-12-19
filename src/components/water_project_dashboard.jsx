@@ -7,6 +7,7 @@ import { yearAtomFamily } from "../store/locationStore";
 import NDVIChart from "./NDVIChart.jsx";
 import WaterAvailabilityChart from "./WaterAvailabilityChart";
 import { useLocation, useNavigate } from "react-router-dom";
+import { parseRwbDeepLink } from "../deepLinks";
 import DroughtChart from "./droughtchart.jsx";
 import TableView from "./tableView.jsx";
 import { WATER_DASHBOARD_CONFIG } from "../config/dashboard_configs/waterDashboard.config.js";
@@ -50,20 +51,21 @@ const WaterProjectDashboard = () => {
   const location = useLocation();
   const navigate = useNavigate();
   let tempGeoData =  useRecoilValue(waterGeoDataAtom);
-    // Extract URL parameters 
+    // Extract URL parameters (accepts both canonical `block` and `tehsil` alias)
+    const parsedLink = parseRwbDeepLink(location.search);
     const params = new URLSearchParams(location.search);
 
-    const projectIdParam = params.get("projectId");
-    const projectNameParam = params.get("project_name");
-    const typeParam = params.get("type");
+    const projectIdParam = parsedLink.projectId || null;
+    const projectNameParam = parsedLink.projectName || null;
+    const typeParam = parsedLink.type || params.get("type");
 
     const mode = typeParam === "project" ? "project" : "tehsil";
   
-    const stateParam = params.get("state");
-    const districtParam = params.get("district");
-    const blockParam = params.get("block");
+    const stateParam = parsedLink.scope.state || null;
+    const districtParam = parsedLink.scope.district || null;
+    const blockParam = parsedLink.scope.tehsil || null;
   
-    const waterbodyParam = params.get("waterbody");
+    const waterbodyParam = parsedLink.waterbodyId || null;
     const isTehsilMode = typeParam === "tehsil";
     const geoData = isTehsilMode ? selectedWaterbodyForTehsil : tempGeoData
     const mwsGeoData = useRecoilValue(waterMwsDataAtom);
@@ -74,7 +76,7 @@ const WaterProjectDashboard = () => {
     const [tehsilPageLoading, setTehsilPageLoading] = useState(typeParam === "tehsil");
 
     const [view, setView] = useState(
-      isTehsilMode ? "map" : typeParam === "tehsil" ? "map" : "table"
+      parsedLink.view || (isTehsilMode ? "map" : "table")
     );
 
   useGlobalWaterData({

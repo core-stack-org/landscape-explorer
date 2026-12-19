@@ -1,0 +1,61 @@
+name: GeoLibre Integration CI
+
+on:
+  push:
+    branches:
+      - main
+      - development
+      - Staging
+      - Hotfixes
+  pull_request:
+    branches:
+      - main
+      - development
+      - Staging
+      - Hotfixes
+
+permissions:
+  contents: read
+
+concurrency:
+  group: geolibre-ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  verify-geolibre:
+    name: Verify GeoLibre Rolling Integration & Contract
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Enforce rolling GeoLibre viewer policy (no frozen Docker pin)
+        run: node scripts/geolibre-build-guard.mjs
+
+      - name: Lint GeoLibre, appearance, and basemap files (zero warnings)
+        run: npx eslint --max-warnings=0 src/config/basemaps.config.js src/config/geolibre.config.js src/config/geolibre.config.test.js src/theme/ src/components/PlatformViewControls.jsx src/components/geolibre/
+
+      - name: Check GeoLibre upstream alignment and publish status summary
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node scripts/geolibre-sync.mjs --check --summary-file "$GITHUB_STEP_SUMMARY"
+
+      - name: Run GeoLibre bridge, config, and @geolibre/core schema contract tests
+        run: npm run test:geolibre
+
+      - name: Verify Landscape Explorer production build
+        # Keep CI=false so unrelated pre-existing ESLint warnings in legacy KYL
+        # pages do not fail the CRA build; GeoLibre files are already linted with
+        # --max-warnings=0 above.
+        env:
+          CI: "false"
+        run: npm run build

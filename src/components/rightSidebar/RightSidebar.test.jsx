@@ -70,3 +70,18 @@ it('falls back to the raw hit when the parent passes no uid', () => {
   renderSidebar({ ...bundle, uid: undefined });
   expect(screen.getByText('Micro-watershed x')).toBeTruthy();
 });
+
+it('renders compact and full LocationCodeBadge when entity coordinates are provided', () => {
+  renderSidebar({
+    ...bundle,
+    locationCode: {
+      latitude: 24.92,
+      longitude: 86.22,
+      entityType: 'mws',
+      entityId: 'y',
+      entityName: 'Micro-watershed y',
+    },
+  });
+  expect(screen.getByTestId('location-code-badge-compact')).toBeTruthy();
+  expect(screen.getByTestId('location-code-badge')).toBeTruthy();
+});

@@ -1,12 +1,15 @@
 import { useEffect, useState } from 'react';
 import { ExternalLink } from 'lucide-react';
 import { ExpandIcon } from '../../farmDetails/icons';
+import LocationCodeBadge from '../../LocationCodeBadge';
+import SearchableList from '../SearchableList';
+import { SEARCH_THRESHOLD } from '../searchUtils';
 import WaterbodySeasonModal from './WaterbodySeasonModal';
 import AnalyzePanel from '../analyze/AnalyzePanel';
 import { ViewPills } from '../analyze/analyzeUi';
 import {
   colorBorder, colorBorderSoft, colorSurface, colorInk, colorMuted, colorPrimaryHover,
-  colorSeasonKharif, colorSeasonRabi, colorSeasonZaid,
+  colorPrimaryLight, colorSeasonKharif, colorSeasonRabi, colorSeasonZaid,
 } from '../sidebarTokens';
 
 // Field names come straight off the live waterbody vector-tile feature,
@@ -163,7 +166,7 @@ export function LegendChip({ color, label }) {
   );
 }
 
-export default function WaterbodyTab({ waterbody, view = 'overview', onSelectView, analyzeScope }) {
+export default function WaterbodyTab({ waterbody, view = 'overview', onSelectView, analyzeScope, locationCode = null }) {
   const [seasonModalOpen, setSeasonModalOpen] = useState(false);
   const p = waterbody?.properties ?? {};
   const uid = p.UID ?? waterbody?.id;
@@ -249,10 +252,38 @@ export default function WaterbodyTab({ waterbody, view = 'overview', onSelectVie
           {streamOrder && <Row label="Stream order" value={streamOrder} />}
           {catchment && <Row label="Catchment area" value={catchment} />}
           {basinLabel && <Row label="Basin" value={basinLabel} />}
-          {villages.length > 0 && (
+          {villages.length > 0 && villages.length <= SEARCH_THRESHOLD && (
             <Row label={villages.length === 1 ? 'Village' : 'Villages'} value={villages.join(', ')} />
           )}
         </div>
+
+        {villages.length > SEARCH_THRESHOLD && (
+          <div className="pt-2" style={{ borderTop: `1px solid ${colorBorderSoft}` }}>
+            <div className="text-[11px] font-semibold uppercase tracking-wide mb-1.5" style={{ color: colorMuted }}>
+              Villages · {villages.length}
+            </div>
+            <SearchableList
+              items={villages}
+              total={villages.length}
+              getLabel={(v) => v}
+              itemKey={(v) => v}
+              maxHeight={180}
+              searchPlaceholder={`Find among ${villages.length} villages`}
+              renderRow={(v, segments) => (
+                <div className="py-1 text-[12px]" style={{ color: colorInk }}>
+                  {segments.map((s, i) => (
+                    <span
+                      key={i}
+                      style={s.match ? { background: colorPrimaryLight, fontWeight: 700 } : undefined}
+                    >
+                      {s.text}
+                    </span>
+                  ))}
+                </div>
+              )}
+            />
+          </div>
+        )}
 
         {dashboardUrl && (
           <button
@@ -309,10 +340,38 @@ export default function WaterbodyTab({ waterbody, view = 'overview', onSelectVie
         zeroZaidYears={zeroZaidYears}
       />
 
-      {mwsUids.length > 0 && (
+      {locationCode && <LocationCodeBadge {...locationCode} />}
+
+      {mwsUids.length > 0 && mwsUids.length <= SEARCH_THRESHOLD && (
         <p className="text-[11px] px-1" style={{ color: colorMuted }}>
           In micro-watershed{mwsUids.length === 1 ? '' : 's'} {mwsUids.join(', ')}.
         </p>
+      )}
+
+      {mwsUids.length > SEARCH_THRESHOLD && (
+        <section className="rounded-xl p-3.5" style={{ background: colorSurface, border: `1px solid ${colorBorder}` }}>
+          <SectionHeading>Micro-watersheds · {mwsUids.length}</SectionHeading>
+          <SearchableList
+            items={mwsUids}
+            total={mwsUids.length}
+            getLabel={(id) => String(id)}
+            itemKey={(id) => String(id)}
+            maxHeight={160}
+            searchPlaceholder={`Find among ${mwsUids.length} micro-watersheds`}
+            renderRow={(id, segments) => (
+              <div className="py-1 text-[12px] font-medium" style={{ color: colorInk }}>
+                {segments.map((s, i) => (
+                  <span
+                    key={i}
+                    style={s.match ? { background: colorPrimaryLight, fontWeight: 700 } : undefined}
+                  >
+                    {s.text}
+                  </span>
+                ))}
+              </div>
+            )}
+          />
+        </section>
       )}
     </div>
   );

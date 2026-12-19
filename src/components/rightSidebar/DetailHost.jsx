@@ -13,14 +13,26 @@ const MISSING_COPY = {
 
 // Renders the header, tab strip and the active tab body. Bodies are passed in
 // as render functions keyed by tab type, so this shell stays identical across tabs.
-export default function DetailHost({ hits, activeTab, onSelectTab, onBack, layersOn, onEnableLayer, renderBody, placeName, mwsId, cards }) {
+export default function DetailHost({
+  hits,
+  activeTab,
+  onSelectTab,
+  onBack,
+  layersOn,
+  onEnableLayer,
+  renderBody,
+  placeName,
+  mwsId,
+  locationCode = null,
+  cards,
+}) {
   const tabs = deriveTabs(hits);
   const active = nextActiveTab(activeTab, tabs);
   const missing = missingLayerTypes(tabs, layersOn);
 
   return (
     <div className="flex flex-col rounded-xl overflow-hidden" style={{ background: colorPageBg, border: `1px solid ${colorBorder}` }}>
-      <DetailHeader placeName={placeName} mwsId={mwsId} onBack={onBack} />
+      <DetailHeader placeName={placeName} mwsId={mwsId} onBack={onBack} locationCode={locationCode} />
 
       {shouldShowTabStrip(tabs) && (
         <TabStrip tabs={tabs} active={active} onSelect={onSelectTab} />

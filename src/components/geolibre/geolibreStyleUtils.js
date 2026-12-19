@@ -3,9 +3,19 @@ import { createGraduatedClassBreaks, interpolateRampColors } from "@geolibre/cor
 export const MISSING_DATA_COLOR = "#3b3b3b";
 export const VILLAGE_OUTLINE_COLOR = "#000000";
 export const MWS_OUTLINE_COLOR = "#05081c";
+export const DARK_SURFACE_VILLAGE_OUTLINE_COLOR = "#e2e8f0";
+export const DARK_SURFACE_MWS_OUTLINE_COLOR = "#93c5fd";
 const VILLAGE_LAYERS = new Set(["administrative_boundaries", "demographics", "facilities", "antyodaya", "livestock"]);
 const MWS_LAYERS = new Set(["hydrological_boundaries", "mws_layers", "mws_layers_fortnight", "terrain_vector", "cropping_intensity", "drought"]);
-export const boundaryColorForLayer = id => VILLAGE_LAYERS.has(id) ? VILLAGE_OUTLINE_COLOR : MWS_LAYERS.has(id) ? MWS_OUTLINE_COLOR : null;
+export const boundaryColorForLayer = (id, { darkSurface = false } = {}) => {
+  if (VILLAGE_LAYERS.has(id)) {
+    return darkSurface ? DARK_SURFACE_VILLAGE_OUTLINE_COLOR : VILLAGE_OUTLINE_COLOR;
+  }
+  if (MWS_LAYERS.has(id)) {
+    return darkSurface ? DARK_SURFACE_MWS_OUTLINE_COLOR : MWS_OUTLINE_COLOR;
+  }
+  return null;
+};
 export const DATA_AVAILABILITY_STATUS = Object.freeze({ facilities: "computed", antyodaya: "matched", livestock: "matched" });
 const LAYER_AVAILABILITY_FIELDS = Object.freeze({
   facilities: "facilities_status",
@@ -103,11 +113,11 @@ export const naturalBreaksStyle = (field, palette, data, overrides = {}, unit = 
 // Native graduated symbology coerces null to zero. Simplestyle overrides only
 // missing features, leaving the real property, ramp and classes editable.
 // The saved originals allow the overrides to be removed when the field changes.
-export const applyMissingDataStyle = (layer) => {
+export const applyMissingDataStyle = (layer, options = {}) => {
   if (layer.type !== "geojson" || !layer.geojson) return layer;
   const style = layer.style || {};
   const catalogId = layer.id?.replace(/^corestack-/, "");
-  const outline = boundaryColorForLayer(catalogId);
+  const outline = boundaryColorForLayer(catalogId, options);
   const property = style.vectorStyleProperty;
   const expressionFields = style.vectorStyleMode === "expression" && property ? property.split("; ") : [];
   const thematic = (["graduated", "categorized"].includes(style.vectorStyleMode) || expressionFields.length || property === "WorkCatego") && property;
