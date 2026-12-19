@@ -2848,6 +2848,14 @@ const KYLMapContainer = ({
   mapRef,
   currentLayer,
   setSearchLatLong,
+  entityData = null,
+  filters = null,
+  patterns = null,
+  referenceCenter = null,
+  onCodeSelect = null,
+  onEntitySelect = null,
+  onFilterSelect = null,
+  onPatternSelect = null,
   showConnectivity,
   showPlans,
    selectionMode,
@@ -2911,6 +2919,19 @@ const KYLMapContainer = ({
     statesData={statesData}
     onLocationSelect={onLocationSelect}
     setSearchLatLong={setSearchLatLong}
+    entityData={entityData}
+    filters={filters}
+    patterns={patterns}
+    referenceCenter={referenceCenter}
+    onCodeSelect={onCodeSelect}
+    onEntitySelect={onEntitySelect}
+    onFilterSelect={onFilterSelect}
+    onPatternSelect={onPatternSelect}
+    enableGooglePlaces={
+      process.env.REACT_APP_ENABLE_GOOGLE_PLACES === "true" &&
+      process.env.REACT_APP_LOCAL_ONLY !== "true" &&
+      Boolean(String(process.env.REACT_APP_GOOGLE_KEY || "").trim())
+    }
   />
 
 

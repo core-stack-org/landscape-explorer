@@ -105,6 +105,8 @@ const GeoLibreFrame = ({
   onProjectState,
   onWorkspaceReady,
   hoverEnabled = false,
+  viewReaderRef = null,
+  commandRef = null,
 }) => {
   const frameRef = useRef(null);
   const bridgeRef = useRef(null);
@@ -194,6 +196,24 @@ const GeoLibreFrame = ({
       onReady: timing => callbacksRef.current.onWorkspaceReady?.(timing),
     });
     bridgeRef.current = bridge;
+    if (viewReaderRef) {
+      viewReaderRef.current = () =>
+        bridgeRef.current
+          ? bridgeRef.current.queryView()
+          : Promise.resolve(liveProjectRef.current?.mapView ?? null);
+    }
+    if (commandRef) {
+      commandRef.current = {
+        focusLocation: (opts) =>
+          bridgeRef.current ? bridgeRef.current.focusLocation(opts) : Promise.resolve(false),
+        setVisibility: (layerId, visible) =>
+          bridgeRef.current ? bridgeRef.current.setLayerVisibility(layerId, visible) : false,
+        queryView: () =>
+          bridgeRef.current
+            ? bridgeRef.current.queryView()
+            : Promise.resolve(liveProjectRef.current?.mapView ?? null),
+      };
+    }
     const handleMessage = event => {
       if (event.origin !== viewer.origin || event.source !== frame?.contentWindow || !event.data || typeof event.data !== "object") return;
       bridge.receive(event.data);
@@ -201,11 +221,13 @@ const GeoLibreFrame = ({
     window.addEventListener("message", handleMessage);
     return () => {
       window.removeEventListener("message", handleMessage);
+      if (viewReaderRef) viewReaderRef.current = null;
+      if (commandRef) commandRef.current = null;
       bridge.dispose();
       bridgeRef.current = null;
       sentSignatureRef.current = "";
     };
-  }, [addTechnicalLog, viewer.origin, viewer.url]);
+  }, [addTechnicalLog, commandRef, viewReaderRef, viewer.origin, viewer.url]);
 
   useEffect(() => {
     const previousHoverEnabled = previousHoverEnabledRef.current;

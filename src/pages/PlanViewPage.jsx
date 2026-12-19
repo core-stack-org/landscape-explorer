@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { parsePlanViewDeepLink, useDeepLinkWriter } from "../deepLinks";
 import LandingNavbar from "../components/landing_navbar.jsx";
 import MapSection from "../components/planMapSection.jsx";
 import getVectorLayers from "../actions/getVectorLayers";
@@ -521,6 +522,8 @@ const PlanViewPage = () => {
   const { state } = useLocation();
   const navigate  = useNavigate();
   const [searchParams] = useSearchParams();
+  const { patchParams } = useDeepLinkWriter();
+  const initialDeepLink = parsePlanViewDeepLink(searchParams);
 
   // const [plan,            setPlan]            = useState(state?.plan ?? null);
   // const [deepLinkLoading, setDeepLinkLoading] = useState(!state?.plan && !!searchParams.get("id"));
@@ -528,16 +531,26 @@ const PlanViewPage = () => {
   const [email, setEmail] = useState(""); 
   const [sending, setSending] = useState(false);
   const [emailError, setEmailError] = useState("");
-  const [language, setLanguage] = useState("en");
+  const [language, setLanguage] = useState(initialDeepLink.lang || "en");
 
    const storedState = JSON.parse(
       sessionStorage.getItem("planNavigationData") || "null"
     );
-  const navigationState = state || storedState;
+  const urlPlanId = initialDeepLink.planId;
+  const matchingStoredState =
+    storedState &&
+    (!urlPlanId || String(storedState?.plan?.id) === String(urlPlanId))
+      ? storedState
+      : null;
+  const matchingRouteState =
+    state && (!urlPlanId || String(state?.plan?.id) === String(urlPlanId))
+      ? state
+      : null;
+  const navigationState = matchingRouteState || matchingStoredState;
   const [plan, setPlan] = useState(navigationState?.plan ?? null);
 
   const [deepLinkLoading, setDeepLinkLoading] = useState(
-    !navigationState?.plan && !!searchParams.get("id")
+    !navigationState?.plan && !!urlPlanId
   );
 
   const languageOptions = [
@@ -547,9 +560,8 @@ const PlanViewPage = () => {
  
   // ── DEEP LINK FETCH ─────────────────────────────────────
   useEffect(() => {
-    // if (state?.plan || !searchParams.get("id")) return;
-     if (navigationState?.plan || !searchParams.get("id")) return;
-    const planId = searchParams.get("id");
+    if (navigationState?.plan || !urlPlanId) return;
+    const planId = urlPlanId;
 
     const load = async () => {
       setDeepLinkLoading(true);
@@ -571,10 +583,10 @@ const PlanViewPage = () => {
           organization_name: team?.organization,
           project_name:      team?.project,
           facilitator_name:  team?.facilitator,
-          is_completed:      searchParams.get("completed")    === "true",
-          is_dpr_reviewed:   searchParams.get("dpr_reviewed") === "true",
-          is_dpr_generated:  searchParams.get("dpr_generated") === "true",
-          is_dpr_approved:   searchParams.get("dpr_approved") === "true",
+          is_completed:      initialDeepLink.completed,
+          is_dpr_reviewed:   initialDeepLink.dprReviewed,
+          is_dpr_generated:  initialDeepLink.dprGenerated,
+          is_dpr_approved:   initialDeepLink.dprApproved,
         });
       } catch (err) {
         console.error("Deep link plan fetch failed:", err);
@@ -585,7 +597,7 @@ const PlanViewPage = () => {
     load();
   }, []);
 
-  const [activeTab,        setActiveTab]        = useState("settlement");
+  const [activeTab,        setActiveTab]        = useState(initialDeepLink.tab || "settlement");
   const [summary,          setSummary]          = useState(null);
   const [teamDetails,      setTeamDetails]      = useState(null);
   const [villageBrief,     setVillageBrief]     = useState(null);
@@ -612,7 +624,20 @@ const PlanViewPage = () => {
   const [maintenanceSWBRS, setMaintenanceSWBRS] = useState([]);
   const [nrmLoading,       setNrmLoading]       = useState(false);
   const [selectedNrmWork,  setSelectedNrmWork]  = useState(null);
-  const [worksSubTab,      setWorksSubTab]      = useState("nrm");
+  const [worksSubTab,      setWorksSubTab]      = useState(initialDeepLink.subtab || "nrm");
+
+  useEffect(() => {
+    const effectivePlanId = plan?.id ? String(plan.id) : urlPlanId;
+    patchParams(
+      {
+        ...(effectivePlanId ? { id: effectivePlanId } : {}),
+        tab: activeTab !== "settlement" ? activeTab : "",
+        subtab: activeTab === "works" && worksSubTab !== "nrm" ? worksSubTab : "",
+        lang: language !== "en" ? language : "",
+      },
+      { replace: true, removeKeys: ["planId"] }
+    );
+  }, [activeTab, language, patchParams, plan?.id, urlPlanId, worksSubTab]);
 
   const [livelihood,         setLivelihood]         = useState([]);
   const [livelihoodLoading,  setLivelihoodLoading]  = useState(false);

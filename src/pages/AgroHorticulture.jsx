@@ -1,17 +1,20 @@
-import React ,{useEffect, useState}from "react";
-import { useNavigate,useLocation } from "react-router";
+import React, { useEffect, useRef, useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import LandingNavbar from "../components/landing_navbar";
 import SelectButton from "../components/buttons/select_button";
 import Plantation from "../assets/plantation.png";
 import Footer from "../components/footer";
 import PlantationProjectDashboard from "../components/plantation_project_dashboard";
+import { parseAgroHorticultureDeepLink } from "../deepLinks";
 
-const AgroHorticulture =()=>{
-    const [organizationOptions,setOrganizationOptions] = useState([]);
+const AgroHorticulture = () => {
+    const [organizationOptions, setOrganizationOptions] = useState([]);
     const [organization, setOrganization] = useState(null);
     const [projectOptions, setProjectOptions] = useState([]);
     const [project, setProject] = useState(null);
     const [showPlantationSites, setShowPlantationSites] = useState(false);
+    const [tokenReady, setTokenReady] = useState(false);
+    const hydratedFromUrlRef = useRef(false);
     const navigate = useNavigate();
     const location = useLocation();
 
@@ -19,7 +22,9 @@ const AgroHorticulture =()=>{
         const loadOrganization = async()=>{
         try{
             const orgData = await fetch (`${process.env.REACT_APP_API_URL}/auth/register/available_organizations/?app_type=plantation`);
+            if (!orgData.ok) return;
                 const orgResult = await orgData.json();
+                if (!Array.isArray(orgResult)) return;
                 const options = orgResult.filter(org=>org.name && org.id).map((org=>({
                     label: org.name,
                     value: org.id,
@@ -34,9 +39,9 @@ const AgroHorticulture =()=>{
     }
     ,[]);
 
-    useEffect(()=>{
-        fetchToken();
-    },[]);
+    useEffect(() => {
+        fetchToken().finally(() => setTokenReady(true));
+    }, []);
 
     const fetchToken = async () =>{
         try{
@@ -59,58 +64,101 @@ const AgroHorticulture =()=>{
         }
     };
 
-    useEffect(()=>{
-        if(!organization?.value){
+    useEffect(() => {
+        if (!organization?.value) {
             setProject(null);
             setProjectOptions([]);
-        };
-        setProject(null);
-        loadProjects(organization?.value);
-    },[organization]);
+            return;
+        }
+        loadProjects(organization.value);
+    }, [organization]);
 
-    const handleNavigate =()=>{
-        if(!organization && !project) return;
-        const params  = new URLSearchParams(location.search);
-        params.set("projectId",project.value)
-        navigate(
-            {
-                pathname:location.pathname,
-                search:params.toString(),
-            }
-        );
+    const handleNavigate = () => {
+        if (!organization || !project) return;
+        const params = new URLSearchParams(location.search);
+        params.set("orgId", organization.value);
+        params.set("projectId", project.value);
+        navigate({
+            pathname: location.pathname,
+            search: params.toString(),
+        });
         setShowPlantationSites(true);
     };
 
-    const loadProjects = async(orgId)=>{
-        let token = sessionStorage.getItem("accessToken")
-            try{
-                const projects = await fetch (`${process.env.REACT_APP_API_URL}/projects`,
-                    {
-                    headers:{
-                        Authorization:`Bearer ${token}`,
-                        "Content-Type": "application/json",
-                    }
-                }
-                );
-                const projectResult = await projects.json();
-                const options = projectResult.filter((p)=>p.organization==orgId).map((p)=>({
-                    label:p.name,
-                    value:p.id
+    const loadProjects = async (orgId) => {
+        const token = sessionStorage.getItem("accessToken");
+        try {
+            const projects = await fetch(`${process.env.REACT_APP_API_URL}/projects`, {
+                headers: {
+                    Authorization: `Bearer ${token}`,
+                    "Content-Type": "application/json",
+                },
+            });
+            if (!projects.ok) return [];
+            const projectResult = await projects.json();
+            if (!Array.isArray(projectResult)) return [];
+            const options = projectResult
+                .filter((p) => String(p.organization) === String(orgId))
+                .map((p) => ({
+                    label: p.name,
+                    value: p.id,
                 }));
-                setProjectOptions(options);
-            }
-            catch(error){
-                console.warn("Error while loading projects",error);
-            }
+            setProjectOptions(options);
+            return options;
+        } catch (error) {
+            console.warn("Error while loading projects", error);
+            return [];
+        }
     };
 
+    // Hydrate organization & project from deep link (`?orgId=...&projectId=...` or `?projectId=...`)
     useEffect(() => {
-        const params = new URLSearchParams(location.search);
-        if (!params.get("projectId")) {
-          setShowPlantationSites(false);
-          setProject(null);
+        const parsed = parseAgroHorticultureDeepLink(location.search);
+        if (!parsed.projectId) {
+            hydratedFromUrlRef.current = false;
+            setShowPlantationSites(false);
+            setProject(null);
+            return;
         }
-      }, [location.search]);
+        if (hydratedFromUrlRef.current || !tokenReady || organizationOptions.length === 0) {
+            return;
+        }
+
+        const hydrateFromUrl = async () => {
+            const token = sessionStorage.getItem("accessToken");
+            try {
+                const res = await fetch(`${process.env.REACT_APP_API_URL}/projects`, {
+                    headers: {
+                        Authorization: `Bearer ${token}`,
+                        "Content-Type": "application/json",
+                    },
+                });
+                const allProjects = await res.json();
+                const matchedProject = Array.isArray(allProjects)
+                    ? allProjects.find(
+                          (p) =>
+                              String(p.id) === String(parsed.projectId) &&
+                              (!parsed.orgId || String(p.organization) === String(parsed.orgId))
+                      )
+                    : null;
+                if (!matchedProject) return;
+
+                const matchedOrg = organizationOptions.find(
+                    (o) => String(o.value) === String(matchedProject.organization)
+                );
+                if (!matchedOrg) return;
+
+                hydratedFromUrlRef.current = true;
+                setOrganization(matchedOrg);
+                setProject({ label: matchedProject.name, value: matchedProject.id });
+                setShowPlantationSites(true);
+            } catch (error) {
+                console.warn("Deep link project hydration failed", error);
+            }
+        };
+
+        hydrateFromUrl();
+    }, [location.search, organizationOptions, tokenReady]);
       
 
         return (
@@ -148,7 +196,10 @@ const AgroHorticulture =()=>{
                                 stateData={organizationOptions}
                                 currVal={organization}
                                 setState={setOrganization}
-                                handleItemSelect={(setState, e) => setState(e)}
+                                handleItemSelect={(setState, e) => {
+                                    setState(e);
+                                    setProject(null);
+                                }}
                                 />
                             </div>
                         <div>

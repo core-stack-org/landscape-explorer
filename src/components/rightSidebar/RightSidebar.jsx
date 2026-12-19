@@ -36,8 +36,60 @@ export default function RightSidebar({
   const mwsUid = mws?.uid ?? hits.mws?.uid;
   const placeName = mwsUid ? `Micro-watershed ${mwsUid}` : 'Selected location';
 
+  const mwsLocationCode =
+    mws?.locationCode ||
+    (hits.mws?.geometry || (hits.mws?.latitude != null && hits.mws?.longitude != null)
+      ? {
+          geometry: hits.mws.geometry,
+          latitude: hits.mws.latitude,
+          longitude: hits.mws.longitude,
+          entityType: 'mws',
+          entityId: mwsUid,
+          entityName: placeName,
+        }
+      : null);
+
+  const waterbodyLocationCode =
+    waterbodyPanel?.locationCode ||
+    (hits.waterbody?.geometry || (hits.waterbody?.latitude != null && hits.waterbody?.longitude != null)
+      ? {
+          geometry: hits.waterbody.geometry,
+          latitude: hits.waterbody.latitude,
+          longitude: hits.waterbody.longitude,
+          entityType: 'waterbody',
+          entityId: hits.waterbody.id,
+        }
+      : null);
+
+  const headerLocationCode =
+    (activeTab === 'village' && village?.locationCode) ||
+    (activeTab === 'waterbody' && waterbodyLocationCode) ||
+    mwsLocationCode ||
+    waterbodyLocationCode ||
+    null;
+
   const renderBody = (type) => {
-    if (type === 'mws' && hits.mws) return <MwsTab {...mws} uid={mwsUid} />;
+    if (type === 'mws' && hits.mws) {
+      return (
+        <MwsTab
+          {...mws}
+          uid={mwsUid}
+          locationCode={
+            mws?.locationCode ||
+            (hits.mws?.geometry || hits.mws?.latitude != null
+              ? {
+                  geometry: hits.mws.geometry,
+                  latitude: hits.mws.latitude,
+                  longitude: hits.mws.longitude,
+                  entityType: 'mws',
+                  entityId: mwsUid,
+                  entityName: placeName,
+                }
+              : null)
+          }
+        />
+      );
+    }
     if (type === 'village') {
       if (hits.village) return <VillageTab {...village} />;
       return <VillageListPanel {...villageList} />;
@@ -57,7 +109,14 @@ export default function RightSidebar({
       return (
         <WaterbodyTab
           {...waterbodyPanel}
-          waterbody={{ id: wb.id, properties: wb.properties, dashboardUrl: ctx.waterbodyUrl?.(wb.id) }}
+          waterbody={{
+            id: wb.id,
+            properties: wb.properties,
+            geometry: wb.geometry,
+            latitude: wb.latitude,
+            longitude: wb.longitude,
+            dashboardUrl: ctx.waterbodyUrl?.(wb.id),
+          }}
         />
       );
     }
@@ -83,6 +142,7 @@ export default function RightSidebar({
         renderBody={renderBody}
         placeName={placeName}
         mwsId={mwsUid}
+        locationCode={headerLocationCode}
         cards={cards}
       />
     </div>
