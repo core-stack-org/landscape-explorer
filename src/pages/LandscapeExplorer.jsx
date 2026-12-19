@@ -119,6 +119,8 @@ const LandscapeExplorer = () => {
   const latestViewerProjectRef = useRef(null);
   const initialDeepLinkRef = useRef({ scopeKey: "", parsed: null });
   const initialCodeFocusedRef = useRef("");
+  const pendingFocusRef = useRef(null);
+  const [liveMapView, setLiveMapView] = useState(null);
   const [activeLocationCode, setActiveLocationCode] = useState(null);
   const [resolvedFromSpatial, setResolvedFromSpatial] = useState(null);
 
@@ -358,6 +360,7 @@ const LandscapeExplorer = () => {
     hydrationDirtyRef.current = false;
     workspaceReadyRef.current = false;
     latestViewerProjectRef.current = null;
+    setLiveMapView(null);
     setLegends([]);
     return () => lazyAbortRef.current?.abort();
   }, [scopeKey, retryKey]);
@@ -451,10 +454,78 @@ const LandscapeExplorer = () => {
     [patchParams]
   );
 
+  const updateLiveMapViewIfMoved = useCallback((nextMapView) => {
+    if (!nextMapView || typeof nextMapView !== "object") return;
+    const center = Array.isArray(nextMapView.center) && nextMapView.center.length >= 2
+      ? [Number(nextMapView.center[0]), Number(nextMapView.center[1])]
+      : null;
+    const zoom = Number.isFinite(Number(nextMapView.zoom)) ? Number(nextMapView.zoom) : null;
+    const bbox =
+      Array.isArray(nextMapView.bbox) &&
+      nextMapView.bbox.length === 4 &&
+      nextMapView.bbox.every((v) => Number.isFinite(Number(v)))
+        ? nextMapView.bbox.map(Number)
+        : null;
+    if (!center || !center.every(Number.isFinite)) return;
+    setLiveMapView((prev) => {
+      if (prev) {
+        const sameCenter =
+          Math.abs(prev.center[0] - center[0]) < 0.002 &&
+          Math.abs(prev.center[1] - center[1]) < 0.002;
+        const sameZoom =
+          prev.zoom == null && zoom == null
+            ? true
+            : prev.zoom != null && zoom != null && Math.abs(prev.zoom - zoom) < 0.25;
+        const sameBbox =
+          (!prev.bbox && !bbox) ||
+          (prev.bbox &&
+            bbox &&
+            prev.bbox.every((v, idx) => Math.abs(v - bbox[idx]) < 0.002));
+        if (sameCenter && sameZoom && sameBbox) return prev;
+      }
+      return { center, zoom, bbox };
+    });
+  }, []);
+
   const handleWorkspaceReady = useCallback(() => {
     workspaceReadyRef.current = true;
     if (latestViewerProjectRef.current) {
       syncProjectToUrl(latestViewerProjectRef.current, { debounceMs: 0 });
+      updateLiveMapViewIfMoved(latestViewerProjectRef.current.mapView);
+    }
+    if (typeof viewReaderRef.current === "function") {
+      Promise.resolve(viewReaderRef.current())
+        .then((view) => {
+          if (view) updateLiveMapViewIfMoved(view);
+        })
+        .catch(() => {});
+    }
+    const pending = pendingFocusRef.current;
+    if (pending && pending.scopeKey === scopeKey) {
+      pendingFocusRef.current = null;
+      const target = pending.parsed;
+      const label = target.label || target.displayCode || target.canonicalCode;
+      const targetZoom = target.zoom || (target.isCoarse ? 13 : 15);
+      commandRef.current?.focusLocation?.({
+        lat: target.latitude,
+        lon: target.longitude,
+        zoom: targetZoom,
+        bbox: target.bbox || undefined,
+        geojson: target.geojson || undefined,
+        label,
+      });
+      setActiveLocationCode({
+        latitude: target.latitude,
+        longitude: target.longitude,
+        entityType: target.entityType || "point",
+        entityId: target.entityId || null,
+        entityName: label,
+        state: scope.state,
+        district: scope.district,
+        tehsil: scope.tehsil,
+        code: target.canonicalCode || label,
+      });
+      return;
     }
     const parsedCode = initialDeepLink.parsedCode;
     if (
@@ -484,7 +555,7 @@ const LandscapeExplorer = () => {
         code: parsedCode.canonicalCode || label,
       });
     }
-  }, [initialDeepLink.parsedCode, scope.district, scope.state, scope.tehsil, scopeKey, syncProjectToUrl]);
+  }, [initialDeepLink.parsedCode, scope.district, scope.state, scope.tehsil, scopeKey, syncProjectToUrl, updateLiveMapViewIfMoved]);
 
   const handleSearchLocationSelect = useCallback(
     (loc) => {
@@ -492,23 +563,65 @@ const LandscapeExplorer = () => {
       const nextState = loc.state;
       const nextDistrict = loc.district || null;
       const nextBlock = loc.block || null;
+      const nextScopeKey = [
+        nextState?.label || "",
+        nextDistrict?.label || "",
+        nextBlock?.label || "",
+      ].join("|");
+      const scopeChanging = Boolean(
+        nextState?.label && nextDistrict?.label && nextBlock?.label && nextScopeKey !== scopeKey
+      );
       setSelectedState(nextState);
       setSelectedDistrict(nextDistrict);
       setSelectedTehsil(nextBlock);
-      setActiveLocationCode(null);
+      if (scopeChanging) {
+        setActiveLocationCode(null);
+      }
 
       if (nextState?.label && nextDistrict?.label && nextBlock?.label) {
+        const hasCoords = Number.isFinite(loc.latitude) && Number.isFinite(loc.longitude);
+        const focusCode =
+          loc.locationCodes?.coreStackCode ||
+          loc.locationCodes?.core_stack_code ||
+          loc.locationCodes?.olc ||
+          null;
+        if (scopeChanging && hasCoords) {
+          pendingFocusRef.current = {
+            scopeKey: nextScopeKey,
+            parsed: {
+              latitude: loc.latitude,
+              longitude: loc.longitude,
+              bbox: loc.bbox || null,
+              zoom: loc.bbox ? 14 : 15,
+              canonicalCode: focusCode,
+              displayCode: loc.name || focusCode,
+              label: loc.name || focusCode,
+              entityType: loc.type || "place",
+              entityId: loc.id || null,
+            },
+          };
+        }
         patchParams(
           {
             state: nextState.label,
             district: nextDistrict.label,
             tehsil: nextBlock.label,
+            ...(scopeChanging && hasCoords
+              ? {
+                  ...(focusCode ? { code: focusCode } : {}),
+                  ...formatCameraParams({
+                    lat: loc.latitude,
+                    lng: loc.longitude,
+                    zoom: loc.bbox ? 14 : 15,
+                  }),
+                }
+              : {}),
           },
           { replace: false }
         );
       }
     },
-    [patchParams, setSelectedDistrict, setSelectedState, setSelectedTehsil]
+    [patchParams, scopeKey, setSelectedDistrict, setSelectedState, setSelectedTehsil]
   );
 
   const handleSearchCodeSelect = useCallback(
@@ -518,11 +631,28 @@ const LandscapeExplorer = () => {
       }
       const label = parsed.label || parsed.displayCode || parsed.canonicalCode;
       const targetZoom = parsed.zoom || (parsed.isCoarse ? 13 : 15);
+      if (
+        pendingFocusRef.current &&
+        pendingFocusRef.current.scopeKey !== scopeKey &&
+        parsed.scheme === "place"
+      ) {
+        pendingFocusRef.current = {
+          scopeKey: pendingFocusRef.current.scopeKey,
+          parsed: {
+            ...pendingFocusRef.current.parsed,
+            ...parsed,
+            label,
+            zoom: targetZoom,
+          },
+        };
+        return;
+      }
       commandRef.current?.focusLocation?.({
         lat: parsed.latitude,
         lon: parsed.longitude,
         zoom: targetZoom,
         bbox: parsed.bbox || undefined,
+        geojson: parsed.geojson || undefined,
         label,
       });
       setActiveLocationCode({
@@ -550,7 +680,35 @@ const LandscapeExplorer = () => {
         );
       }
     },
-    [hasLocation, patchParams, scope.district, scope.state, scope.tehsil]
+    [hasLocation, patchParams, scope.district, scope.state, scope.tehsil, scopeKey]
+  );
+
+  const handleSearchEntitySelect = useCallback(
+    (item) => {
+      if (!item) return;
+      const lat = Number(item.latitude ?? item.centroid?.lat);
+      const lon = Number(item.longitude ?? item.centroid?.lon);
+      if (!Number.isFinite(lat) || !Number.isFinite(lon)) return;
+      const code =
+        item.locationCodes?.coreStackCode ||
+        item.locationCodes?.core_stack_code ||
+        item.locationCodes?.olc ||
+        item.label;
+      handleSearchCodeSelect({
+        scheme: item.entityType || "entity",
+        canonicalCode: code,
+        displayCode: item.label || item.name || code,
+        label: item.label || item.name || code,
+        entityType: item.entityType || "entity",
+        entityId: item.entityId ?? null,
+        latitude: lat,
+        longitude: lon,
+        bbox: item.bbox || null,
+        geojson: item.raw?.geometry ? item.raw : undefined,
+        zoom: 14,
+      });
+    },
+    [handleSearchCodeSelect]
   );
 
   const handleSearchLayerSelect = useCallback(
@@ -566,14 +724,55 @@ const LandscapeExplorer = () => {
     []
   );
 
+  const exploreEntityData = useMemo(() => {
+    const layers = project?.layers;
+    if (!Array.isArray(layers) || layers.length === 0) return null;
+    const featuresByLayerIds = (ids) => {
+      for (const id of ids) {
+        const layer = layers.find((l) => l.id === id);
+        if (layer?.geojson?.features?.length) {
+          return layer.geojson.features;
+        }
+      }
+      return [];
+    };
+    const mwsFeatures = featuresByLayerIds([
+      "corestack-mws_layers",
+      "corestack-hydrological_boundaries",
+    ]);
+    const boundaryFeatures = featuresByLayerIds([
+      "corestack-administrative_boundaries",
+      "corestack-demographics",
+    ]);
+    const waterbodyFeatures = featuresByLayerIds([
+      "corestack-remote_sensed_waterbodies",
+      "corestack-waterbodies",
+    ]);
+    if (!mwsFeatures.length && !boundaryFeatures.length && !waterbodyFeatures.length) {
+      return null;
+    }
+    return { mwsFeatures, boundaryFeatures, waterbodyFeatures };
+  }, [project?.layers]);
+
   const referenceCenter = useMemo(() => {
-    const center =
-      latestViewerProjectRef.current?.mapView?.center || project?.mapView?.center;
-    if (Array.isArray(center) && center.length >= 2) {
-      return { lon: center[0], lat: center[1], label: scope.tehsil || scope.district };
+    const activeView = liveMapView || project?.mapView;
+    const center = activeView?.center;
+    if (Array.isArray(center) && center.length >= 2 && center.every(Number.isFinite)) {
+      return {
+        lon: center[0],
+        lat: center[1],
+        zoom: Number.isFinite(Number(activeView?.zoom)) ? Number(activeView.zoom) : null,
+        bbox:
+          Array.isArray(activeView?.bbox) &&
+          activeView.bbox.length === 4 &&
+          activeView.bbox.every(Number.isFinite)
+            ? activeView.bbox
+            : null,
+        label: scope.tehsil || scope.district,
+      };
     }
     return null;
-  }, [project?.mapView?.center, scope.district, scope.tehsil]);
+  }, [liveMapView, project?.mapView, scope.district, scope.tehsil]);
 
   const exploreSearchConfig = useMemo(
     () => ({
@@ -583,14 +782,18 @@ const LandscapeExplorer = () => {
         district: selectedDistrict || scope.district,
         block: selectedTehsil || scope.tehsil,
       },
+      entityData: exploreEntityData,
       layers: GEOLIBRE_LAYERS,
       referenceCenter,
       onLocationSelect: handleSearchLocationSelect,
       onCodeSelect: handleSearchCodeSelect,
+      onEntitySelect: handleSearchEntitySelect,
       onLayerSelect: handleSearchLayerSelect,
     }),
     [
+      exploreEntityData,
       handleSearchCodeSelect,
+      handleSearchEntitySelect,
       handleSearchLayerSelect,
       handleSearchLocationSelect,
       referenceCenter,
@@ -664,6 +867,7 @@ const LandscapeExplorer = () => {
     const viewerScopeKey = scopeKeyOf(viewerProject);
     if (viewerScopeKey !== currentScopeKeyRef.current) return;
     latestViewerProjectRef.current = viewerProject;
+    updateLiveMapViewIfMoved(viewerProject?.mapView);
     if (viewerScopeKey === currentScopeKeyRef.current) {
       setLegends(activeGeoLibreLegends(viewerProject));
     }
@@ -754,7 +958,7 @@ const LandscapeExplorer = () => {
           setError(loadError instanceof Error ? loadError.message : "A layer could not be prepared.");
         }
       });
-  }, [syncProjectToUrl]);
+  }, [syncProjectToUrl, updateLiveMapViewIfMoved]);
 
   const effectiveDisplayBasemapUrl =
     !userSelectedBasemap &&

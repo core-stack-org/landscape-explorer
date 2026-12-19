@@ -2406,13 +2406,29 @@ const KYLDashboardPage = () => {
     if (!map) return undefined;
     const syncCenter = () => {
       try {
-        const center = map.getView()?.getCenter?.();
+        const view = map.getView?.();
+        const center = view?.getCenter?.();
         if (center) {
           const [lon, lat] = toLonLat(center);
+          const zoomVal = view?.getZoom?.();
+          let bbox = null;
+          try {
+            const size = map.getSize?.();
+            const ext = size ? view?.calculateExtent?.(size) : null;
+            if (Array.isArray(ext) && ext.length === 4 && ext.every(Number.isFinite)) {
+              const [west, south] = toLonLat([ext[0], ext[1]]);
+              const [east, north] = toLonLat([ext[2], ext[3]]);
+              if ([west, south, east, north].every(Number.isFinite) && west <= east && south <= north) {
+                bbox = [west, south, east, north];
+              }
+            }
+          } catch {}
           if (Number.isFinite(lat) && Number.isFinite(lon)) {
             setMapCenterRef({
               lat,
               lon,
+              zoom: Number.isFinite(Number(zoomVal)) ? Number(zoomVal) : null,
+              bbox,
               label: block?.label || district?.label || state?.label || null,
             });
           }
