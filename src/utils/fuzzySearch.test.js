@@ -340,4 +340,90 @@ describe("fuzzySearch utilities", () => {
     expect(expandStateAbbreviationsInQuery("Silvassa, DNH")).toBe("Silvassa, dadra and nagar haveli and daman and diu");
     expect(expandStateAbbreviationsInQuery("Kavaratti, LD")).toBe("Kavaratti, lakshadweep");
   });
+
+  it("indexes MWS/village/waterbody OLC, DIGIPIN & CS-* handles and ranks/filters by active map viewport", async () => {
+    const entityIdx = buildTehsilEntitiesIndex({
+      mwsFeatures: [
+        {
+          type: "Feature",
+          properties: { uid: "12_312558", gp_name: "Masalia" },
+          geometry: {
+            type: "Polygon",
+            coordinates: [
+              [
+                [87.24, 24.27],
+                [87.26, 24.27],
+                [87.26, 24.29],
+                [87.24, 24.29],
+                [87.24, 24.27],
+              ],
+            ],
+          },
+        },
+        {
+          type: "Feature",
+          properties: { uid: "12_999001", gp_name: "Far Block" },
+          geometry: {
+            type: "Polygon",
+            coordinates: [
+              [
+                [87.80, 24.80],
+                [87.82, 24.80],
+                [87.82, 24.82],
+                [87.80, 24.82],
+                [87.80, 24.80],
+              ],
+            ],
+          },
+        },
+      ],
+    });
+
+    const mwsEntry = entityIdx.find((e) => e.entityId === "12_312558");
+    expect(mwsEntry.bbox).toEqual([87.24, 24.27, 87.26, 24.29]);
+    expect(mwsEntry.locationCodes.olc).toBeTruthy();
+    expect(mwsEntry.locationCodes.digipinDisplay).toBeTruthy();
+    expect(mwsEntry.locationCodes.coreStackCode).toMatch(/^CS-MWS:12_312558@/);
+
+    // Direct search by generated DIGIPIN or CS-MWS handle finds the loaded MWS offline
+    const byCsCode = searchTehsilEntities(entityIdx, mwsEntry.locationCodes.coreStackCode);
+    expect(byCsCode[0].entityId).toBe("12_312558");
+
+    // Viewport-scoped bare category query ("mws") ranks in-view MWS first and filters in "view" mode
+    const vpRef = {
+      lat: 24.28,
+      lon: 87.25,
+      zoom: 13,
+      bbox: [87.20, 24.24, 87.30, 24.32],
+      searchScope: "view",
+    };
+    const inViewMws = searchTehsilEntities(entityIdx, "mws", { referenceCenter: vpRef });
+    expect(inViewMws.map((r) => r.entityId)).toEqual(["12_312558"]);
+    expect(inViewMws[0].matchMeta.inView).toBe(true);
+
+    // Backend omnibox request serializes quantized view_bbox, zoom, search_scope, and soft_scope=true
+    clearOmniboxSearchCache();
+    const mockFetch = jest.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ status: "success", data: { results: [], nearby: [], pipeline_matches: [] } }),
+    });
+    await searchBackendOmnibox(
+      "schools",
+      {
+        biasLat: 24.28123,
+        biasLon: 87.25123,
+        zoom: 13.4,
+        viewBbox: [87.2011, 24.2411, 87.3011, 24.3211],
+        searchScope: "nearby",
+        softScope: true,
+        state: "Jharkhand",
+      },
+      { apiUrl: "https://api.example.org/api/v1", fetch: mockFetch }
+    );
+    const calledUrl = mockFetch.mock.calls[0][0];
+    expect(calledUrl).toContain("view_bbox=87.201%2C24.241%2C87.301%2C24.321");
+    expect(calledUrl).toContain("zoom=13.5");
+    expect(calledUrl).toContain("search_scope=nearby");
+    expect(calledUrl).toContain("soft_scope=true");
+  });
 });

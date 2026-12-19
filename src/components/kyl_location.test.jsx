@@ -383,4 +383,72 @@ describe("KYLLocationSearchBar & OmniboxSearchBar", () => {
       else delete process.env.REACT_APP_LOCAL_ONLY;
     }
   });
+
+  it("exposes viewport scope pills, quick-explore nearby button, IN VIEW badge, and passes view_bbox + zoom + soft_scope", async () => {
+    jest.useFakeTimers();
+    process.env.REACT_APP_API_URL = "https://api.example.org/api/v1";
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        status: "success",
+        data: {
+          results: [
+            {
+              entity_type: "facility",
+              entity_id: "FAC_1",
+              name: "Primary School Masalia",
+              display_title: "Primary School Masalia (school)",
+              hierarchy: { state: "Jharkhand", district: "Dumka", tehsil: "Masalia" },
+              centroid: { lat: 24.281, lon: 87.251 },
+              location_codes: { olc: "7MP977J2+CC", digipin: "252-J83-9L84" },
+              match_meta: { score: 95, distance_km: 0.4, relative_phrase: "0.4 km NE", in_view: true },
+            },
+          ],
+          nearby: [],
+          pipeline_matches: [],
+        },
+      }),
+    });
+
+    render(
+      <OmniboxSearchBar
+        statesData={STATES_FIXTURE}
+        referenceCenter={{
+          lat: 24.28,
+          lon: 87.25,
+          zoom: 13.5,
+          bbox: [87.2, 24.24, 87.3, 24.32],
+          label: "Masalia",
+        }}
+        enableGooglePlaces={false}
+      />
+    );
+
+    // Clicking the nearby compass button opens scope bar + quick-explore chips without adding role=option items
+    fireEvent.click(screen.getByRole("button", { name: /Explore nearby in map view/i }));
+    expect(screen.getByTestId("omnibox-scope-bar")).toBeTruthy();
+    expect(screen.getByTestId("omnibox-quick-explore")).toBeTruthy();
+
+    // Clicking "Schools" chip searches schools with view_bbox, zoom, and soft_scope=true
+    fireEvent.click(screen.getByRole("button", { name: "Schools" }));
+    await act(async () => {
+      jest.advanceTimersByTime(250);
+      await Promise.resolve();
+    });
+
+    await waitFor(() =>
+      expect(screen.getByRole("option", { name: /Primary School Masalia/i })).toBeTruthy()
+    );
+    expect(screen.getByText("IN VIEW")).toBeTruthy();
+    expect(global.fetch.mock.calls[0][0]).toContain("view_bbox=87.200%2C24.240%2C87.300%2C24.320");
+    expect(global.fetch.mock.calls[0][0]).toContain("soft_scope=true");
+
+    // Switching scope pill to "In View" re-queries with search_scope=view
+    fireEvent.click(screen.getByRole("button", { name: "In View" }));
+    await act(async () => {
+      jest.advanceTimersByTime(250);
+      await Promise.resolve();
+    });
+    expect(global.fetch.mock.calls.some((call) => String(call[0]).includes("search_scope=view"))).toBe(true);
+  });
 });

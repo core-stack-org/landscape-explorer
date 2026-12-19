@@ -14,8 +14,12 @@
  */
 
 import {
+  buildCoreStackCode,
   detectIndicScript,
+  encodeDigipin,
+  encodeOlc,
   extractGeometryAnchorAndBounds,
+  formatDigipinDisplay,
   parseIndianAddressTokens,
   parseLocationSearchInput,
   translateIndicDigits,
@@ -902,9 +906,198 @@ function extractPoint(obj) {
   return null;
 }
 
+function isValidBbox(bbox) {
+  return (
+    Array.isArray(bbox) &&
+    bbox.length === 4 &&
+    bbox.every((v) => Number.isFinite(Number(v))) &&
+    Number(bbox[0]) <= Number(bbox[2]) &&
+    Number(bbox[1]) <= Number(bbox[3])
+  );
+}
+
+export function bboxContainsPoint(bbox, lat, lon) {
+  if (!isValidBbox(bbox) || !Number.isFinite(lat) || !Number.isFinite(lon)) return false;
+  return (
+    lon >= Number(bbox[0]) &&
+    lon <= Number(bbox[2]) &&
+    lat >= Number(bbox[1]) &&
+    lat <= Number(bbox[3])
+  );
+}
+
+export function bboxesIntersect(a, b) {
+  if (!isValidBbox(a) || !isValidBbox(b)) return false;
+  return (
+    Number(a[2]) >= Number(b[0]) &&
+    Number(a[0]) <= Number(b[2]) &&
+    Number(a[3]) >= Number(b[1]) &&
+    Number(a[1]) <= Number(b[3])
+  );
+}
+
+export function expandViewportBbox(bbox, factor = 1.75, minPadDeg = 0.06, maxSpanDeg = 1.5) {
+  if (!isValidBbox(bbox)) return null;
+  const minx = Number(bbox[0]);
+  const miny = Number(bbox[1]);
+  const maxx = Number(bbox[2]);
+  const maxy = Number(bbox[3]);
+  const cx = (minx + maxx) * 0.5;
+  const cy = (miny + maxy) * 0.5;
+  const halfW = Math.min(
+    maxSpanDeg * 0.5,
+    Math.max((maxx - minx) * 0.5 * factor, (maxx - minx) * 0.5 + minPadDeg)
+  );
+  const halfH = Math.min(
+    maxSpanDeg * 0.5,
+    Math.max((maxy - miny) * 0.5 * factor, (maxy - miny) * 0.5 + minPadDeg)
+  );
+  return [
+    Math.max(-180, cx - halfW),
+    Math.max(-90, cy - halfH),
+    Math.min(180, cx + halfW),
+    Math.min(90, cy + halfH),
+  ];
+}
+
+function candidateMatchesBbox(candidate, bbox) {
+  if (!isValidBbox(bbox) || !candidate) return false;
+  if (isValidBbox(candidate.bbox)) {
+    return bboxesIntersect(bbox, candidate.bbox);
+  }
+  const pt = extractPoint(candidate);
+  return pt ? bboxContainsPoint(bbox, pt.lat, pt.lon) : false;
+}
+
+function extractPointAndBbox(obj) {
+  if (!obj) return { pt: null, bbox: null };
+  let bbox = isValidBbox(obj.bbox) ? obj.bbox.map(Number) : null;
+  let pt = extractPoint(obj);
+
+  if (obj.geometry) {
+    const info = extractGeometryAnchorAndBounds(obj.geometry);
+    if (info) {
+      if (!pt && Number.isFinite(info.latitude) && Number.isFinite(info.longitude)) {
+        pt = { lat: info.latitude, lon: info.longitude };
+      }
+      if (!bbox && isValidBbox(info.bbox)) {
+        bbox = info.bbox.map(Number);
+      }
+    }
+  } else if (typeof obj.getGeometry === "function") {
+    try {
+      const geom = obj.getGeometry();
+      const extent = geom?.getExtent?.();
+      if (Array.isArray(extent) && extent.length === 4 && extent.every(Number.isFinite)) {
+        const looksLikeLonLat =
+          Math.abs(extent[0]) <= 180 &&
+          Math.abs(extent[2]) <= 180 &&
+          Math.abs(extent[1]) <= 90 &&
+          Math.abs(extent[3]) <= 90;
+        if (looksLikeLonLat) {
+          bbox = bbox || extent.map(Number);
+          pt = pt || { lat: (extent[1] + extent[3]) * 0.5, lon: (extent[0] + extent[2]) * 0.5 };
+        }
+      }
+    } catch {
+      // Ignore OpenLayers extent failures on headless fixtures
+    }
+  }
+
+  return { pt, bbox };
+}
+
+function buildEntityLocationCodes(pt, entityType, entityId) {
+  if (!pt || !Number.isFinite(pt.lat) || !Number.isFinite(pt.lon)) return null;
+  try {
+    const olc = encodeOlc(pt.lat, pt.lon, 10);
+    const digipin = encodeDigipin(pt.lat, pt.lon, 10) || null;
+    const digipinDisplay = digipin ? formatDigipinDisplay(digipin) : null;
+    const coreStackCode = olc ? buildCoreStackCode(olc, entityType, entityId) : null;
+    return { olc: olc || null, digipin, digipinDisplay, coreStackCode };
+  } catch {
+    return null;
+  }
+}
+
+function viewportFallbackRadiusKm(zoom, isNearby = false) {
+  const z = Number(zoom);
+  const base = !Number.isFinite(z)
+    ? 12
+    : z >= 15
+      ? 4
+      : z >= 13
+        ? 10
+        : z >= 11
+          ? 22
+          : z >= 9
+            ? 45
+            : 80;
+  return isNearby ? Math.max(8, Math.min(35, base * 1.75)) : base;
+}
+
+function passesViewportScope(candidate, referenceCenter, searchScope) {
+  if (!referenceCenter || !searchScope || searchScope === "auto" || searchScope === "india") {
+    return true;
+  }
+  const refPt = extractPoint(referenceCenter);
+  const viewBbox = isValidBbox(referenceCenter.bbox) ? referenceCenter.bbox : null;
+  if (searchScope === "view") {
+    if (viewBbox) {
+      if (isValidBbox(candidate.bbox) || extractPoint(candidate)) {
+        return candidateMatchesBbox(candidate, viewBbox);
+      }
+      return false;
+    }
+    if (refPt) {
+      const candPt = extractPoint(candidate);
+      if (!candPt) return false;
+      return haversineKm(refPt.lat, refPt.lon, candPt.lat, candPt.lon) <= viewportFallbackRadiusKm(referenceCenter.zoom, false);
+    }
+    return true;
+  }
+  if (searchScope === "nearby") {
+    const halo = viewBbox ? expandViewportBbox(viewBbox, 1.75, 0.08, 1.5) : null;
+    if (halo) {
+      if (isValidBbox(candidate.bbox) || extractPoint(candidate)) {
+        return candidateMatchesBbox(candidate, halo);
+      }
+      return false;
+    }
+    if (refPt) {
+      const candPt = extractPoint(candidate);
+      if (!candPt) return false;
+      return haversineKm(refPt.lat, refPt.lon, candPt.lat, candPt.lon) <= viewportFallbackRadiusKm(referenceCenter.zoom, true);
+    }
+    return true;
+  }
+  return true;
+}
+
+const LOCAL_ENTITY_CATEGORY_RE = /^(?:(?<cat>mws|micro[\s-]*watersheds?|watersheds?|villages?|waterbodies|water\s*bodies|ponds?|lakes?|tanks?|talabs?))(?:\s+(?:near(?:by)?(?:\s+(?:here|me))?|around\s+here|in\s+(?:this\s+)?(?:map(?:\s*view)?|view|area)|on\s+(?:this\s+)?map|aas[\s-]*paas))?$/i;
+const LOCAL_DEICTIC_ALL_RE = /^(?:near(?:by)?(?:\s+(?:here|me))?|around\s+here|in\s+(?:this\s+)?(?:map(?:\s*view)?|view|area)|on\s+(?:this\s+)?map|aas[\s-]*paas)$/i;
+
+function parseLocalViewportCategoryQuery(raw) {
+  const trimmed = String(raw || "").trim();
+  if (!trimmed) return null;
+  if (LOCAL_DEICTIC_ALL_RE.test(trimmed)) {
+    return { entityTypes: null, isDeictic: true };
+  }
+  const m = LOCAL_ENTITY_CATEGORY_RE.exec(trimmed);
+  if (!m?.groups?.cat) return null;
+  const cat = m.groups.cat.toLowerCase();
+  if (cat.startsWith("mws") || cat.includes("watershed")) {
+    return { entityTypes: ["mws"], isDeictic: true };
+  }
+  if (cat.startsWith("village")) {
+    return { entityTypes: ["village"], isDeictic: true };
+  }
+  return { entityTypes: ["waterbody"], isDeictic: true };
+}
+
 /**
  * Scores a candidate with both fuzzy text similarity and Haversine spatial proximity
- * relative to `referenceCenter` (`{ lat, lon }` or `{ latitude, longitude }`).
+ * relative to `referenceCenter` (`{ lat, lon, zoom, bbox, searchScope }` or `{ latitude, longitude }`).
  */
 export function scoreSpatialFuzzyMatch(query, candidate, referenceCenter = null, options = {}) {
   const {
@@ -925,8 +1118,15 @@ export function scoreSpatialFuzzyMatch(query, candidate, referenceCenter = null,
     ? evaluateFuzzyMatch(query, textCandidates, textOptions)
     : { score: 0.7, tier: "nearby", matchedText: Array.isArray(textCandidates) ? textCandidates[0] : textCandidates, matchedAlias: null, phoneticMatch: false, ordinalConflict: false };
 
+  const searchScope = options.searchScope || referenceCenter?.searchScope || "auto";
+  const effectiveRef = searchScope === "india" ? null : referenceCenter;
   const candPt = extractPoint(candidate);
-  const refPt = extractPoint(referenceCenter);
+  const refPt = extractPoint(effectiveRef);
+  const viewBbox = isValidBbox(effectiveRef?.bbox) ? effectiveRef.bbox : null;
+  const zoom = Number(effectiveRef?.zoom);
+  const hasZoom = Number.isFinite(zoom);
+
+  const inView = Boolean(viewBbox && !isStringCandidate && candidateMatchesBbox(candidate, viewBbox));
 
   let distanceKm = null;
   let bearingDeg = null;
@@ -943,8 +1143,24 @@ export function scoreSpatialFuzzyMatch(query, candidate, referenceCenter = null,
     relativePhrase = formatRelativePhrase(distanceKm, fromAnchorDeg, anchorLabel);
 
     if ((!hasQuery || detail.score >= minTextScore) && !detail.ordinalConflict) {
-      spatialBonus = spatialWeight * Math.exp(-distanceKm / Math.max(spatialScaleKm, 1));
+      let effWeight = spatialWeight;
+      let effScale = spatialScaleKm;
+      let inViewBonus = 0;
+      if (hasZoom && zoom >= 13) {
+        effWeight = Math.max(spatialWeight, 0.28);
+        effScale = Math.min(spatialScaleKm, 18);
+        inViewBonus = inView ? 0.12 : 0;
+      } else if (hasZoom && zoom >= 10) {
+        effWeight = Math.max(spatialWeight, 0.22);
+        effScale = Math.min(spatialScaleKm, 38);
+        inViewBonus = inView ? 0.07 : 0;
+      } else if (inView) {
+        inViewBonus = 0.06;
+      }
+      spatialBonus = effWeight * Math.exp(-distanceKm / Math.max(effScale, 1)) + inViewBonus;
     }
+  } else if (inView && (!hasQuery || detail.score >= minTextScore) && !detail.ordinalConflict) {
+    spatialBonus = hasZoom && zoom >= 13 ? 0.12 : 0.07;
   }
 
   const combined = Number((detail.score + spatialBonus).toFixed(4));
@@ -952,6 +1168,8 @@ export function scoreSpatialFuzzyMatch(query, candidate, referenceCenter = null,
     score: combined,
     textScore: detail.score,
     spatialBonus: Number(spatialBonus.toFixed(4)),
+    inView,
+    in_view: inView,
     tier: detail.tier,
     confidence: Number(Math.min(1, detail.score).toFixed(3)),
     matchedAlias: detail.matchedAlias,
@@ -1066,11 +1284,12 @@ export function buildStatesIndex(statesData) {
 export function searchStatesIndex(
   indexOrStatesData,
   query,
-  { limit = 8, minScore = 0.52, referenceCenter = null } = {}
+  { limit = 8, minScore = 0.52, referenceCenter = null, searchScope = null } = {}
 ) {
   const expandedQuery = expandStateAbbreviationsInQuery(query);
   const q = normalizeIndicToponym(expandedQuery);
   if (!q) return [];
+  const effectiveScope = searchScope || referenceCenter?.searchScope || "auto";
   const entries =
     Array.isArray(indexOrStatesData) &&
     indexOrStatesData.length > 0 &&
@@ -1085,6 +1304,13 @@ export function searchStatesIndex(
   const scored = [];
 
   for (const entry of entries) {
+    if (
+      (effectiveScope === "view" || effectiveScope === "nearby") &&
+      referenceCenter &&
+      !passesViewportScope(entry, referenceCenter, effectiveScope)
+    ) {
+      continue;
+    }
     // Check numeric ID exact match first
     if (isPureNumeric && entry.entityId && entry.entityId === rawNumeric) {
       scored.push({
@@ -1107,6 +1333,7 @@ export function searchStatesIndex(
 
     const res = scoreSpatialFuzzyMatch(expandedQuery, entry, referenceCenter, {
       minTextScore: minScore,
+      searchScope: effectiveScope,
     });
     if (res.textScore >= minScore) {
       // Slightly prefer finer hierarchy (block > district > state) only on near-ties
@@ -1233,20 +1460,27 @@ export function buildTehsilEntitiesIndex({
     if (uid == null || String(uid).trim() === "") continue;
     const uidStr = String(uid).trim();
     const gpName = props.gp_name || props.panchayat_name || props.Gram_panchayat || "";
-    const pt = extractPoint(raw);
+    const { pt, bbox } = extractPointAndBbox(raw);
+    const locationCodes = buildEntityLocationCodes(pt, "mws", uidStr);
+    const codeTokens = locationCodes
+      ? [locationCodes.olc, locationCodes.digipin, locationCodes.digipinDisplay, locationCodes.coreStackCode].filter(Boolean)
+      : [];
+    const subtitleParts = [gpName ? `GP: ${gpName}` : "Micro-watershed", locationCodes?.digipinDisplay || null].filter(Boolean);
     pushUnique(`mws:${uidStr}`, {
       id: `mws-${uidStr}`,
       entityType: "mws",
       entityId: uidStr,
       label: `MWS ${uidStr}`,
       name: gpName ? `MWS ${uidStr} (${gpName})` : `Micro-watershed ${uidStr}`,
-      subtitle: gpName ? `GP: ${gpName}` : "Micro-watershed",
-      primarySearchStrings: [uidStr, `mws:${uidStr}`, `mws ${uidStr}`],
-      searchStrings: [uidStr, `mws:${uidStr}`, `mws ${uidStr}`, gpName].filter(Boolean),
+      subtitle: subtitleParts.join(" · "),
+      primarySearchStrings: [uidStr, `mws:${uidStr}`, `mws ${uidStr}`, ...codeTokens],
+      searchStrings: [uidStr, `mws:${uidStr}`, `mws ${uidStr}`, gpName, ...codeTokens].filter(Boolean),
       raw,
       properties: props,
       latitude: pt?.lat ?? null,
       longitude: pt?.lon ?? null,
+      bbox: bbox || null,
+      locationCodes,
     });
   }
 
@@ -1264,7 +1498,11 @@ export function buildTehsilEntitiesIndex({
     if (!vName && !vId && !shrid2) continue;
     const vIdStr = vId !== "" && vId !== null && vId !== undefined ? String(vId).trim() : "";
     const key = vIdStr ? `vil:${vIdStr}` : `vil:${normalizeIndicToponym(vName)}`;
-    const pt = extractPoint(raw);
+    const { pt, bbox } = extractPointAndBbox(raw);
+    const locationCodes = buildEntityLocationCodes(pt, "village", vIdStr || vName);
+    const codeTokens = locationCodes
+      ? [locationCodes.olc, locationCodes.digipin, locationCodes.digipinDisplay, locationCodes.coreStackCode].filter(Boolean)
+      : [];
     pushUnique(key, {
       id: `vil-${vIdStr || compactKey(vName)}`,
       entityType: "village",
@@ -1272,7 +1510,7 @@ export function buildTehsilEntitiesIndex({
       shrid2: shrid2 || null,
       label: vName || `Village ${vIdStr}`,
       name: vName || `Village ${vIdStr}`,
-      subtitle: [vIdStr ? `ID ${vIdStr}` : null, gpName ? `GP ${gpName}` : null, shrid2 || null]
+      subtitle: [vIdStr ? `ID ${vIdStr}` : null, gpName ? `GP ${gpName}` : null, shrid2 || null, locationCodes?.digipinDisplay || null]
         .filter(Boolean)
         .join(" · ") || "Village",
       primarySearchStrings: [
@@ -1280,6 +1518,7 @@ export function buildTehsilEntitiesIndex({
         vIdStr,
         vIdStr ? `vil:${vIdStr}` : null,
         shrid2,
+        ...codeTokens,
       ].filter(Boolean),
       searchStrings: [
         vName,
@@ -1288,11 +1527,14 @@ export function buildTehsilEntitiesIndex({
         gpName,
         gpName ? `gp:${gpName}` : null,
         shrid2,
+        ...codeTokens,
       ].filter(Boolean),
       raw,
       properties: props,
       latitude: pt?.lat ?? null,
       longitude: pt?.lon ?? null,
+      bbox: bbox || null,
+      locationCodes,
     });
   }
 
@@ -1319,17 +1561,21 @@ export function buildTehsilEntitiesIndex({
         ? String(props.basin).trim()
         : "";
     const villages = extractWaterbodyVillages(props);
-    const pt = extractPoint(raw);
+    const { pt, bbox } = extractPointAndBbox(raw);
+    const locationCodes = buildEntityLocationCodes(pt, "waterbody", wbIdStr);
+    const codeTokens = locationCodes
+      ? [locationCodes.olc, locationCodes.digipin, locationCodes.digipinDisplay, locationCodes.coreStackCode].filter(Boolean)
+      : [];
     pushUnique(`wb:${wbIdStr}`, {
       id: `wb-${wbIdStr}`,
       entityType: "waterbody",
       entityId: wbIdStr,
       label: wbOwnName || `Waterbody ${wbIdStr}`,
       name: wbOwnName ? `${wbOwnName} (${wbIdStr})` : `Waterbody ${wbIdStr}`,
-      subtitle: [wbType, villages.length ? villages.slice(0, 2).join(", ") : null, basin || null]
+      subtitle: [wbType, villages.length ? villages.slice(0, 2).join(", ") : null, basin || null, locationCodes?.digipinDisplay || null]
         .filter(Boolean)
         .join(" · "),
-      primarySearchStrings: [wbIdStr, `wb:${wbIdStr}`, wbOwnName].filter(Boolean),
+      primarySearchStrings: [wbIdStr, `wb:${wbIdStr}`, wbOwnName, ...codeTokens].filter(Boolean),
       searchStrings: [
         wbIdStr,
         `wb:${wbIdStr}`,
@@ -1337,11 +1583,14 @@ export function buildTehsilEntitiesIndex({
         wbType,
         basin,
         ...villages,
+        ...codeTokens,
       ].filter(Boolean),
       raw,
       properties: props,
       latitude: pt?.lat ?? null,
       longitude: pt?.lon ?? null,
+      bbox: bbox || null,
+      locationCodes,
     });
   }
 
@@ -1350,23 +1599,36 @@ export function buildTehsilEntitiesIndex({
 
 /**
  * Searches indexed tehsil entities (MWS, Villages, Waterbodies), supporting prefixed
- * queries (`mws:`, `vil:`, `gp:`, `wb:`), `shrid2`, spatial bias, and fuzzy matching.
+ * queries (`mws:`, `vil:`, `gp:`, `wb:`), `shrid2`, OLC/DIGIPIN/CS-* handles,
+ * bare/deictic viewport categories ("mws", "villages in view", "waterbodies near here"),
+ * spatial bias, and fuzzy matching.
  */
 export function searchTehsilEntities(
   index,
   query,
-  { limit = 10, minScore = 0.48, referenceCenter = null, entityTypes = null } = {}
+  { limit = 10, minScore = 0.48, referenceCenter = null, entityTypes = null, searchScope = null } = {}
 ) {
   if (!Array.isArray(index) || index.length === 0) return [];
   const raw = String(query || "").trim();
-  if (!raw) return [];
+  const effectiveScope = searchScope || referenceCenter?.searchScope || "auto";
+  if (!raw) {
+    if (effectiveScope !== "view" && effectiveScope !== "nearby") return [];
+  }
 
-  const parsed = parseLocationSearchInput(raw, null, { referenceCenter });
+  const parsed = raw ? parseLocationSearchInput(raw, null, { referenceCenter }) : null;
   let effectiveQuery = raw;
   let typeFilter = Array.isArray(entityTypes) ? new Set(entityTypes) : null;
   let gpHint = null;
+  let isViewportCategoryBrowse = !raw && (effectiveScope === "view" || effectiveScope === "nearby");
 
-  if (parsed?.scheme === "entity_id" || parsed?.scheme === "prefixed_id") {
+  const localCat = raw ? parseLocalViewportCategoryQuery(raw) : null;
+  if (localCat && effectiveScope !== "india") {
+    isViewportCategoryBrowse = true;
+    effectiveQuery = "";
+    if (!typeFilter && localCat.entityTypes) {
+      typeFilter = new Set(localCat.entityTypes);
+    }
+  } else if (parsed?.scheme === "entity_id" || parsed?.scheme === "prefixed_id") {
     effectiveQuery = parsed.entityId ?? parsed.identifier ?? raw;
     if (parsed.entityType === "gram_panchayat") {
       gpHint = normalizeIndicToponym(effectiveQuery);
@@ -1383,6 +1645,25 @@ export function searchTehsilEntities(
   const results = [];
   for (const entry of index) {
     if (typeFilter && !typeFilter.has(entry.entityType)) continue;
+    if (
+      (effectiveScope === "view" || effectiveScope === "nearby") &&
+      referenceCenter &&
+      !passesViewportScope(entry, referenceCenter, effectiveScope)
+    ) {
+      continue;
+    }
+    if (isViewportCategoryBrowse) {
+      const meta = scoreSpatialFuzzyMatch("", entry, referenceCenter, {
+        minTextScore: 0,
+        searchScope: effectiveScope,
+      });
+      results.push({
+        ...entry,
+        score: meta.score,
+        matchMeta: meta,
+      });
+      continue;
+    }
     if (gpHint) {
       const gpVal = entry.properties?.gp_name || entry.properties?.panchayat_name || entry.properties?.Gram_panchayat || "";
       if (!gpVal) continue;
@@ -1396,10 +1677,11 @@ export function searchTehsilEntities(
       effectiveQuery,
       { ...entry, searchStrings: primaryList },
       referenceCenter,
-      { minTextScore: minScore }
+      { minTextScore: minScore, searchScope: effectiveScope }
     );
     const fullMeta = scoreSpatialFuzzyMatch(effectiveQuery, entry, referenceCenter, {
       minTextScore: minScore,
+      searchScope: effectiveScope,
     });
     const usePrimary = primaryMeta.textScore >= fullMeta.textScore * 0.9;
     const chosenMeta = usePrimary
@@ -1419,7 +1701,16 @@ export function searchTehsilEntities(
     }
   }
 
-  results.sort((a, b) => b.score - a.score || String(a.label).localeCompare(String(b.label)));
+  results.sort((a, b) => {
+    if (isViewportCategoryBrowse) {
+      const inViewDiff = Number(Boolean(b.matchMeta?.inView)) - Number(Boolean(a.matchMeta?.inView));
+      if (inViewDiff !== 0) return inViewDiff;
+      const dA = a.matchMeta?.distanceKm ?? Infinity;
+      const dB = b.matchMeta?.distanceKm ?? Infinity;
+      if (dA !== dB) return dA - dB;
+    }
+    return b.score - a.score || String(a.label).localeCompare(String(b.label));
+  });
   return results.slice(0, limit);
 }
 
@@ -1600,6 +1891,10 @@ export async function searchBackendOmnibox(query, context = {}, options = {}) {
   const {
     biasLat = null,
     biasLon = null,
+    zoom = null,
+    viewBbox = null,
+    searchScope = "auto",
+    softScope = true,
     state = null,
     district = null,
     tehsil = null,
@@ -1611,9 +1906,31 @@ export async function searchBackendOmnibox(query, context = {}, options = {}) {
     limit: String(limit),
     include_codes: "true",
   });
-  if (Number.isFinite(Number(biasLat)) && Number.isFinite(Number(biasLon))) {
-    params.set("bias_lat", Number(biasLat).toFixed(5));
-    params.set("bias_lon", Number(biasLon).toFixed(5));
+  if (
+    searchScope !== "india" &&
+    biasLat !== null &&
+    biasLon !== null &&
+    Number.isFinite(Number(biasLat)) &&
+    Number.isFinite(Number(biasLon))
+  ) {
+    params.set("bias_lat", Number(biasLat).toFixed(3));
+    params.set("bias_lon", Number(biasLon).toFixed(3));
+  }
+  if (searchScope !== "india" && zoom !== null && Number.isFinite(Number(zoom))) {
+    const qZoom = Math.round(Number(zoom) * 2) / 2;
+    params.set("zoom", String(qZoom));
+  }
+  if (searchScope !== "india" && isValidBbox(viewBbox)) {
+    params.set(
+      "view_bbox",
+      viewBbox.map((v) => Number(v).toFixed(3)).join(",")
+    );
+  }
+  if (searchScope && searchScope !== "auto") {
+    params.set("search_scope", String(searchScope));
+  }
+  if (softScope !== false) {
+    params.set("soft_scope", "true");
   }
   if (state) params.set("state", String(state));
   if (district) params.set("district", String(district));
@@ -1713,7 +2030,16 @@ export function mergeOmniboxResults(localResults = [], remoteResponse = null, re
     const pt = extractPoint(remote);
     let distanceKm = remote.match_meta?.distance_km ?? null;
     let relativePhrase = remote.match_meta?.relative_phrase ?? null;
-    if (distanceKm == null && pt && referenceCenter) {
+    const viewBbox =
+      referenceCenter?.searchScope !== "india" && isValidBbox(referenceCenter?.bbox)
+        ? referenceCenter.bbox
+        : null;
+    const inView = Boolean(
+      remote.match_meta?.in_view ??
+        remote.match_meta?.inView ??
+        (viewBbox && candidateMatchesBbox({ bbox: remote.bbox, centroid: pt }, viewBbox))
+    );
+    if (distanceKm == null && pt && referenceCenter && referenceCenter.searchScope !== "india") {
       const ref = extractPoint(referenceCenter);
       if (ref) {
         distanceKm = Number(haversineKm(ref.lat, ref.lon, pt.lat, pt.lon).toFixed(2));
@@ -1728,12 +2054,13 @@ export function mergeOmniboxResults(localResults = [], remoteResponse = null, re
       hier.tehsil,
       hier.district,
       hier.state,
+      remote.location_codes?.digipin || null,
       relativePhrase,
     ]
       .filter(Boolean)
       .join(" · ");
 
-    merged.push({
+    const candidateObj = {
       id: `remote-${remote.entity_type || "place"}-${remote.entity_id || compactKey(remote.name || remote.display_title)}`,
       source: "remote",
       entityType: remote.entity_type || "place",
@@ -1749,12 +2076,22 @@ export function mergeOmniboxResults(localResults = [], remoteResponse = null, re
       locationCodes: remote.location_codes || null,
       matchMeta: {
         ...(remote.match_meta || {}),
+        inView,
+        in_view: inView,
         distanceKm,
         relativePhrase,
       },
       links: remote.links || null,
       score: Number(remote.match_meta?.score ?? 0.65),
-    });
+    };
+    if (
+      referenceCenter?.searchScope &&
+      (referenceCenter.searchScope === "view" || referenceCenter.searchScope === "nearby") &&
+      !passesViewportScope(candidateObj, referenceCenter, referenceCenter.searchScope)
+    ) {
+      continue;
+    }
+    merged.push(candidateObj);
   }
 
   return merged.sort((a, b) => (b.score ?? 0) - (a.score ?? 0));

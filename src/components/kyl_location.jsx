@@ -54,6 +54,7 @@ const ENTITY_BADGE_MAP = Object.freeze({
   mws: { label: "MWS", cls: "bg-teal-50 text-teal-700 border-teal-200" },
   waterbody: { label: "WATERBODY", cls: "bg-cyan-50 text-cyan-700 border-cyan-200" },
   basin: { label: "BASIN", cls: "bg-cyan-50 text-cyan-700 border-cyan-200" },
+  facility: { label: "FACILITY", cls: "bg-rose-50 text-rose-700 border-rose-200" },
   layer: { label: "LAYER", cls: "bg-violet-50 text-violet-700 border-violet-200" },
   indicator_filter: { label: "INDICATOR", cls: "bg-violet-50 text-violet-700 border-violet-200" },
   seft_pattern: { label: "PATTERN", cls: "bg-fuchsia-50 text-fuchsia-700 border-fuchsia-200" },
@@ -265,6 +266,8 @@ export function OmniboxSearchBar({
   const [searchQuery, setSearchQuery] = useState(() => normalizeScopeLabel(currentScope));
   const [isOpen, setIsOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
+  const [searchScope, setSearchScope] = useState("auto");
+  const [quickExploreOpen, setQuickExploreOpen] = useState(false);
   const [remoteResponse, setRemoteResponse] = useState(null);
   const [isRemoteLoading, setIsRemoteLoading] = useState(false);
   const [predictionResults, setPredictionResults] = useState([]);
@@ -323,10 +326,26 @@ export function OmniboxSearchBar({
     [statesIndex]
   );
 
+  const refLat = Number(referenceCenter?.lat ?? referenceCenter?.latitude);
+  const refLon = Number(referenceCenter?.lon ?? referenceCenter?.longitude);
+  const hasViewportContext = Number.isFinite(refLat) && Number.isFinite(refLon);
+  const hasViewportBbox =
+    Array.isArray(referenceCenter?.bbox) &&
+    referenceCenter.bbox.length === 4 &&
+    referenceCenter.bbox.every((v) => Number.isFinite(Number(v)));
+
+  const scopedReferenceCenter = useMemo(() => {
+    if (!referenceCenter) return null;
+    return {
+      ...referenceCenter,
+      searchScope,
+    };
+  }, [referenceCenter, searchScope]);
+
   // Compute all instant synchronous client matches on every query / refCenter change
   const parsedInput = useMemo(
-    () => parseLocationSearchInput(searchQuery, localityResolver, { referenceCenter }),
-    [searchQuery, localityResolver, referenceCenter]
+    () => parseLocationSearchInput(searchQuery, localityResolver, { referenceCenter: scopedReferenceCenter }),
+    [searchQuery, localityResolver, scopedReferenceCenter]
   );
 
   const effectiveCenter = useMemo(() => {
@@ -339,10 +358,11 @@ export function OmniboxSearchBar({
         lat: parsedInput.latitude,
         lon: parsedInput.longitude,
         label: parsedInput.localityHint,
+        searchScope: "auto",
       };
     }
-    return referenceCenter;
-  }, [parsedInput, referenceCenter]);
+    return scopedReferenceCenter;
+  }, [parsedInput, scopedReferenceCenter]);
 
   const effectiveEntityQuery = useMemo(() => {
     if (!searchQuery.trim()) return "";
@@ -362,6 +382,14 @@ export function OmniboxSearchBar({
   const groupedResults = useMemo(() => {
     const trimmed = searchQuery.trim();
     if (!trimmed) {
+      if ((searchScope === "view" || searchScope === "nearby") && tehsilIndex.length > 0 && isOpen) {
+        const nearbyLoaded = searchTehsilEntities(tehsilIndex, "", {
+          limit: 6,
+          referenceCenter: effectiveCenter,
+          searchScope,
+        }).map((item) => ({ ...item, category: "entities" }));
+        return { codes: [], entities: nearbyLoaded, places: [], catalog: [], google: [] };
+      }
       return { codes: [], entities: [], places: [], catalog: [], google: [] };
     }
 
@@ -380,6 +408,7 @@ export function OmniboxSearchBar({
         ? searchTehsilEntities(tehsilIndex, effectiveEntityQuery, {
             limit: 6,
             referenceCenter: effectiveCenter,
+            searchScope,
           }).map((item) => ({ ...item, category: "entities" }))
         : [];
 
@@ -388,6 +417,7 @@ export function OmniboxSearchBar({
         ? searchStatesIndex(statesIndex, effectiveEntityQuery, {
             limit: 5,
             referenceCenter: effectiveCenter,
+            searchScope,
           })
         : [];
 
@@ -432,6 +462,8 @@ export function OmniboxSearchBar({
     effectiveEntityQuery,
     remoteResponse,
     predictionResults,
+    searchScope,
+    isOpen,
   ]);
 
   const flatItems = useMemo(
@@ -487,8 +519,9 @@ export function OmniboxSearchBar({
   }, []);
 
   const triggerRemoteSearch = useCallback(
-    (value) => {
+    (value, scopeOverride = null) => {
       const trimmed = value.trim();
+      const activeScope = scopeOverride || searchScope;
       if (trimmed.length < 2) {
         debouncedRemoteRef.cancel();
         setRemoteResponse(null);
@@ -511,6 +544,10 @@ export function OmniboxSearchBar({
       const context = {
         biasLat,
         biasLon,
+        zoom: referenceCenter?.zoom ?? null,
+        viewBbox: hasViewportBbox ? referenceCenter.bbox : null,
+        searchScope: activeScope,
+        softScope: true,
         state: currentScope?.state?.label || (typeof currentScope?.state === "string" ? currentScope.state : null),
         district:
           currentScope?.district?.label ||
@@ -529,7 +566,34 @@ export function OmniboxSearchBar({
         }
       });
     },
-    [debouncedRemoteRef, localityResolver, referenceCenter, currentScope]
+    [debouncedRemoteRef, localityResolver, referenceCenter, hasViewportBbox, searchScope, currentScope]
+  );
+
+  const handleScopePillChange = useCallback(
+    (nextScope) => {
+      setSearchScope(nextScope);
+      setActiveIndex(-1);
+      if (searchQuery.trim().length >= 2) {
+        triggerRemoteSearch(searchQuery, nextScope);
+      }
+    },
+    [searchQuery, triggerRemoteSearch]
+  );
+
+  const handleQuickExploreChip = useCallback(
+    (queryText) => {
+      const nextScope = searchScope === "india" ? "nearby" : searchScope;
+      if (nextScope !== searchScope) {
+        setSearchScope(nextScope);
+      }
+      latestQueryRef.current = queryText;
+      setSearchQuery(queryText);
+      setQuickExploreOpen(false);
+      setIsOpen(true);
+      setActiveIndex(-1);
+      triggerRemoteSearch(queryText, nextScope);
+    },
+    [searchScope, triggerRemoteSearch]
   );
 
   const onInputChange = useCallback(
@@ -541,6 +605,7 @@ export function OmniboxSearchBar({
 
       if (!value.trim()) {
         setIsOpen(false);
+        setQuickExploreOpen(false);
         setRemoteResponse(null);
         setPredictionResults([]);
         debouncedRemoteRef.cancel();
@@ -548,6 +613,7 @@ export function OmniboxSearchBar({
         return;
       }
 
+      setQuickExploreOpen(false);
       setIsOpen(true);
       fetchGooglePredictions(value);
       triggerRemoteSearch(value);
@@ -614,8 +680,10 @@ export function OmniboxSearchBar({
         internalSelectLockRef.current = true;
         onCodeSelect?.({
           scheme: "place",
-          canonicalCode: item.locationCodes?.olc || null,
+          canonicalCode: item.locationCodes?.coreStackCode || item.locationCodes?.core_stack_code || item.locationCodes?.olc || null,
           displayCode: displayLabel,
+          entityType: item.entityType || "place",
+          entityId: item.entityId ?? null,
           latitude: item.latitude,
           longitude: item.longitude,
           bbox: item.bbox || null,
@@ -840,6 +908,7 @@ export function OmniboxSearchBar({
       }
     } else if (event.key === "Escape") {
       setIsOpen(false);
+      setQuickExploreOpen(false);
       setActiveIndex(-1);
     }
   };
@@ -850,6 +919,7 @@ export function OmniboxSearchBar({
     setRemoteResponse(null);
     setPredictionResults([]);
     setIsOpen(false);
+    setQuickExploreOpen(false);
     setActiveIndex(-1);
     debouncedRemoteRef.cancel();
   };
@@ -859,6 +929,7 @@ export function OmniboxSearchBar({
     const handleClickOutside = (event) => {
       if (wrapperRef.current && !wrapperRef.current.contains(event.target)) {
         setIsOpen(false);
+        setQuickExploreOpen(false);
       }
     };
     document.addEventListener("mousedown", handleClickOutside);
@@ -879,8 +950,16 @@ export function OmniboxSearchBar({
       parsedInput?.scheme === "short_url_hint" ||
       parsedInput?.scheme === "indian_address" ||
       parsedInput?.scheme === "transliterated_query");
+  const showQuickExplorePanel =
+    hasViewportContext && quickExploreOpen && !searchQuery.trim();
   const showDropdown =
-    isOpen && (hasAnyResults || isRemoteLoading || Boolean(parseWarning) || showTraceBanner);
+    isOpen &&
+    (hasAnyResults ||
+      isRemoteLoading ||
+      Boolean(parseWarning) ||
+      showTraceBanner ||
+      showQuickExplorePanel ||
+      (hasViewportContext && searchQuery.trim().length >= 2 && searchScope !== "auto"));
   const listboxId = compact ? "omnibox-listbox-compact" : "omnibox-listbox";
 
   let runningFlatIndex = -1;
@@ -931,6 +1010,29 @@ export function OmniboxSearchBar({
               <X className="h-3.5 w-3.5" />
             </button>
           )}
+          {hasViewportContext && (
+            <button
+              type="button"
+              onClick={() => {
+                if (isOpen && quickExploreOpen && !searchQuery.trim()) {
+                  setIsOpen(false);
+                  setQuickExploreOpen(false);
+                } else {
+                  setQuickExploreOpen(true);
+                  setIsOpen(true);
+                }
+              }}
+              aria-label="Explore nearby in map view"
+              title="Explore places, MWS, waterbodies & facilities in this map view & surroundings"
+              className={`rounded p-0.5 transition-colors ${
+                searchScope === "view" || searchScope === "nearby" || quickExploreOpen
+                  ? "bg-emerald-50 text-emerald-700"
+                  : "text-gray-400 hover:bg-gray-100 hover:text-purple-600"
+              }`}
+            >
+              <Compass className="h-3.5 w-3.5" />
+            </button>
+          )}
           <Search className="h-4 w-4 text-gray-400" />
         </div>
       </div>
@@ -939,8 +1041,74 @@ export function OmniboxSearchBar({
         <div
           id={listboxId}
           role="listbox"
-          className="absolute left-0 right-0 top-full z-[90] mt-1 max-h-[360px] overflow-y-auto rounded-lg border border-gray-200 bg-white shadow-xl"
+          className="absolute left-0 right-0 top-full z-[90] mt-1 max-h-[380px] overflow-y-auto rounded-lg border border-gray-200 bg-white shadow-xl"
         >
+          {hasViewportContext && (
+            <div
+              data-testid="omnibox-scope-bar"
+              className="flex flex-wrap items-center justify-between gap-1.5 border-b border-slate-100 bg-slate-50/90 px-2.5 py-1.5"
+            >
+              <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                Scope
+              </span>
+              <div className="flex items-center gap-1">
+                {[
+                  { id: "auto", label: "Smart" },
+                  { id: "view", label: "In View" },
+                  { id: "nearby", label: "Nearby" },
+                  { id: "india", label: "All India" },
+                ].map((pill) => {
+                  const selected = searchScope === pill.id;
+                  return (
+                    <button
+                      key={pill.id}
+                      type="button"
+                      aria-pressed={selected}
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => handleScopePillChange(pill.id)}
+                      className={`rounded-full px-2 py-0.5 text-[10px] font-medium transition-colors ${
+                        selected
+                          ? "bg-purple-700 text-white shadow-sm"
+                          : "border border-slate-200 bg-white text-slate-600 hover:border-purple-300 hover:text-purple-700"
+                      }`}
+                    >
+                      {pill.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {showQuickExplorePanel && (
+            <div
+              data-testid="omnibox-quick-explore"
+              className="border-b border-slate-100 bg-emerald-50/40 px-3 py-2"
+            >
+              <div className="mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-emerald-800">
+                Explore in map view &amp; nearby
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {[
+                  { label: "MWS", query: "mws" },
+                  { label: "Villages", query: "villages" },
+                  { label: "Waterbodies", query: "waterbodies" },
+                  { label: "Schools", query: "schools" },
+                  { label: "Health / PHC", query: "PHC" },
+                ].map((chip) => (
+                  <button
+                    key={chip.label}
+                    type="button"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => handleQuickExploreChip(chip.query)}
+                    className="rounded-full border border-emerald-200 bg-white px-2.5 py-0.5 text-[11px] font-medium text-emerald-800 hover:bg-emerald-100"
+                  >
+                    {chip.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
           {parseWarning && (
             <div
               role="alert"
@@ -983,6 +1151,7 @@ export function OmniboxSearchBar({
                   const isActive = idx === activeIndex;
                   const badgeInfo = ENTITY_BADGE_MAP[item.entityType] || null;
                   const relPhrase = item.matchMeta?.relativePhrase || item.matchMeta?.relative_phrase;
+                  const isInView = Boolean(item.matchMeta?.inView || item.matchMeta?.in_view);
 
                   return (
                     <button
@@ -1002,6 +1171,11 @@ export function OmniboxSearchBar({
                           {item.label}
                         </span>
                         <div className="flex shrink-0 items-center gap-1">
+                          {isInView && (
+                            <span className="rounded border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[9px] font-semibold tracking-wide text-emerald-700">
+                              IN VIEW
+                            </span>
+                          )}
                           {relPhrase && (
                             <span className="rounded bg-sky-50 px-1.5 py-0.5 text-[10px] font-medium text-sky-700">
                               {relPhrase}
