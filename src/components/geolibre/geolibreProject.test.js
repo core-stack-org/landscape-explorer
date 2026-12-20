@@ -9,6 +9,7 @@ import {
   parseFortnightRecords,
   rasterBoundsFromWmsCapabilities,
   sanitizeGeoLibreProjectPlugins,
+  resolveGeoLibreGeocodingPreferences,
   withAverageDeltaG,
   withAverageNdvi,
   withLulcAreaFractions,
@@ -31,14 +32,30 @@ import {
 } from "./geolibreProject";
 import CATALOG from "../../config/geolibreCatalog.json";
 import { fieldDefinitionFor } from "../../config/geolibreFieldUnits";
-const GEOLIBRE_FIELD_METADATA = CATALOG.fieldMetadataBySource;
-const PRESENTATION = CATALOG.layers;
 import {
   GEOLIBRE_LAYERS,
   GEOLIBRE_NREGA_CATEGORIES,
 } from "../../config/geolibreLayers";
+import {
+  BASEMAP_CATALOG,
+  resolveGeoLibreBasemapStyle,
+} from "../../config/basemaps.config";
+import {
+  GEOLIBRE_CONFIG,
+  GEOLIBRE_PROJECT_FORMAT_VERSION,
+} from "../../config/geolibre.config";
 import { createExpression } from "@maplibre/maplibre-gl-style-spec";
-import { resolvePopupRows, resolvePopupTitle, buildLayerPanelUnits } from "@geolibre/core";
+import {
+  PROJECT_VERSION,
+  buildLayerPanelUnits,
+  parseProject,
+  resolvePopupRows,
+  resolvePopupTitle,
+  serializeProject,
+} from "@geolibre/core";
+
+const GEOLIBRE_FIELD_METADATA = CATALOG.fieldMetadataBySource;
+const PRESENTATION = CATALOG.layers;
 
 const location = {
   state: "Assam",
@@ -913,7 +930,7 @@ describe("GeoLibre 2.6 project generation", () => {
 
     expect(project.version).toBe("0.2.0");
     expect(project.layers).toHaveLength(GEOLIBRE_LAYERS.length);
-    expect(project.layers).toHaveLength(88);
+    expect(project.layers).toHaveLength(97);
     expect(project.layers.every(layer => {
       const catalog = GEOLIBRE_LAYERS.find(item => `corestack-${item.id}` === layer.id);
       return layer.name === `${catalog.label}${catalog.category === "NA" ? "" : ` · ${catalog.category}`}`;
@@ -922,8 +939,8 @@ describe("GeoLibre 2.6 project generation", () => {
     expect(project.mapLayout).toBeUndefined();
     expect(project.secondaryMapViews).toBeUndefined();
     expect(project.basemapStyleUrl).toBe(DEFAULT_GEOLIBRE_BASEMAP_STYLE);
-    expect(decodeURIComponent(project.basemapStyleUrl)).toContain(
-      "https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}"
+    expect(project.basemapStyleUrl).toBe(
+      resolveGeoLibreBasemapStyle("auto-reference", "light")
     );
     expect(project.metadata.license).toMatchObject({
       name: "CC BY 4.0",
@@ -1225,6 +1242,8 @@ describe("GeoLibre 2.6 project generation", () => {
       "restoration",
       "industry",
       "nrega",
+      "shrug",
+      "abp",
     ]);
   });
 
@@ -2112,7 +2131,7 @@ test("MWS boundary uses its published source, carries field meaning, hover and U
 test("all vector layers carry finalized hover titles or fields and preserve click attributes", async () => {
   const project = await buildGeoLibreProject({ ...location });
   const vectors = project.layers.filter(layer => layer.type === "geojson");
-  expect(vectors).toHaveLength(47);
+  expect(vectors).toHaveLength(56);
   expect(vectors.every(layer => layer.popup?.hover && (layer.popup.fields.some(field => field.hover) || layer.popup.titleExpression))).toBe(true);
   expect(vectors.some(layer => layer.id === "corestack-ndvi_combined_stats")).toBe(false);
   const admin = vectors.find(layer => layer.id === "corestack-administrative_boundaries");
@@ -2229,4 +2248,217 @@ test("auto hover mode uses descriptions only when every selected description fit
   expect(resolvePopupRows(short, { popup: shortPopup, hover: true })[0].label).toBe(
     `${CATALOG.fieldMetadataBySource.tree_in_grassland.area_in_ha.description} (ha)`,
   );
+});
+
+describe("@geolibre/core schema contract", () => {
+  it("keeps the KYL project format version aligned with @geolibre/core", () => {
+    expect(GEOLIBRE_PROJECT_FORMAT_VERSION).toBe(PROJECT_VERSION);
+  });
+
+  it("round-trips the full KYL project and hydrated vector layers through parseProject()", async () => {
+    const project = await buildGeoLibreProject({
+      ...location,
+      fetchFeatureCollection: successfulFetch,
+    });
+    expect(project.metadata.geolibre.applicationVersion).toBe(
+      GEOLIBRE_CONFIG.version
+    );
+
+    const parsedInitial = parseProject(JSON.stringify(project));
+    expect(parsedInitial.version).toBe(PROJECT_VERSION);
+    expect(parsedInitial.layers).toHaveLength(project.layers.length);
+    expect(parsedInitial.layerGroups).toHaveLength(project.layerGroups.length);
+
+    let hydrated = await hydrateGeoLibreVectorLayer({
+      project,
+      layerId: "corestack-drought",
+      fetchFeatureCollection: async () => ({
+        type: "FeatureCollection",
+        features: [
+          {
+            type: "Feature",
+            id: "drought-1",
+            properties: {
+              uid: "12_301304",
+              area_in_ha: 420.5,
+              drlb_2022: "[0, 1, 2, 3]",
+              se_mo_2022: "[1, 0, 2]",
+              frth2_2022: 4,
+            },
+            geometry: polygonFeatureCollection({ typeName: "drought" }).features[0].geometry,
+          },
+        ],
+      }),
+    });
+
+    hydrated = await hydrateGeoLibreVectorLayer({
+      project: hydrated,
+      layerId: "corestack-mws_layers",
+      fetchFeatureCollection: async () => ({
+        type: "FeatureCollection",
+        features: [
+          {
+            type: "Feature",
+            id: "mws-annual-1",
+            properties: {
+              uid: "12_301304",
+              area_in_ha: 420.5,
+              "2021_2022": JSON.stringify({ DeltaG: -24.5 }),
+            },
+            geometry: polygonFeatureCollection({ typeName: "mws" }).features[0].geometry,
+          },
+        ],
+      }),
+    });
+
+    const nregaLayerId = `corestack-nrega_${GEOLIBRE_NREGA_CATEGORIES[0].id}`;
+    hydrated = await hydrateGeoLibreVectorLayer({
+      project: hydrated,
+      layerId: nregaLayerId,
+      fetchFeatureCollection: async () => nregaFeatureCollection,
+    });
+
+    const parsedHydrated = parseProject(JSON.stringify(hydrated));
+    expect(parsedHydrated.layers).toHaveLength(project.layers.length);
+    expect(
+      parsedHydrated.layers.find((layer) => layer.id === "corestack-drought")
+        ?.geojson?.features
+    ).toHaveLength(1);
+    expect(
+      parsedHydrated.layers.find(
+        (layer) => layer.id === "corestack-mws_layers"
+      )?.geojson?.features
+    ).toHaveLength(1);
+    expect(
+      parsedHydrated.layers.find(
+        (layer) => layer.id === nregaLayerId
+      )?.geojson?.features?.length
+    ).toBeGreaterThan(0);
+
+    const serialized = serializeProject(parsedHydrated);
+    expect(typeof serialized).toBe("string");
+    expect(JSON.parse(serialized).layers).toHaveLength(project.layers.length);
+  });
+
+  it("builds parseProject-valid projects for every curated basemap and adapts boundary strokes for dark surfaces", async () => {
+    for (const preset of BASEMAP_CATALOG) {
+      const built = await buildGeoLibreProject({
+        ...location,
+        basemapId: preset.id,
+        theme: preset.id === "auto-reference" ? "dark" : "light",
+        fetchFeatureCollection: successfulFetch,
+      });
+      const parsed = parseProject(JSON.stringify(built));
+      expect(parsed.basemapStyleUrl).toBe(built.basemapStyleUrl);
+      expect(parsed.layers).toHaveLength(GEOLIBRE_LAYERS.length);
+    }
+
+    const darkProject = await buildGeoLibreProject({
+      ...location,
+      basemapId: "auto-reference",
+      theme: "dark",
+      fetchFeatureCollection: successfulFetch,
+    });
+    expect(darkProject.basemapStyleUrl).toBe(
+      "https://tiles.openfreemap.org/styles/dark"
+    );
+    expect(
+      darkProject.layers.find((layer) => layer.id === "corestack-mws_layers")
+        ?.style?.strokeColor
+    ).toBe("#93c5fd");
+    expect(
+      darkProject.layers.find((layer) => layer.id === "corestack-demographics")
+        ?.style?.strokeColor
+    ).toBe("#e2e8f0");
+  });
+});
+
+test("includes all 9 multilevel WFS layers (6 socio-environmental + 3 ABP) with categorized styles, units, and fallback support", async () => {
+  const project = await buildGeoLibreProject({ ...location });
+  const expectedMultilevel = [
+    { id: "corestack-shrug_pm25", groupId: "shrug", workspace: "pm25", typeName: "pm25:pm25_cachar_lakhipur", field: "pm25_risk_tier", numField: "pm25_latest_mean", unit: "ug/m3" },
+    { id: "corestack-shrug_rwi", groupId: "shrug", workspace: "rwi", typeName: "rwi:rwi_cachar_lakhipur", field: "rwi_wealth_tier", numField: "rwi_mean", unit: "dimensionless" },
+    { id: "corestack-shrug_viirs_nightlights", groupId: "shrug", workspace: "viirs_nightlights", typeName: "viirs_nightlights:viirs_cachar_lakhipur", field: "viirs_activity_tier", numField: "viirs_latest_radiance", unit: "nW/cm2/sr" },
+    { id: "corestack-shrug_vcf_forest", groupId: "shrug", workspace: "vcf_forest", typeName: "vcf_forest:vcf_cachar_lakhipur", field: "vcf_canopy_class", numField: "vcf_latest_mean", unit: "percent" },
+    { id: "corestack-shrug_secc_consumption", groupId: "shrug", workspace: "secc_consumption", typeName: "secc_consumption:secc_cons_cachar_lakhipur", field: "secc_poverty_tier", numField: "secc_cons_pc_combined", unit: "INR/year" },
+    { id: "corestack-shrug_economic_census", groupId: "shrug", workspace: "economic_census", typeName: "economic_census:ec13_cachar_lakhipur", field: "ec13_enterprise_tier", numField: "ec13_emp_all", unit: "count" },
+    { id: "corestack-abp_block_scorecard", groupId: "abp", workspace: "abp_block_scorecard", typeName: "abp_block_scorecard:abp_scorecard_cachar_lakhipur", field: "abp_overall_cat_cluster", numField: "tap_water_hh_pct", unit: "percent" },
+    { id: "corestack-abp_block_trajectory", groupId: "abp", workspace: "abp_block_trajectory", typeName: "abp_block_trajectory:abp_trajectory_cachar_lakhipur", field: "trajectory_overall_cat_cluster", numField: "cs_latest", unit: "dimensionless" },
+    { id: "corestack-abp_district_profile", groupId: "abp", workspace: "abp_district_profile", typeName: "abp_district_profile:abp_district_cachar_lakhipur", field: "district_overall_cat_cluster", numField: "cgwb_annual_gw_recharge_ham", unit: "ha-m" },
+  ];
+
+  for (const spec of expectedMultilevel) {
+    const layer = project.layers.find((item) => item.id === spec.id);
+    expect(layer).toBeTruthy();
+    expect(layer.visible).toBe(false);
+    expect(layer.metadata.loadState).toBe("unloaded");
+    expect(layer.groupId).toBe(spec.groupId);
+    expect(layer.source.typeName).toBe(spec.typeName);
+    expect(layer.style.vectorStyleMode).toBe("categorized");
+    expect(layer.style.vectorStyleProperty).toBe(spec.field);
+
+    const catLayer = GEOLIBRE_LAYERS.find((item) => `corestack-${item.id}` === spec.id);
+    const { fields } = vectorFieldPresentation(catLayer, {
+      features: [{ properties: { [spec.field]: layer.style.vectorStyleStops[0].value, [spec.numField]: 12.5 } }],
+    });
+    expect(fields[spec.numField].unit).toBe(spec.unit);
+  }
+
+  // Fallback helper hydrates cleanly when primary WFS returns 404/empty
+  const wfsFail = jest.fn(async () => {
+    throw new Error("WFS request failed with HTTP 404.");
+  });
+  const fallbackLoader = jest.fn(async () => ({
+    type: "FeatureCollection",
+    features: [{ type: "Feature", properties: { uid: "12_1001", pm25_risk_tier: "HIGH", pm25_latest_mean: 48.2 }, geometry: null }],
+  }));
+  const hydrated = await hydrateGeoLibreVectorLayer({
+    project,
+    layerId: "corestack-shrug_pm25",
+    fetchFeatureCollection: wfsFail,
+    fallbackApiUrl: "https://geoserver.core-stack.org/api/v1",
+    fetchFallback: fallbackLoader,
+  });
+  const ready = hydrated.layers.find((item) => item.id === "corestack-shrug_pm25");
+  expect(fallbackLoader).toHaveBeenCalledTimes(1);
+  expect(ready.metadata.loadState).toBe("loaded");
+  expect(ready.metadata.featureCount).toBe(1);
+});
+
+test("uses local-first CoRE Stack geocoder preferences instead of nominatim", async () => {
+  const prevApi = process.env.REACT_APP_API_URL;
+  const prevLocal = process.env.REACT_APP_LOCAL_ONLY;
+  const prevProvider = process.env.REACT_APP_GEOCODER_PROVIDER;
+  try {
+    delete process.env.REACT_APP_GEOCODER_PROVIDER;
+    delete process.env.REACT_APP_LOCAL_ONLY;
+    process.env.REACT_APP_API_URL = "http://127.0.0.1:8000/api/v1";
+
+    const project = await buildGeoLibreProject({ ...location });
+    expect(project.preferences.geocoding).toEqual({
+      providerId: "corestack",
+      baseUrl: "http://127.0.0.1:8000",
+      apiKeys: {},
+    });
+
+    delete process.env.REACT_APP_API_URL;
+    process.env.REACT_APP_LOCAL_ONLY = "true";
+    expect(resolveGeoLibreGeocodingPreferences()).toEqual({
+      providerId: "none",
+      apiKeys: {},
+    });
+
+    process.env.REACT_APP_GEOCODER_PROVIDER = "custom-local";
+    expect(resolveGeoLibreGeocodingPreferences()).toEqual({
+      providerId: "custom-local",
+      apiKeys: {},
+    });
+  } finally {
+    if (prevApi === undefined) delete process.env.REACT_APP_API_URL;
+    else process.env.REACT_APP_API_URL = prevApi;
+    if (prevLocal === undefined) delete process.env.REACT_APP_LOCAL_ONLY;
+    else process.env.REACT_APP_LOCAL_ONLY = prevLocal;
+    if (prevProvider === undefined) delete process.env.REACT_APP_GEOCODER_PROVIDER;
+    else process.env.REACT_APP_GEOCODER_PROVIDER = prevProvider;
+  }
 });

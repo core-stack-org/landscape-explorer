@@ -62,7 +62,7 @@ const GeoLibreLegend = ({ legends = [] }) => {
 
   return (
     <div ref={containerRef} className="pointer-events-none absolute z-20 overflow-hidden" style={{ left: bounds.x, top: bounds.y, width: bounds.width, height: bounds.height }}>
-    <aside ref={cardRef} aria-label="Raster legend" className="pointer-events-auto absolute w-72 overflow-auto rounded-lg border border-slate-200 bg-white/95 text-slate-800 shadow-xl backdrop-blur-sm" style={{ left: position.left, top: position.top, maxWidth: position.width, maxHeight: position.height }}>
+    <aside ref={cardRef} aria-label="Raster legend" className="pointer-events-auto absolute w-72 overflow-auto rounded-lg border border-slate-200 bg-white/95 text-slate-800 shadow-xl backdrop-blur-sm dark:border-slate-700 dark:bg-slate-900/95 dark:text-slate-100" style={{ left: position.left, top: position.top, maxWidth: position.width, maxHeight: position.height }}>
       <div className="flex items-center">
       <button type="button" aria-label="Move raster legend" title="Drag to move; arrow keys to reposition; Home to reset" className="cursor-move touch-none px-3 py-2"
         onPointerDown={event => {
@@ -96,12 +96,12 @@ const GeoLibreLegend = ({ legends = [] }) => {
       </div>
 
       {!collapsed && (
-        <div className="border-t border-slate-200 px-3 pb-3 pt-2">
+        <div className="border-t border-slate-200 px-3 pb-3 pt-2 dark:border-slate-700">
           {legends.length > 1 ? (
             <label className="block">
               <span className="sr-only">Visible layer legend</span>
               <select
-                className="mb-3 w-full rounded-md border border-slate-300 bg-white px-2 py-1.5 text-sm"
+                className="mb-3 w-full rounded-md border border-slate-300 bg-white px-2 py-1.5 text-sm dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
                 value={selected.title}
                 onChange={(event) => setSelectedTitle(event.target.value)}
               >
