@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ExternalLink, X } from 'lucide-react';
 import SearchableList from '../SearchableList';
+import LocationCodeBadge from '../../LocationCodeBadge';
 import { WhatThisPlaceIs, WaterSection, SoilSection, TreeCoverSection, FeaturesPressures,StressPatternsSection } from './mwsSections';
 import AnalyzePanel from '../analyze/AnalyzePanel';
 import { ViewPills } from '../analyze/analyzeUi';
@@ -65,6 +66,7 @@ export default function MwsTab({
   analyzeScope,
   chatOpen,
   onOpenChat,
+  locationCode = null,
 }) {
   const [showAllSelected, setShowAllSelected] = useState(false);
   const selectedCount = selectedMws.length;
@@ -89,6 +91,7 @@ export default function MwsTab({
       {showOverview && (
         <>
           <WhatThisPlaceIs record={record} />
+          {locationCode && <LocationCodeBadge {...locationCode} />}
           <WaterSection record={record} />
           <SoilSection record={record} />
           <TreeCoverSection record={record} />

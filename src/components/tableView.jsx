@@ -1,7 +1,8 @@
-import React,{useState,useEffect,useMemo} from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
 import FilterListIcon from "@mui/icons-material/FilterList";
 import Tooltip from "@mui/material/Tooltip";
+import { scoreFuzzyMatch } from "../utils/fuzzySearch";
 
 
 export default function TableView({
@@ -33,17 +34,27 @@ export default function TableView({
   }, [rows, columnFilters]);
 
   const searchedRows = useMemo(() => {
+    const columnEntries = Object.entries(searchMap).filter(([, val]) => String(val || "").trim());
+    const globalQuery = String(searchText || "").trim();
+    if (!columnEntries.length && !globalQuery) return filteredRows;
+
+    const matchesQuery = (candidateVal, query) => {
+      if (candidateVal === null || candidateVal === undefined) return false;
+      const candidateStr = String(candidateVal);
+      const qLower = query.toLowerCase();
+      if (candidateStr.toLowerCase().includes(qLower)) return true;
+      return scoreFuzzyMatch(query, [candidateStr], { ordinalGuard: true }) >= 0.58;
+    };
+
     return filteredRows.filter((row) => {
-      return Object.entries(searchMap).every(([key, value]) => {
-        if (!value) return true;
-  
-        return row[key]
-          ?.toString()
-          .toLowerCase()
-          .includes(value.toLowerCase());
-      });
+      const colsOk = columnEntries.every(([key, value]) =>
+        matchesQuery(row[key], String(value).trim())
+      );
+      if (!colsOk) return false;
+      if (!globalQuery) return true;
+      return headers.some((col) => matchesQuery(row[col.key], globalQuery));
     });
-  }, [filteredRows, searchMap]);
+  }, [filteredRows, headers, searchMap, searchText]);
   
   const getSortableValue = (val) => {
     if (!val) return "";
@@ -132,6 +143,22 @@ export default function TableView({
 
   return (
     <div className="mt-2 bg-white rounded-md shadow-sm overflow-x-auto w-full p-0">
+      <div className="flex items-center justify-between gap-2 px-3 py-2 border-b border-gray-100 bg-gray-50/70">
+        <input
+          type="search"
+          value={searchText}
+          onChange={(e) => {
+            setSearchText(e.target.value);
+            setCurrentPage(1);
+          }}
+          placeholder="Filter table rows (supports typos)…"
+          aria-label="Filter table rows"
+          className="w-64 max-w-full rounded border border-gray-300 bg-white px-2.5 py-1 text-xs text-gray-700 focus:border-blue-500 focus:outline-none"
+        />
+        <span className="text-[11px] text-gray-500">
+          {searchedRows.length} of {filteredRows.length} rows
+        </span>
+      </div>
       <table className="min-w-[1200px] text-[7px] sm:text-[8px] md:text-[9px] lg:text-[10px] xl:text-[12px] 2xl:text-[14px] border border-gray-200">
         <thead className="bg-gray-100 font-medium">
           <tr className="border-b">

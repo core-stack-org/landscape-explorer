@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import WaterbodyTab from './WaterbodyTab';
 
 // Trimmed from the live feature for waterbody 4449790, which is the record the
@@ -151,4 +151,34 @@ it('drops the hydrology rows when the record has no numbers for them', () => {
 it('rounds a large catchment area and keeps it readable', () => {
   renderTab({ ...riverProps, max_catchment_area: 1324.4712 });
   expect(screen.getByText('1,324 ha')).toBeTruthy();
+});
+
+it('makes large village and MWS lists searchable when exceeding SEARCH_THRESHOLD (4)', () => {
+  jest.useFakeTimers();
+  try {
+    renderTab({
+      ...riverProps,
+      intersecting_villages: JSON.stringify([
+        'Goasol',
+        'Sugapahari',
+        'Chakai',
+        'Bhurkunda',
+        'Ratanpur',
+      ]),
+      mws_uid_list: '12_1|12_2|12_3|12_4|12_5',
+    });
+
+    const villageSearch = screen.getByPlaceholderText('Find among 5 villages');
+    expect(villageSearch).toBeTruthy();
+    expect(screen.getByPlaceholderText('Find among 5 micro-watersheds')).toBeTruthy();
+
+    fireEvent.change(villageSearch, { target: { value: 'Sugapahri' } });
+    act(() => {
+      jest.advanceTimersByTime(150);
+    });
+    expect(screen.getByText('Sugapahari')).toBeTruthy();
+    expect(screen.queryByText('Chakai')).toBeNull();
+  } finally {
+    jest.useRealTimers();
+  }
 });

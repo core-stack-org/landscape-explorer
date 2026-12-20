@@ -59,11 +59,16 @@ export const useGlobalWaterData = ({
   useEffect(() => {
     const fetchAll = async () => {
 
+      const geoserverBaseUrl = `${(
+        process.env.REACT_APP_GEOSERVER_URL ||
+        "https://geoserver.core-stack.org:8443/geoserver/"
+      ).replace(/\/+$/, "")}/`;
+
       const fetchWFS = async (typeName) => {
         if (!typeName) return null;
 
         const workspace = typeName.split(":")[0];
-        const base = `https://geoserver.core-stack.org:8443/geoserver/${workspace}/wms?`;
+        const base = `${geoserverBaseUrl}${workspace}/wms?`;
 
         const params = new URLSearchParams({
           service: "WFS",
@@ -134,21 +139,10 @@ export const useGlobalWaterData = ({
 
         const safeDistrict = transformName(d);
         const safeBlock = transformName(b);
-       // NEW: DROUGHT FETCH FOR TEHSIL
-      const droughtTypeName = `drought:${safeDistrict}_${safeBlock}_drought`;
+        // NEW: DROUGHT FETCH FOR TEHSIL
+        const droughtTypeName = `drought:${safeDistrict}_${safeBlock}_drought`;
 
-// PRINT FULL URL BEFORE FETCHING
-          const droughtWorkspace = droughtTypeName.split(":")[0];
-          const droughtBase = `https://geoserver.core-stack.org:8443/geoserver/${droughtWorkspace}/wms?`;
-          const droughtParams = new URLSearchParams({
-            service: "WFS",
-            version: "1.0.0",
-            request: "GetFeature",
-            typeName: droughtTypeName,
-            outputFormat: "application/json",
-          });
-
-          drought = await fetchWFS(droughtTypeName);
+        drought = await fetchWFS(droughtTypeName);
 
         if (drought?.features) {
           setTehsilDrought(

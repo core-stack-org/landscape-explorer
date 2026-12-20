@@ -1,8 +1,11 @@
 import React, { useState } from "react";
 import newLogo from "../assets/newlogoWhite.png";
 import { useLocation } from "react-router-dom";
-import { BookOpen, Compass, ExternalLink, FileSpreadsheet, Info } from "lucide-react";
+import { BookOpen, ExternalLink, FileSpreadsheet, Info, X } from "lucide-react";
 import { downloadExcel } from "./landscape-explorer/utils/downloadHelper";
+import CopyDeepLinkButton from "../deepLinks/CopyDeepLinkButton";
+import { OmniboxSearchBar } from "./kyl_location";
+import LocationCodeBadge from "./LocationCodeBadge";
 
 const HeaderTooltip = ({ children, text }) => (
   <div className="group relative">
@@ -16,7 +19,13 @@ const HeaderTooltip = ({ children, text }) => (
   </div>
 );
 
-const LandingNavbar = ({ downloadScope = null }) => {
+const LandingNavbar = ({
+  downloadScope = null,
+  resolveShareUrl = null,
+  exploreSearch = null,
+  activeLocationCode = null,
+  onClearLocationCode = null,
+}) => {
   const location = useLocation();
   const isExploreDataPage = location.pathname === "/explore_data";
   const isHomePage = location.pathname === "/";
@@ -80,7 +89,16 @@ const LandingNavbar = ({ downloadScope = null }) => {
             </span>
           </a>
 
-          <div className="flex flex-wrap gap-3 items-center justify-center">
+          <div className="flex flex-wrap gap-2.5 items-center justify-center">
+            {isExploreDataPage && exploreSearch && (
+              <OmniboxSearchBar
+                compact
+                enableGooglePlaces={false}
+                placeholder="Search place, OLC/DIGIPIN, lat,lon, layers…"
+                {...exploreSearch}
+              />
+            )}
+
             {isExploreDataPage && (
               <>
                 <HeaderTooltip text="Learn how to use CoRE Stack STAC specs with Geolibre">
@@ -89,7 +107,7 @@ const LandingNavbar = ({ downloadScope = null }) => {
                     target="_blank"
                     rel="noopener noreferrer"
                     className="flex items-center justify-center rounded-lg border border-[#F9AB00] bg-[#FFF7E0] px-3 py-1.5 text-[13px] font-medium text-[#9A5B00] transition-colors duration-200 hover:bg-[#FDE7B2] focus:outline-none"
-                    aria-label="Open CoRE Stack Notebooks in Google Colab"
+                    aria-label="Open CoRE Stack STAC Usage Guide"
                   >
                     <BookOpen className="h-3.5 w-3.5" />
                     <span className="ml-2">STAC Usage Guide</span>
@@ -122,6 +140,13 @@ const LandingNavbar = ({ downloadScope = null }) => {
                     <BookOpen className="h-3.5 w-3.5" />
                     <span className="ml-2">CoRE Stack Notebooks</span>
                   </a>
+                </HeaderTooltip>
+
+                <HeaderTooltip text={canDownloadDataSheet ? "Copy a shareable link to this exact map view and active layers." : "Select a state, district, and tehsil to share a link."}>
+                  <CopyDeepLinkButton
+                    resolveUrl={resolveShareUrl}
+                    disabled={!canDownloadDataSheet}
+                  />
                 </HeaderTooltip>
 
                 <HeaderTooltip text="Learn how to use GeoLibre with CoRE Stack.">
@@ -194,7 +219,11 @@ const LandingNavbar = ({ downloadScope = null }) => {
             )}
 
             {isKylDashboard && (
-              <div className="relative">
+              <>
+                <HeaderTooltip text="Copy a shareable link to this dashboard view.">
+                  <CopyDeepLinkButton resolveUrl={resolveShareUrl} />
+                </HeaderTooltip>
+                <div className="relative">
                 <button
                   className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-gradient-to-r from-purple-50 to-indigo-50 hover:from-purple-100 hover:to-indigo-100 transition-all duration-200 group border border-purple-200"
                   onClick={handleIndicatorsClick}
@@ -214,11 +243,27 @@ const LandingNavbar = ({ downloadScope = null }) => {
                     </p>
                   </div>
                 )}
-              </div>
+                </div>
+              </>
             )}
           </div>
         </div>
       </div>
+      {isExploreDataPage && activeLocationCode && (
+        <div className="flex items-center justify-between bg-slate-50 border-t border-slate-200 px-4">
+          <LocationCodeBadge compact {...activeLocationCode} />
+          {onClearLocationCode && (
+            <button
+              type="button"
+              onClick={onClearLocationCode}
+              aria-label="Dismiss active location code"
+              className="rounded p-1 text-slate-400 hover:bg-slate-200 hover:text-slate-700"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          )}
+        </div>
+      )}
     </nav>
   );
 };
