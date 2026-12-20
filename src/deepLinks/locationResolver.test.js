@@ -136,6 +136,83 @@ describe("resolveAdminHierarchy", () => {
       block: null,
     });
   });
+
+  it("resolves historical India place aliases and Indic spelling typos while keeping ambiguity safe", () => {
+    const richStates = [
+      ...STATES_FIXTURE,
+      {
+        label: "Andhra Pradesh",
+        state_id: "31",
+        district: [
+          {
+            label: "Ananthapur",
+            district_id: "441",
+            blocks: [{ label: "Talupula", block_id: "11129" }],
+          },
+        ],
+      },
+      {
+        label: "Odisha",
+        state_id: "21",
+        district: [
+          {
+            label: "Bargarh",
+            district_id: "380",
+            blocks: [{ label: "Bhatli", block_id: "3801" }],
+          },
+        ],
+      },
+      {
+        label: "West Bengal",
+        state_id: "19",
+        district: [
+          {
+            label: "Darjiling",
+            district_id: "327",
+            blocks: [{ label: "Karsiyang", block_id: "3271" }],
+          },
+        ],
+      },
+    ];
+
+    const orissaAlias = resolveAdminHierarchy(richStates, {
+      state: "Orissa",
+      district: "Baragarh",
+      tehsil: "Bhatli",
+    });
+    expect(orissaAlias.state?.label).toBe("Odisha");
+    expect(orissaAlias.district?.label).toBe("Bargarh");
+    expect(orissaAlias.block?.label).toBe("Bhatli");
+
+    const wbAlias = resolveAdminHierarchy(richStates, {
+      state: "West Bengal",
+      district: "Darjeeling",
+      tehsil: "Kurseong",
+    });
+    expect(wbAlias.district?.label).toBe("Darjiling");
+    expect(wbAlias.block?.label).toBe("Karsiyang");
+
+    const apAlias = resolveAdminHierarchy(richStates, {
+      district: "Anantapur",
+      tehsil: "Talupula",
+    });
+    expect(apAlias.state?.label).toBe("Andhra Pradesh");
+    expect(apAlias.district?.label).toBe("Ananthapur");
+
+    const typoMatch = resolveAdminHierarchy(richStates, {
+      state: "Meghalya",
+      district: "Souht Garo Hills",
+      tehsil: "Baghmara",
+    });
+    expect(typoMatch.state?.label).toBe("Meghalaya");
+    expect(typoMatch.district?.label).toBe("South Garo Hills");
+    expect(typoMatch.block?.label).toBe("Baghmara (Gasuapara)");
+
+    // Fuzzy duplicate "Aurangbaad" without state remains ambiguous -> null
+    expect(
+      resolveAdminHierarchy(richStates, { district: "Aurangbaad" })
+    ).toEqual({ state: null, district: null, block: null });
+  });
 });
 
 describe("adminLabelsFromSelection", () => {

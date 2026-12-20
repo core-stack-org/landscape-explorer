@@ -1,10 +1,11 @@
 // src/components/kyl_rightSidebar.jsx
 import KML from 'ol/format/KML';
 import GeoJSON from 'ol/format/GeoJSON';
+import { getCenter } from 'ol/extent';
 import { Style, Stroke, Fill, Circle as CircleStyle ,Icon} from "ol/style";
 import Feature from "ol/Feature";
 import Point from "ol/geom/Point";
-import { fromLonLat } from "ol/proj";
+import { fromLonLat, toLonLat } from "ol/proj";
 import VectorLayer from "ol/layer/Vector";
 import VectorSource from "ol/source/Vector";
 import { useNavigate } from "react-router-dom";
@@ -1929,7 +1930,7 @@ const sheet5Count =
                             </td>
                             <td className="px-4 py-2.5 text-center">
                               <a
-                                href={`https://geoserver.core-stack.org/api/v1/generate_mws_report/?state=${transformName(state?.label)}&district=${transformName(district?.label)}&block=${transformName(block?.label)}&uid=${item.name}`}
+                                href={`${(process.env.REACT_APP_API_URL || "http://localhost:8000/api/v1").replace(/\/+$/, "")}/generate_mws_report/?state=${transformName(state?.label)}&district=${transformName(district?.label)}&block=${transformName(block?.label)}&uid=${item.name}`}
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 className="inline-flex items-center gap-1 text-indigo-600 hover:text-indigo-800 font-semibold"
@@ -2339,12 +2340,68 @@ const sheet5Count =
     });
   }, [multiMwsSelected, setPanelView, setAskChat, setAnalyzeSessions]);
 
+  const resolveFeatureLocation = React.useCallback((layerRef, matchFn, meta = {}) => {
+    try {
+      const features = layerRef?.current?.getSource?.()?.getFeatures?.() || [];
+      const matched = features.find((feat) => {
+        try {
+          return matchFn(feat.getProperties?.() || {}, feat);
+        } catch {
+          return false;
+        }
+      });
+      if (!matched) return null;
+      const geom = matched.getGeometry?.();
+      if (!geom) return null;
+      const wgs84Geom = new GeoJSON().writeGeometryObject(geom, {
+        dataProjection: 'EPSG:4326',
+        featureProjection: 'EPSG:3857',
+      });
+      const [lon, lat] = toLonLat(getCenter(geom.getExtent()));
+      if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
+      return {
+        geometry: wgs84Geom,
+        latitude: lat,
+        longitude: lon,
+        state: state?.label || null,
+        district: district?.label || null,
+        tehsil: block?.label || null,
+        ...meta,
+      };
+    } catch {
+      return null;
+    }
+  }, [block?.label, district?.label, state?.label]);
+
+  const mwsLocationCode = React.useMemo(() => {
+    if (mwsUid == null) return null;
+    if (mapHits.mws?.uid === mwsUid && (mapHits.mws.geometry || (mapHits.mws.latitude != null && mapHits.mws.longitude != null))) {
+      return {
+        geometry: mapHits.mws.geometry || null,
+        latitude: mapHits.mws.latitude ?? null,
+        longitude: mapHits.mws.longitude ?? null,
+        entityType: 'mws',
+        entityId: mwsUid,
+        entityName: `Micro-watershed ${mwsUid}`,
+        state: state?.label || null,
+        district: district?.label || null,
+        tehsil: block?.label || null,
+      };
+    }
+    return resolveFeatureLocation(
+      mwsLayerRef,
+      (props) => String(props.uid) === String(mwsUid),
+      { entityType: 'mws', entityId: mwsUid, entityName: `Micro-watershed ${mwsUid}` }
+    );
+  }, [block?.label, district?.label, mapHits.mws, mwsLayerRef, mwsUid, resolveFeatureLocation, state?.label]);
+
   const mwsBundle = {
     // The MWS the panel is about, resolved from the selection rather than the
     // raw click (panelMwsUid). Everything downstream -- the analyse session
     // key, the chat, the report link -- has to agree on this one id.
     uid: mwsUid,
     record: mwsRecord,
+    locationCode: mwsLocationCode,
     view: viewFor('mws', mwsUid),
     onSelectView: selectView('mws', mwsUid),
     analyzeScope,
@@ -2364,10 +2421,37 @@ const sheet5Count =
     buildVillageReportUrl,
   };
 
+  const waterbodyLocationCode = React.useMemo(() => {
+    if (waterbodyUid == null) return null;
+    if (mapHits.waterbody?.geometry || (mapHits.waterbody?.latitude != null && mapHits.waterbody?.longitude != null)) {
+      return {
+        geometry: mapHits.waterbody.geometry || null,
+        latitude: mapHits.waterbody.latitude ?? null,
+        longitude: mapHits.waterbody.longitude ?? null,
+        entityType: 'waterbody',
+        entityId: waterbodyUid,
+        entityName:
+          mapHits.waterbody?.properties?.waterbody_type_name &&
+          mapHits.waterbody.properties.waterbody_type_name !== 'NA'
+            ? mapHits.waterbody.properties.waterbody_type_name
+            : `Waterbody ${waterbodyUid}`,
+        state: state?.label || null,
+        district: district?.label || null,
+        tehsil: block?.label || null,
+      };
+    }
+    return resolveFeatureLocation(
+      waterbodiesLayerRef,
+      (props) => String(props.UID ?? props.wb_id ?? props.id) === String(waterbodyUid),
+      { entityType: 'waterbody', entityId: waterbodyUid }
+    );
+  }, [block?.label, district?.label, mapHits.waterbody, resolveFeatureLocation, state?.label, waterbodiesLayerRef, waterbodyUid]);
+
   const waterbodyPanelBundle = {
     view: viewFor('waterbody', waterbodyUid),
     onSelectView: selectView('waterbody', waterbodyUid),
     analyzeScope,
+    locationCode: waterbodyLocationCode,
   };
 
   const farmBundle = {
@@ -2380,17 +2464,50 @@ const sheet5Count =
   const villageRecord = mapHits.village
     ? villageJson?.find((v) => String(v.village_id) === String(mapHits.village.id)) ?? null
     : null;
+  const villageIdResolved = mapHits.village?.id ?? null;
+  const villageNameResolved =
+    mapHits.village?.properties?.vill_name ??
+    villageRecord?.vill_name ??
+    villageRecord?.village_name ??
+    null;
+
+  const villageLocationCode = React.useMemo(() => {
+    if (villageIdResolved == null) return null;
+    if (villageRecord?.latitude != null && villageRecord?.longitude != null) {
+      return {
+        latitude: Number(villageRecord.latitude),
+        longitude: Number(villageRecord.longitude),
+        entityType: 'village',
+        entityId: villageIdResolved,
+        entityName: villageNameResolved || `Village ${villageIdResolved}`,
+        state: state?.label || null,
+        district: district?.label || null,
+        tehsil: block?.label || null,
+      };
+    }
+    return resolveFeatureLocation(
+      boundaryLayerRef,
+      (props) => String(props.vill_ID ?? props.village_id ?? props.id) === String(villageIdResolved),
+      {
+        entityType: 'village',
+        entityId: villageIdResolved,
+        entityName: villageNameResolved || `Village ${villageIdResolved}`,
+      }
+    );
+  }, [block?.label, boundaryLayerRef, district?.label, resolveFeatureLocation, state?.label, villageIdResolved, villageNameResolved, villageRecord]);
+
   const villageBundle = {
     record: villageRecord,
     // Set from villageNameIndex when picked off the Village tab's list
     // (handleSelectVillage) — village is never a map-click hit any more.
     name: mapHits.village?.properties?.vill_name ?? null,
-    villageId: mapHits.village?.id ?? null,
+    villageId: villageIdResolved,
+    locationCode: villageLocationCode,
     buildVillageReportUrl,
     onBackToList: handleBackToVillageList,
     selectedMwsCount: allSelectedMWSIds.length,
-    view: viewFor('village', mapHits.village?.id ?? null),
-    onSelectView: selectView('village', mapHits.village?.id ?? null),
+    view: viewFor('village', villageIdResolved),
+    onSelectView: selectView('village', villageIdResolved),
     analyzeScope,
   };
 

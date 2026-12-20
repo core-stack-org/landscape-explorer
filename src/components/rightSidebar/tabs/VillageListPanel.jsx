@@ -30,6 +30,7 @@ export default function VillageListPanel({ villages = [], onSelectVillage, selec
         items={villages}
         total={villages.length}
         getLabel={(v) => v.villageName || 'Unknown'}
+        getSearchText={(v) => [v.villageName, v.villageId].filter(Boolean)}
         itemKey={(v) => String(v.villageId)}
         maxHeight={360}
         searchPlaceholder={`Find among ${villages.length} villages`}

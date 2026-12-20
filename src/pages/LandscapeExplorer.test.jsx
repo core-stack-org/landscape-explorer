@@ -254,4 +254,165 @@ describe("LandscapeExplorer (/explore_data) deep-link integration", () => {
       jest.useRealTimers();
     }
   });
+
+  it("focuses spatial ?olc= deep link via commandRef, updates badge, and handles omnibox layer/code selection", async () => {
+    mockRouterState.reset(
+      "/explore_data?state=Bihar&district=Jamui&tehsil=Jamui&olc=7JWVJ6F7%2B46"
+    );
+
+    render(
+      <RecoilRoot initializeState={({ set }) => set(stateDataAtom, STATES_FIXTURE)}>
+        <LandscapeExplorer />
+      </RecoilRoot>
+    );
+
+    await waitFor(() => expect(buildGeoLibreProject).toHaveBeenCalledTimes(1));
+    expect(buildGeoLibreProject).toHaveBeenCalledWith(
+      expect.objectContaining({
+        initialCamera: expect.objectContaining({
+          mode: "bbox",
+          bbox: expect.any(Array),
+        }),
+      })
+    );
+
+    const mockFocusLocation = jest.fn();
+    const mockSetVisibility = jest.fn();
+    capturedFrameProps.commandRef.current = {
+      focusLocation: mockFocusLocation,
+      setVisibility: mockSetVisibility,
+    };
+
+    act(() => {
+      capturedFrameProps.onWorkspaceReady?.();
+    });
+
+    expect(mockFocusLocation).toHaveBeenCalledWith(
+      expect.objectContaining({ label: "7JWVJ6F7+46", zoom: 15 })
+    );
+    expect(capturedNavbarProps.activeLocationCode).toEqual(
+      expect.objectContaining({ code: "7JWVJ6F7+46" })
+    );
+
+    act(() => {
+      capturedNavbarProps.exploreSearch.onLayerSelect({ layerId: "shrug_pm25" });
+    });
+    expect(mockSetVisibility).toHaveBeenCalledWith("corestack-shrug_pm25", true);
+
+    act(() => {
+      capturedNavbarProps.exploreSearch.onCodeSelect({
+        latitude: 24.92,
+        longitude: 86.22,
+        canonicalCode: "7MP8W6CC+CC",
+        displayCode: "7MP8W6CC+CC",
+      });
+    });
+    expect(mockFocusLocation).toHaveBeenLastCalledWith(
+      expect.objectContaining({ lat: 24.92, lon: 86.22, label: "7MP8W6CC+CC" })
+    );
+    const params = new URLSearchParams(mockRouterState.location.search);
+    expect(params.get("code")).toBe("7MP8W6CC+CC");
+  });
+
+  it("tracks live GeoLibre camera pans in referenceCenter without reloading project and supports loaded MWS entity selection", async () => {
+    mockRouterState.reset("/explore_data?state=Bihar&district=Jamui&tehsil=Jamui");
+    const mwsFeature = {
+      type: "Feature",
+      properties: { uid: "12_312558", gp_name: "Jamui GP" },
+      geometry: {
+        type: "Polygon",
+        coordinates: [
+          [
+            [86.21, 24.91],
+            [86.23, 24.91],
+            [86.23, 24.93],
+            [86.21, 24.93],
+            [86.21, 24.91],
+          ],
+        ],
+      },
+    };
+    buildGeoLibreProject.mockResolvedValueOnce(
+      makeMockProject({ state: "Bihar", district: "Jamui", tehsil: "Jamui" }, [
+        {
+          id: "corestack-mws_layers",
+          type: "geojson",
+          visible: true,
+          metadata: { loadState: "loaded" },
+          geojson: { type: "FeatureCollection", features: [mwsFeature] },
+        },
+      ])
+    );
+
+    render(
+      <RecoilRoot initializeState={({ set }) => set(stateDataAtom, STATES_FIXTURE)}>
+        <LandscapeExplorer />
+      </RecoilRoot>
+    );
+
+    await waitFor(() =>
+      expect(capturedNavbarProps.exploreSearch.entityData?.mwsFeatures).toHaveLength(1)
+    );
+    expect(buildGeoLibreProject).toHaveBeenCalledTimes(1);
+
+    const mockFocusLocation = jest.fn();
+    capturedFrameProps.commandRef.current = {
+      focusLocation: mockFocusLocation,
+      setVisibility: jest.fn(),
+    };
+
+    // Pan/zoom inside GeoLibre updates live referenceCenter without rebuilding project
+    act(() => {
+      capturedFrameProps.onWorkspaceReady?.();
+      capturedFrameProps.onProjectState?.({
+        ...makeMockProject({ state: "Bihar", district: "Jamui", tehsil: "Jamui" }),
+        mapView: {
+          center: [86.31, 24.98],
+          zoom: 14,
+          bbox: [86.26, 24.94, 86.36, 25.02],
+        },
+      });
+    });
+
+    expect(buildGeoLibreProject).toHaveBeenCalledTimes(1);
+    expect(capturedNavbarProps.exploreSearch.referenceCenter).toEqual(
+      expect.objectContaining({
+        lat: 24.98,
+        lon: 86.31,
+        zoom: 14,
+        bbox: [86.26, 24.94, 86.36, 25.02],
+      })
+    );
+
+    // Selecting a loaded MWS entity focuses GeoLibre, sets LocationCodeBadge, and syncs ?code= deep link
+    act(() => {
+      capturedNavbarProps.exploreSearch.onEntitySelect({
+        entityType: "mws",
+        entityId: "12_312558",
+        label: "MWS 12_312558",
+        latitude: 24.92,
+        longitude: 86.22,
+        bbox: [86.21, 24.91, 86.23, 24.93],
+        locationCodes: { coreStackCode: "CS-MWS:12_312558@7MP8W6CC+CC" },
+        raw: mwsFeature,
+      });
+    });
+    expect(mockFocusLocation).toHaveBeenCalledWith(
+      expect.objectContaining({
+        lat: 24.92,
+        lon: 86.22,
+        bbox: [86.21, 24.91, 86.23, 24.93],
+        label: "MWS 12_312558",
+      })
+    );
+    expect(capturedNavbarProps.activeLocationCode).toEqual(
+      expect.objectContaining({
+        entityType: "mws",
+        entityId: "12_312558",
+        code: "CS-MWS:12_312558@7MP8W6CC+CC",
+      })
+    );
+    const params = new URLSearchParams(mockRouterState.location.search);
+    expect(params.get("code")).toBe("CS-MWS:12_312558@7MP8W6CC+CC");
+  });
 });

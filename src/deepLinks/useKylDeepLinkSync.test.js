@@ -223,4 +223,82 @@ describe("useKylDeepLinkSync", () => {
     expect(setCenter).toHaveBeenCalledWith([86920, 24880]);
     expect(setZoom).toHaveBeenCalledWith(12.5);
   });
+
+  it("focuses spatial code params (?code= / ?digipin= / ?q=) and preserves them across canonical URL rewrites", async () => {
+    mockRouterState.reset(
+      "/kyl_dashboard?state=bihar&district=banka&block=banka&code=7JWVJ6F7%2B46&q=12_34"
+    );
+
+    const setCenter = jest.fn();
+    const setZoom = jest.fn();
+    const cancelAnimations = jest.fn();
+    const setSearchLatLong = jest.fn();
+
+    const fakeMwsFeature = {
+      get: (k) => (k === "uid" ? "12_34" : null),
+      getProperties: () => ({ uid: "12_34", area: 120 }),
+    };
+
+    function CodeHarness({ boundaryLoadedVersion }) {
+      const [state, setState] = useState(null);
+      const [district, setDistrict] = useState(null);
+      const [block, setBlock] = useState(null);
+      const [lulcYear, setLulcYear] = useState("24_25");
+      const [showMWS, setShowMWS] = useState(true);
+      const [showVillages, setShowVillages] = useState(true);
+      const [manualSelectedMWS, setManualSelectedMWS] = useState([]);
+      const [, setSelectedMWSProfile] = useState(null);
+      const [, setHighlightMWS] = useState(null);
+      const [, setSelectedWaterbodyProfile] = useState(null);
+      const [mapHits, setMapHits] = useState({
+        clickId: 0, mws: null, village: null, farm: null, waterbody: null, plan: null, steward: null,
+      });
+      const [activeTab, setActiveTab] = useState(null);
+      const [panelView, setPanelView] = useState({});
+      const mapRef = useRef({
+        on: jest.fn(),
+        un: jest.fn(),
+        getView: () => ({ cancelAnimations, setCenter, setZoom }),
+      });
+      const mwsLayerRef = useRef({
+        getSource: () => ({ getFeatures: () => [fakeMwsFeature] }),
+      });
+      const boundaryLayerRef = useRef({ getSource: () => ({ getFeatures: () => [] }) });
+      const waterbodiesLayerRef = useRef(null);
+      const overlayActionsRef = useRef({});
+
+      useKylDeepLinkSync({
+        statesData: STATES_FIXTURE,
+        state, setState, district, setDistrict, block, setBlock,
+        lulcYear, setLulcYear, showMWS, setShowMWS, showVillages, setShowVillages,
+        showWB: false, showFarmBoundaries: false, showPlans: false, showStewards: false, showConnectivity: false,
+        currentLayer: [], handleLayerSelection: jest.fn(),
+        manualSelectedMWS, setManualSelectedMWS,
+        updateSelectedMWSStyle: jest.fn(), setSelectedMWSProfile, setHighlightMWS,
+        setSelectedWaterbodyProfile,
+        mapRef, mwsLayerRef, boundaryLayerRef, waterbodiesLayerRef,
+        boundaryLoadedVersion, villageJson: [],
+        mapHits, setMapHits, activeTab, setActiveTab, panelView, setPanelView,
+        overlayActionsRef, setSearchLatLong,
+      });
+      return null;
+    }
+
+    const { rerender } = render(<CodeHarness boundaryLoadedVersion={0} />);
+    await waitFor(() => {
+      const p = new URLSearchParams(mockRouterState.location.search);
+      expect(p.get("tehsil")).toBe("Banka");
+      expect(p.get("code")).toBe("7JWVJ6F7+46");
+      expect(p.get("q")).toBe("12_34");
+    });
+
+    act(() => {
+      rerender(<CodeHarness boundaryLoadedVersion={1} />);
+    });
+
+    await waitFor(() => expect(setSearchLatLong).toHaveBeenCalledTimes(1));
+    const [latArg, lonArg] = setSearchLatLong.mock.calls[0][0];
+    expect(latArg).toBeCloseTo(28.6228, 3);
+    expect(lonArg).toBeCloseTo(77.2130, 3);
+  });
 });

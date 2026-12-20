@@ -13,6 +13,7 @@ import {
   RWB_VIEWS,
 } from "./schema";
 import { adminLabelsFromSelection } from "./locationResolver";
+import { parseLocationSearchInput } from "../utils/locationCodes";
 
 // ── Primitive helpers ────────────────────────────────────────────────────────
 
@@ -286,11 +287,29 @@ export function parseAdminScopeParams(input) {
   };
 }
 
+export function parseSpatialCodeParams(input) {
+  const params = toSearchParams(input);
+  const code = cleanString(params.get("code"));
+  const olc = cleanString(params.get("olc"));
+  const digipin = cleanString(params.get("digipin"));
+  const q = cleanString(params.get("q"));
+  const primaryToken = code || olc || digipin || q;
+  const parsedCode = primaryToken ? parseLocationSearchInput(primaryToken) : null;
+  return {
+    code,
+    olc,
+    digipin,
+    q,
+    parsedCode,
+  };
+}
+
 // ── Route parsers ────────────────────────────────────────────────────────────
 
 export function parseExploreDataDeepLink(input) {
   const params = toSearchParams(input);
   const scope = parseAdminScopeParams(params);
+  const spatial = parseSpatialCodeParams(params);
   const hasLayersParam = params.has("layers");
   const rawLayers = cleanString(params.get("layers"));
   let layers = null;
@@ -312,12 +331,14 @@ export function parseExploreDataDeepLink(input) {
     camera: parseCameraParams(params),
     basemap: parseSafeHttpUrl(params.get("basemap")),
     hover: parseBooleanParam(params.get("hover")),
+    ...spatial,
   };
 }
 
 export function parseKylDashboardDeepLink(input) {
   const params = toSearchParams(input);
   const scope = parseAdminScopeParams(params);
+  const spatial = parseSpatialCodeParams(params);
 
   const mwsRaw = params.get("mws") || params.get("mwsId") || "";
   const mwsIds = parseListParam(mwsRaw);
@@ -356,6 +377,7 @@ export function parseKylDashboardDeepLink(input) {
     mwsBoundary: parseBooleanParam(params.get("mwsBoundary")),
     villagesBoundary: parseBooleanParam(params.get("villagesBoundary")),
     camera: parseCameraParams(params),
+    ...spatial,
   };
 }
 
@@ -471,7 +493,7 @@ export function buildHomeUrl(selection = {}, options = {}) {
 }
 
 export function buildExploreDataUrl(
-  { state, district, tehsil, block, layers, camera, basemap, hover } = {},
+  { state, district, tehsil, block, layers, camera, basemap, hover, code, olc, digipin, q } = {},
   options = {}
 ) {
   const labels = adminLabelsFromSelection({ state, district, tehsil, block });
@@ -493,6 +515,10 @@ export function buildExploreDataUrl(
   const safeBasemap = parseSafeHttpUrl(basemap);
   if (safeBasemap) params.basemap = safeBasemap;
   if (hover === true) params.hover = "1";
+  if (cleanString(code)) params.code = cleanString(code);
+  if (cleanString(olc)) params.olc = cleanString(olc);
+  if (cleanString(digipin)) params.digipin = cleanString(digipin);
+  if (cleanString(q)) params.q = cleanString(q);
 
   return buildRouteUrl(ROUTES.EXPLORE_DATA, params, options);
 }
@@ -515,6 +541,10 @@ export function buildKylDashboardUrl(
     mwsBoundary,
     villagesBoundary,
     camera,
+    code,
+    olc,
+    digipin,
+    q,
   } = {},
   options = {}
 ) {
@@ -555,6 +585,11 @@ export function buildKylDashboardUrl(
   if (villagesBoundary === false) params.villagesBoundary = "0";
 
   Object.assign(params, formatCameraParams(camera));
+
+  if (cleanString(code)) params.code = cleanString(code);
+  if (cleanString(olc)) params.olc = cleanString(olc);
+  if (cleanString(digipin)) params.digipin = cleanString(digipin);
+  if (cleanString(q)) params.q = cleanString(q);
 
   return buildRouteUrl(ROUTES.KYL_DASHBOARD, params, options);
 }

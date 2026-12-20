@@ -1,9 +1,13 @@
 import { act, render, screen } from "@testing-library/react";
+import { createRef } from "react";
+import { resolveGeoLibreViewer } from "../../config/geolibre.config";
 import GeoLibreFrame, {
   applyGlobalHoverState,
   formatGeoLibreLog,
   geoLibreProjectLoadSignature,
 } from "./GeoLibreFrame";
+
+const VIEWER_ORIGIN = resolveGeoLibreViewer().origin;
 
 const project = {
   version: "0.2.0",
@@ -24,7 +28,7 @@ const project = {
 const announceReady = (frame, version = "2.6.0") => {
   window.dispatchEvent(
     new MessageEvent("message", {
-      origin: "https://web.geolibre.app",
+      origin: VIEWER_ORIGIN,
       source: frame.contentWindow,
       data: { type: "geolibre:ready", version },
     })
@@ -32,7 +36,7 @@ const announceReady = (frame, version = "2.6.0") => {
 };
 
 const receive = (frame, data) => act(() => {
-  window.dispatchEvent(new MessageEvent("message", { origin: "https://web.geolibre.app", source: frame.contentWindow, data }));
+  window.dispatchEvent(new MessageEvent("message", { origin: VIEWER_ORIGIN, source: frame.contentWindow, data }));
 });
 const initializeMap = (frame, postMessage, snapshot = project) => {
   const load = postMessage.mock.calls.map(([message]) => message).filter(message => message.type === "geolibre:load-project").at(-1);
@@ -189,7 +193,7 @@ describe("GeoLibre iframe bridge", () => {
         project,
         seq: 1,
       }),
-      "https://web.geolibre.app"
+      VIEWER_ORIGIN
     );
 
     initializeMap(frame, postMessage);
@@ -199,7 +203,7 @@ describe("GeoLibre iframe bridge", () => {
         method: "fitBounds",
         params: { bounds: project.mapView.bbox },
       }),
-      "https://web.geolibre.app"
+      VIEWER_ORIGIN
     );
   });
 
@@ -230,7 +234,7 @@ describe("GeoLibre iframe bridge", () => {
     expect(screen.getByText(/GeoLibre 3\.0\.0 · rolling host/i)).toBeTruthy();
     expect(postMessage).toHaveBeenCalledWith(
       expect.objectContaining({ type: "geolibre:load-project", project }),
-      "https://web.geolibre.app"
+      VIEWER_ORIGIN
     );
   });
 
@@ -306,7 +310,7 @@ describe("GeoLibre iframe bridge", () => {
         project: hydratedProject,
         seq: 2,
       }),
-      "https://web.geolibre.app"
+      VIEWER_ORIGIN
     );
     act(() => jest.advanceTimersByTime(1500));
     expect(
@@ -375,7 +379,7 @@ describe("GeoLibre iframe bridge", () => {
     act(() => {
       window.dispatchEvent(
         new MessageEvent("message", {
-          origin: "https://web.geolibre.app",
+          origin: VIEWER_ORIGIN,
           source: frame.contentWindow,
           data: { type: "geolibre:state", seq: 1, project: viewerProject },
         })
@@ -383,5 +387,74 @@ describe("GeoLibre iframe bridge", () => {
     });
 
     expect(onProjectState).toHaveBeenCalledWith(viewerProject);
+  });
+
+  it("supports focusLocation command with fitBounds/setView fallback and setVisibility", async () => {
+    const commandRef = createRef();
+    render(<GeoLibreFrame project={project} commandRef={commandRef} />);
+    const frame = screen.getByTitle("GeoLibre GIS workspace");
+    const postMessage = jest.spyOn(frame.contentWindow, "postMessage");
+
+    act(() => announceReady(frame));
+    initializeMap(frame, postMessage);
+
+    let okPromise;
+    act(() => {
+      okPromise = commandRef.current.focusLocation({
+        lat: 24.84,
+        lon: 93.04,
+        zoom: 15,
+        label: "Target",
+      });
+    });
+    const focusCmd = postMessage.mock.calls
+      .map(([msg]) => msg)
+      .filter((msg) => msg.type === "geolibre:command" && msg.command === "focusLocation")
+      .at(-1);
+    expect(focusCmd).toBeTruthy();
+    expect(focusCmd.args).toEqual({ lat: 24.84, lon: 93.04, zoom: 15, label: "Target" });
+
+    receive(frame, { type: "geolibre:result", requestId: focusCmd.requestId, ok: true, value: null });
+    await expect(okPromise).resolves.toBe(true);
+
+    // Unsupported focusLocation falls back to setView when only lat/lon provided
+    let fallbackPromise;
+    act(() => {
+      fallbackPromise = commandRef.current.focusLocation({ lat: 24.28, lon: 87.25, zoom: 14 });
+    });
+    const fallbackCmd = postMessage.mock.calls
+      .map(([msg]) => msg)
+      .filter((msg) => msg.type === "geolibre:command" && msg.command === "focusLocation")
+      .at(-1);
+    receive(frame, {
+      type: "geolibre:result",
+      requestId: fallbackCmd.requestId,
+      ok: false,
+      error: "unsupported",
+    });
+    await expect(fallbackPromise).resolves.toBe(true);
+    expect(postMessage).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: "geolibre:command",
+        method: "setView",
+        params: { center: [87.25, 24.28], zoom: 14 },
+      }),
+      VIEWER_ORIGIN
+    );
+
+    // setVisibility dispatches bridge command
+    let visResult;
+    act(() => {
+      visResult = commandRef.current.setVisibility("corestack-shrug_pm25", true);
+    });
+    expect(visResult).toBe(true);
+    expect(postMessage).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: "geolibre:command",
+        method: "setVisibility",
+        params: { layerId: "corestack-shrug_pm25", visible: true },
+      }),
+      VIEWER_ORIGIN
+    );
   });
 });

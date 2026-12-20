@@ -1,16 +1,59 @@
-export const SEARCH_THRESHOLD = 10;
+import { scoreFuzzyMatch } from '../../utils/fuzzySearch';
+
+export const SEARCH_THRESHOLD = 4;
 export const LETTER_HEADER_THRESHOLD = 30;
 
 // Built once per items array, not per keystroke.
-export function buildSearchIndex(items, getLabel) {
-  return items.map((item) => ({ item, label: getLabel(item), lower: getLabel(item).toLowerCase() }))
+export function buildSearchIndex(items, getLabel, getSearchText = null) {
+  return items
+    .map((item) => {
+      const label = String(getLabel(item) ?? '');
+      const extraRaw = getSearchText ? getSearchText(item) : null;
+      const extras = Array.isArray(extraRaw)
+        ? extraRaw.filter((x) => x !== undefined && x !== null && x !== '').map(String)
+        : extraRaw !== undefined && extraRaw !== null && extraRaw !== ''
+        ? [String(extraRaw)]
+        : [];
+      const searchTexts = extras.length ? [label, ...extras] : [label];
+      return {
+        item,
+        label,
+        lower: label.toLowerCase(),
+        searchTexts,
+        lowerTexts: searchTexts.map((t) => t.toLowerCase()),
+      };
+    })
     .sort((a, b) => a.label.localeCompare(b.label));
 }
 
 export function filterIndex(index, query) {
-  const q = query.trim().toLowerCase();
-  if (!q) return index;
-  return index.filter((entry) => entry.lower.includes(q));
+  const q = String(query || '').trim();
+  const qLower = q.toLowerCase();
+  if (!qLower) return index;
+
+  const directMatches = [];
+  const fuzzyMatches = [];
+
+  for (const entry of index) {
+    const lowerTexts = entry.lowerTexts || [entry.lower];
+    const hasSubstring = lowerTexts.some((txt) => txt.includes(qLower));
+    if (hasSubstring) {
+      directMatches.push(entry);
+      continue;
+    }
+
+    const candidates = entry.searchTexts || [entry.label];
+    const fuzzyScore = scoreFuzzyMatch(q, candidates);
+    if (fuzzyScore >= 0.55) {
+      fuzzyMatches.push({ entry, fuzzyScore });
+    }
+  }
+
+  fuzzyMatches.sort(
+    (a, b) => b.fuzzyScore - a.fuzzyScore || a.entry.label.localeCompare(b.entry.label)
+  );
+
+  return [...directMatches, ...fuzzyMatches.map((m) => m.entry)];
 }
 
 export function letterOf(label) {

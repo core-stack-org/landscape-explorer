@@ -243,4 +243,36 @@ describe("Other routes deep links", () => {
     expect(merged.get("zoom")).toBe("12");
     expect(merged.has("block")).toBe(false);
   });
+
+  it("parses and preserves spatial query params (code, olc, digipin, q) on /explore_data and /kyl_dashboard", () => {
+    const exploreUrl = buildExploreDataUrl({
+      state: "Bihar",
+      district: "Banka",
+      tehsil: "Banka",
+      code: "7MQ8VWCJ+2X",
+      olc: "7MQ8VWCJ+2X",
+      digipin: "39J49LL8T4",
+      q: "Sugapahari",
+    });
+    const parsedExplore = parseExploreDataDeepLink(exploreUrl);
+    expect(parsedExplore).toMatchObject({
+      code: "7MQ8VWCJ+2X",
+      olc: "7MQ8VWCJ+2X",
+      digipin: "39J49LL8T4",
+      q: "Sugapahari",
+    });
+    expect(parsedExplore.parsedCode?.scheme).toBe("olc");
+
+    const kylUrl = buildKylDashboardUrl({
+      state: "Bihar",
+      district: "Banka",
+      tehsil: "Banka",
+      digipin: "4T3 96F4 2L7",
+      q: "mws:12_1001",
+    });
+    const parsedKyl = parseKylDashboardDeepLink(kylUrl);
+    expect(parsedKyl.digipin).toBe("4T3 96F4 2L7");
+    expect(parsedKyl.q).toBe("mws:12_1001");
+    expect(parsedKyl.parsedCode?.scheme).toBe("digipin");
+  });
 });

@@ -60,11 +60,109 @@ export class GeoLibreReadiness {
     this.poll();
   }
 
-  command(method, params, done, { optional = false } = {}) {
+  command(method, params, done, { optional = false, extra = null, onResult = null } = {}) {
     const requestId = `kyl-${this.sequence}-${method}-${++this.commandCount}`;
-    this.pendingCommands.set(requestId, { done, method, optional });
-    this.post({ type: "geolibre:command", requestId, method, params });
+    this.pendingCommands.set(requestId, { done, method, optional, onResult });
+    this.post({
+      type: "geolibre:command",
+      requestId,
+      method,
+      params,
+      ...(extra || {}),
+    });
     return requestId;
+  }
+
+  setLayerVisibility(layerId, visible) {
+    if (!this.handshake || !this.bootComplete || this.failed || !layerId) {
+      return false;
+    }
+    this.command("setVisibility", { layerId, visible: Boolean(visible) }, () => {}, { optional: true });
+    if (this.liveProject?.layers) {
+      this.liveProject = {
+        ...this.liveProject,
+        layers: this.liveProject.layers.map((item) =>
+          item.id === layerId ? { ...item, visible: Boolean(visible) } : item
+        ),
+      };
+    }
+    return true;
+  }
+
+  focusLocation(
+    { lat = null, lon = null, zoom = null, bbox = null, geojson = null, label = "" } = {},
+    { timeoutMs = 1500 } = {}
+  ) {
+    if (!this.handshake || !this.bootComplete || this.failed) {
+      return Promise.resolve(false);
+    }
+    const latNum = lat != null ? Number(lat) : null;
+    const lonNum = lon != null ? Number(lon) : null;
+    const zoomNum = zoom != null ? Number(zoom) : null;
+    const hasCoords = Number.isFinite(latNum) && Number.isFinite(lonNum);
+    const hasNonDegenerateBbox =
+      Array.isArray(bbox) &&
+      bbox.length === 4 &&
+      bbox.every(Number.isFinite) &&
+      bbox[0] < bbox[2] &&
+      bbox[1] < bbox[3];
+
+    if (!hasCoords && !hasNonDegenerateBbox && !geojson) {
+      return Promise.resolve(false);
+    }
+
+    const args = {
+      ...(hasCoords ? { lat: latNum, lon: lonNum } : {}),
+      ...(Number.isFinite(zoomNum) ? { zoom: zoomNum } : {}),
+      ...(hasNonDegenerateBbox ? { bbox: bbox.map(Number) } : {}),
+      ...(geojson ? { geojson } : {}),
+      ...(label ? { label } : {}),
+    };
+
+    const runFallback = () => {
+      if (hasNonDegenerateBbox) {
+        this.command("fitBounds", { bounds: args.bbox }, () => {}, { optional: true });
+        return true;
+      }
+      if (hasCoords) {
+        this.command(
+          "setView",
+          { center: [lonNum, latNum], zoom: Number.isFinite(zoomNum) ? zoomNum : 14 },
+          () => {},
+          { optional: true }
+        );
+        return true;
+      }
+      return false;
+    };
+
+    return new Promise((resolve) => {
+      let settled = false;
+      let timer = null;
+      const finish = (ok) => {
+        if (settled) return;
+        settled = true;
+        if (timer) clearTimeout(timer);
+        resolve(ok);
+      };
+
+      const requestId = this.command("focusLocation", args, () => {}, {
+        optional: true,
+        extra: { command: "focusLocation", args },
+        onResult: ({ ok }) => {
+          if (ok) {
+            finish(true);
+          } else {
+            finish(runFallback());
+          }
+        },
+      });
+
+      timer = setTimeout(() => {
+        this.pendingCommands.delete(requestId);
+        finish(runFallback());
+      }, timeoutMs);
+    });
   }
 
   queryView(timeoutMs = 1500) {
@@ -179,6 +277,14 @@ export class GeoLibreReadiness {
       const command = this.pendingCommands.get(data.requestId);
       if (!command) return;
       this.pendingCommands.delete(data.requestId);
+      if (typeof command.onResult === "function") {
+        command.onResult({
+          ok: Boolean(data.ok),
+          value: data.value,
+          error: data.error,
+        });
+        return;
+      }
       if (!data.ok) {
         if (command.optional) {
           command.done(null);
