@@ -3,6 +3,49 @@ import { useSetRecoilState } from 'recoil';
 import { mapHitsAtom } from './atoms';
 import { layerRegistry } from './layerRegistry';
 
+const HALF_WORLD_M = 20037508.342789244;
+
+function toWgs84Pair(x, y) {
+  if (Math.abs(x) <= 180 && Math.abs(y) <= 90) return [x, y];
+  const lon = (x / HALF_WORLD_M) * 180;
+  const lat = (Math.atan(Math.exp((y / HALF_WORLD_M) * Math.PI)) * 360) / Math.PI - 90;
+  return [lon, lat];
+}
+
+function transformCoords(coords) {
+  if (!Array.isArray(coords)) return coords;
+  if (typeof coords[0] === 'number' && typeof coords[1] === 'number') {
+    return toWgs84Pair(coords[0], coords[1]);
+  }
+  return coords.map(transformCoords);
+}
+
+function extractWgs84Geo(feature) {
+  try {
+    const geom = feature?.getGeometry?.();
+    if (!geom) return { geometry: null, latitude: null, longitude: null };
+    const type = geom.getType?.();
+    const rawCoords = geom.getCoordinates?.();
+    const geometry =
+      type && rawCoords
+        ? { type, coordinates: transformCoords(rawCoords) }
+        : null;
+    let latitude = null;
+    let longitude = null;
+    const ext = geom.getExtent?.();
+    if (Array.isArray(ext) && ext.length >= 4) {
+      const [lon, lat] = toWgs84Pair((ext[0] + ext[2]) / 2, (ext[1] + ext[3]) / 2);
+      if (Number.isFinite(lat) && Number.isFinite(lon)) {
+        latitude = lat;
+        longitude = lon;
+      }
+    }
+    return { geometry, latitude, longitude };
+  } catch {
+    return { geometry: null, latitude: null, longitude: null };
+  }
+}
+
 // Collector, not resolver: every switched-on layer with a feature under the
 // click contributes one hit. Nothing is ranked.
 const WATERBODY_TOLERANCE_PX = 8;
@@ -41,7 +84,10 @@ export function collectHits(map, evt, registry = layerRegistry) {
   const mwsLayer = registry.get('mws');
   if (isOnMap(map, mwsLayer)) {
     const feature = mwsLayer.getSource()?.getFeaturesAtCoordinate(evt.coordinate)?.[0];
-    if (feature) hits.mws = { uid: feature.get('uid'), properties: feature.getProperties() };
+    if (feature) {
+      const geo = extractWgs84Geo(feature);
+      hits.mws = { uid: feature.get('uid'), properties: feature.getProperties(), ...geo };
+    }
   }
 
   const farmLayer = registry.get('farm');
@@ -49,7 +95,8 @@ export function collectHits(map, evt, registry = layerRegistry) {
     const feature = firstFeatureOn(map, farmLayer, 0, evt.pixel);
     if (feature) {
       const properties = feature.getProperties();
-      hits.farm = { farmId: properties.farm_id, properties };
+      const geo = extractWgs84Geo(feature);
+      hits.farm = { farmId: properties.farm_id, properties, ...geo };
     }
   }
 
@@ -59,7 +106,10 @@ export function collectHits(map, evt, registry = layerRegistry) {
     if (feature) {
       const properties = feature.getProperties();
       const id = properties?.UID ?? properties?.id ?? properties?.wb_id;
-      if (id) hits.waterbody = { id, properties };
+      if (id) {
+        const geo = extractWgs84Geo(feature);
+        hits.waterbody = { id, properties, ...geo };
+      }
     }
   }
 

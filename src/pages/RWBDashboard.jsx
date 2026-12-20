@@ -4,6 +4,7 @@ import LandingNavbar from "../components/landing_navbar";
 import SelectButton from "../components/buttons/select_button";
 import Waterbodies from "../assets/water.jpeg";
 import WaterProjectDashboard from "../components/water_project_dashboard";
+import { parseRwbDeepLink } from "../deepLinks";
 
 const RWBDashboard =()=>{
     const [organizationOptions,setOrganizationOptions] = useState([]);
@@ -22,7 +23,9 @@ const RWBDashboard =()=>{
         const loadOrganization = async()=>{
         try{
             const orgData = await fetch (`${process.env.REACT_APP_API_URL}/auth/register/available_organizations/?app_type=waterbody`);
+            if (!orgData.ok) return;
                 const orgResult = await orgData.json();
+                if (!Array.isArray(orgResult)) return;
                 const options = orgResult.filter(org=>org.name && org.id).map((org=>({
                     label: org.name,
                     value: org.id,
@@ -72,42 +75,32 @@ const RWBDashboard =()=>{
     },[organization]);
 
     useEffect(() => {
-        const params = new URLSearchParams(location.search);
-          if (!params.get("projectId")) {
-          setShowWaterbodies(false);
-          setProject(null);
+        const parsed = parseRwbDeepLink(location.search);
+        const hasProjectDeepLink = parsed.type === "project" && Boolean(parsed.projectId);
+        const hasTehsilDeepLink =
+            parsed.type === "tehsil" &&
+            Boolean(
+                parsed.waterbodyId ||
+                    (parsed.scope.district && parsed.scope.tehsil)
+            );
+        if (hasProjectDeepLink || hasTehsilDeepLink) {
+            setShowWaterbodies(true);
+        } else {
+            setShowWaterbodies(false);
+            setProject(null);
         }
-      }, [location.search]);
+    }, [location.search]);
 
-      useEffect(() => {
+    const handleNavigate = () => {
+        if (!organization || !project) return;
         const params = new URLSearchParams(location.search);
-      
-        const type = params.get("type");
-        const projectId = params.get("projectId");
-        const projectName = params.get("project_name");
-        const waterbody = params.get("waterbody");
-      
-        if (type && (projectId || waterbody)) {
-          setShowWaterbodies(true);
-        }
-      }, [location.search]);
-      
-    const handleNavigate =()=>{
-        if(!organization && !project) return;
-        const params  = new URLSearchParams(location.search);
-        params.set("type", "project");                 
-        params.set("projectId", project.value);       
+        params.set("type", "project");
+        params.set("orgId", organization.value);
+        params.set("projectId", project.value);
         params.set("project_name", project.label);
         const url = `${location.pathname}?${params.toString()}`;
 
-        window.open(url, "_blank"); 
-        // navigate(
-        //     {
-        //         pathname:location.pathname,
-        //         search:params.toString(),
-        //     }
-        // );
-        // setShowWaterbodies(true);
+        window.open(url, "_blank");
     };
 
     const loadProjects = async(orgId)=>{
@@ -121,7 +114,9 @@ const RWBDashboard =()=>{
                     }
                 }
                 );
+                if (!projects.ok) return;
                 const projectResult = await projects.json();
+                if (!Array.isArray(projectResult)) return;
                 const options = projectResult.filter((p)=>p.organization==orgId && p.app_type === "waterbody").map((p)=>({
                     label:p.name,
                     value:p.id
