@@ -4,9 +4,17 @@
     <meta charset="utf-8" />
     <link rel="icon" href="%PUBLIC_URL%/favicon.ico" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <!-- The app is light-only. Declaring the scheme stops Chrome/Edge auto dark
-         theme from re-tinting every colour when the OS is in dark mode. -->
-    <meta name="color-scheme" content="light" />
+    <!-- The app is light-only. "only light" (not plain "light") is what makes
+         Chrome/Edge skip their auto dark theme, including the all-sites
+         chrome://flags "Auto Dark Mode for Web Contents" that has no per-site
+         exception. Keep it in the head so the page cannot flash dark before
+         the stylesheet loads. -->
+    <meta name="color-scheme" content="only light" />
+    <!-- Dark Reader ignores color-scheme and inverts the page anyway. This is
+         its documented opt-out: recent versions leave a page alone entirely
+         when they find this tag. Must be in the served HTML, not injected by
+         React, so that it is present before the extension first runs. -->
+    <meta name="darkreader-lock" />
     <meta name="theme-color" content="#F7F7FA" />
     <meta
       name="description"
