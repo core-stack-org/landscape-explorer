@@ -20,7 +20,7 @@
 :root {
   /* Light-only app: keeps browser-forced dark mode and native widgets
      (selects, checkboxes, scrollbars) from inverting our palette. */
-  color-scheme: light;
+  color-scheme: only light;
 
   --browser-zoom: 1;
   --inv-zoom: calc(1 / var(--browser-zoom));
