@@ -165,7 +165,7 @@
         "upper": 999999
   }
     ],
-    "description": "Represents the multi-year mean (2017–2024) percentage of the total micro-watershed area covered by tree cover.",
+    "description": "Represents the multi-year mean (2017–2025) percentage of the total micro-watershed area covered by tree cover.",
     "visualization": "The LULC with 7 main classes is shown to understand land use composition over the Tehsil."
   },
   {
@@ -196,12 +196,12 @@
         "upper": 999999
   }
     ],
-    "description": "Represents the multi-year mean (2017–2024) percentage of the total micro-watershed area covered by shrubs or shrubland vegetation.",
+    "description": "Represents the multi-year mean (2017–2025) percentage of the total micro-watershed area covered by shrubs or shrubland vegetation.",
     "visualization": "The LULC with 7 main classes is shown to understand land use composition over the Tehsil."
   },
   {
     "name": "avg_precipitation",
-    "label": "Average rainfall over the years 2017 to 2024",
+    "label": "Average rainfall over the years 2017 to 2025",
     "type": 2,
     "namespace": "MWS",
     "category": "Climate",
@@ -247,12 +247,12 @@
         "stroke": "rgba(0, 64, 128, 1)"
   }
     ],
-    "description": "Represents the average annual rainfall (in mm) received within a micro-watershed over the period 2017 to 2024. It helps assess the rainfall availability and understand the rainfall distribution across different micro-watersheds.",
+    "description": "Represents the average annual rainfall (in mm) received within a micro-watershed over the period 2017 to 2025. It helps assess the rainfall availability and understand the rainfall distribution across different micro-watersheds.",
     "visualization": "The Visualize option displays the spatial distribution of average rainfall across micro-watersheds, allowing users to compare rainfall levels across the selected region."
   },
   {
     "name": "avg_runoff",
-    "label": "Average runoff over the years 2017 to 2024",
+    "label": "Average runoff over the years 2017 to 2025",
     "type": 2,
     "namespace": "MWS",
     "category": "Climate",
@@ -284,7 +284,7 @@
         "stroke": "rgba(0, 138, 140, 1)"
   }
     ],
-    "description": "Represents the average annual surface runoff (in mm) flowing over the land surface within a micro-watershed during the period 2017 to 2024. It helps assess surface runoff conditions and understand how water moves across different micro-watersheds.",
+    "description": "Represents the average annual surface runoff (in mm) flowing over the land surface within a micro-watershed during the period 2017 to 2025. It helps assess surface runoff conditions and understand how water moves across different micro-watersheds.",
     "visualization": "The Visualize option displays the spatial distribution of average runoff across micro-watersheds, allowing users to compare runoff levels across the selected region."
   },
   {
@@ -341,7 +341,7 @@
         "stroke": "rgba(235, 152, 78, 1)"
   }
     ],
-    "description": "Represents the number of Kharif (monsoon) years in which 5 or more weeks of moderate or severe drought (excluding mild drought) were observed within a micro-watershed between 2017 and 2024. It helps identify micro-watersheds that have experienced recurring drought conditions.",
+    "description": "Represents the number of Kharif (monsoon) years in which 5 or more weeks of moderate or severe drought (excluding mild drought) were observed within a micro-watershed between 2017 and 2025. It helps identify micro-watersheds that have experienced recurring drought conditions.",
     "visualization": "The Visualize option displays micro-watersheds grouped according to the number of drought years, helping users identify areas with frequent drought occurrences."
   },
   {
@@ -378,12 +378,12 @@
         "stroke": "rgba(90, 46, 15, 1)"
   }
     ],
-    "description": "Represents the average annual count of 4-week dry-spell events (each event = 4 consecutive weeks with >50% rainfall deficit) within a micro-watershed over the period 2017 to 2024. It helps identify areas that frequently experience prolonged periods of insufficient rainfall.",
+    "description": "Represents the average annual count of 4-week dry-spell events (each event = 4 consecutive weeks with >50% rainfall deficit) within a micro-watershed over the period 2017 to 2025. It helps identify areas that frequently experience prolonged periods of insufficient rainfall.",
     "visualization": "The Visualize option displays micro-watersheds grouped according to their average annual count of dry-spell events, helping users identify areas prone to recurring dry spells."
   },
   {
     "name": "avg_rabi_surface_water_mws",
-    "label": "Percentage of average surface water availability during Rabi from 2017 to 2024",
+    "label": "Percentage of average surface water availability during Rabi from 2017 to 2025",
     "type": 2,
     "namespace": "MWS",
     "category": "Hydrology",
@@ -415,12 +415,12 @@
         "stroke": "rgba(15, 94, 156, 1)"
   }
     ],
-    "description": "Represents the average percentage of that year's total observed surface-water area in a micro-watershed that remains available during the Rabi season over the period 2017 to 2024. It helps assess seasonal surface water retention and identify micro-watersheds with varying levels of water availability during Rabi.",
+    "description": "Represents the average percentage of that year's total observed surface-water area in a micro-watershed that remains available during the Rabi season over the period 2017 to 2025. It helps assess seasonal surface water retention and identify micro-watersheds with varying levels of water availability during Rabi.",
     "visualization": "The Visualize option displays the spatial distribution of average surface water availability during the Rabi season across micro-watersheds"
   },
   {
     "name": "avg_zaid_surface_water_mws",
-    "label": "Percentage of average surface water availability during Zaid from 2017 to 2024",
+    "label": "Percentage of average surface water availability during Zaid from 2017 to 2025",
     "type": 2,
     "namespace": "MWS",
     "category": "Hydrology",
@@ -452,7 +452,7 @@
         "stroke": "rgba(15, 94, 156, 1)"
   }
     ],
-    "description": "Represents the average percentage of that year's total observed surface-water area in a micro-watershed that remains available during the Zaid season over the period 2017 to 2024. It helps assess seasonal surface water retention and identify micro-watersheds with varying levels of water availability during Zaid.",
+    "description": "Represents the average percentage of that year's total observed surface-water area in a micro-watershed that remains available during the Zaid season over the period 2017 to 2025. It helps assess seasonal surface water retention and identify micro-watersheds with varying levels of water availability during Zaid.",
     "visualization": "The Visualize option displays the spatial distribution of average surface water availability during the Zaid season across micro-watersheds, allowing users to compare seasonal water availability across the selected region."
   },
   {
@@ -613,7 +613,7 @@
   },
   {
     "name": "trend_g",
-    "label": "Water balance trend over the years 2017 to 2024",
+    "label": "Water balance trend over the years 2017 to 2025",
     "type": 1,
     "namespace": "MWS",
     "category": "Hydrology",
@@ -2646,7 +2646,7 @@
         "stroke": "rgba(0, 0, 128, 1)"
   }
     ],
-    "description": "Represents the total number of works undertaken under the Mahatma Gandhi National Rural Employment Guarantee Act (MGNREGA) in a village between 2016 and 2024. It helps users understand the extent of employment-generating activities and development works carried out under the scheme.",
+    "description": "Represents the total number of works undertaken under the Mahatma Gandhi National Rural Employment Guarantee Act (MGNREGA) in a village between 2016 and 2025. It helps users understand the extent of employment-generating activities and development works carried out under the scheme.",
     "visualization": "Displays the distribution of total NREGA works across villages, helping users compare the number of works undertaken in different villages."
   },
   {
