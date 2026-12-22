@@ -200,6 +200,12 @@ export default function useAnalyzeSession({ kind, entityId }, scope) {
           at: new Date().toISOString(),
           pattern_ids: response.reply.pattern_ids || [],
           in_scope: response.reply.in_scope,
+          // An answer can now quote the web. `sources` is empty unless the
+          // service actually cited something, `based_on` says what the answer
+          // leans on, and `search` carries the daily-quota state.
+          sources: response.reply.sources || [],
+          based_on: response.reply.based_on || [],
+          search: response.reply.search || null,
         }],
       }));
     } catch (err) {

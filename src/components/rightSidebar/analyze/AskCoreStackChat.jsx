@@ -19,6 +19,87 @@ const SUGGESTIONS = [
   'Which schemes can fund the work here?',
 ];
 
+// What the service says an answer leans on. Unknown keys are titleised rather
+// than dropped, so a new one the service adds still reads sensibly.
+const BASED_ON_LABELS = {
+  core_stack: 'CoRE Stack data',
+  general_knowledge: 'General knowledge',
+  web_search: 'Web search',
+  web: 'Web search',
+};
+
+function basedOnLabel(key) {
+  if (BASED_ON_LABELS[key]) return BASED_ON_LABELS[key];
+  const words = String(key).replace(/_/g, ' ').trim();
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+function hostOf(url) {
+  try {
+    return new URL(url).hostname.replace(/^www\./, '');
+  } catch {
+    return null;
+  }
+}
+
+function BasedOnChips({ basedOn }) {
+  if (!basedOn?.length) return null;
+  return (
+    <div className="flex flex-wrap gap-1 mt-1.5">
+      {basedOn.map((key) => (
+        <span key={key} className="text-[9px] px-1.5 py-0.5 rounded-full" style={{ background: colorTrack, color: colorMuted }}>
+          {basedOnLabel(key)}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+// Only ever rendered with something in it: an empty "Sources" heading would
+// claim the answer was sourced when it was not. The answer's prose cites these
+// as [1], [2]… against `source.id`, so the marker here is that id and not the
+// position in the array — otherwise the numbers could drift apart.
+function Sources({ sources }) {
+  if (!sources?.length) return null;
+  return (
+    <div className="mt-2 pt-1.5" style={{ borderTop: `1px solid ${colorBorderSoft}` }}>
+      <div className="text-[9px] font-semibold uppercase tracking-wide mb-1" style={{ color: colorMuted }}>
+        Sources
+      </div>
+      <ol className="space-y-1">
+        {sources.map((source, index) => {
+          const marker = source?.id ?? index + 1;
+          const url = source?.url || null;
+          const title = source?.title || url || 'Untitled source';
+          const origin = source?.site || (url ? hostOf(url) : null);
+          const meta = [origin, source?.date].filter(Boolean).join(' · ');
+          return (
+            <li key={url || `${title}-${index}`} className="text-[10px] flex gap-1.5">
+              <span className="flex-shrink-0 tabular-nums" style={{ color: colorMuted }}>[{marker}]</span>
+              <span className="min-w-0">
+                {url ? (
+                  <a
+                    href={url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="underline break-words"
+                    style={{ color: colorPrimaryHover }}
+                  >
+                    {title}
+                  </a>
+                ) : (
+                  <span className="break-words" style={{ color: colorInk }}>{title}</span>
+                )}
+                {meta && <span className="block text-[9px]" style={{ color: colorMuted }}>{meta}</span>}
+              </span>
+            </li>
+          );
+        })}
+      </ol>
+    </div>
+  );
+}
+
 function PatternChips({ patternIds, analysis }) {
   if (!patternIds?.length) return null;
   const labels = patternIds.map((id) => analysis?.patterns?.find((p) => p.id === id)?.label || id);
@@ -137,6 +218,13 @@ export default function AskCoreStackChat({ mwsId, scope, onClose }) {
                       Try asking about water, soil, crops or schemes here.
                     </p>
                   )}
+                  <Sources sources={turn.sources} />
+                  {turn.search?.limit_reached && (
+                    <p className="text-[9px] mt-1.5" style={{ color: colorMuted }}>
+                      Today's web search limit is used up — ask again tomorrow for answers with links.
+                    </p>
+                  )}
+                  <BasedOnChips basedOn={turn.based_on} />
                   <PatternChips patternIds={turn.pattern_ids} analysis={session?.analysis} />
                 </>
               )}
