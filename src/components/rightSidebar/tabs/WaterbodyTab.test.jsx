@@ -47,15 +47,19 @@ it('shows the basin, title-cased out of its snake-cased value', () => {
   expect(screen.getByText('Lower Ganga')).toBeTruthy();
 });
 
-it('pairs the size category with the square-metre band', () => {
-  renderTab(riverProps);
+it('gives the size in hectares, not as a category', () => {
+  renderTab({ ...riverProps, area_ored: 0.7178395233528534 });
   expect(screen.getByText('Size')).toBeTruthy();
-  expect(screen.getByText('Small · 5000 and above m²')).toBeTruthy();
+  expect(screen.getByText('0.72 ha')).toBeTruthy();
+  expect(screen.queryByText(/Small|5000 and above/)).toBeNull();
 });
 
-it('shows the band alone when only one of the two size fields is set', () => {
-  renderTab({ ...riverProps, wbSizeCategory: null });
-  expect(screen.getByText('5000 and above m²')).toBeTruthy();
+it('leaves the size out when the area is missing or zero', () => {
+  const { unmount } = renderTab({ ...riverProps, area_ored: 'NA' });
+  expect(screen.queryByText('Size')).toBeNull();
+  unmount();
+  renderTab({ ...riverProps, area_ored: 0 });
+  expect(screen.queryByText('Size')).toBeNull();
 });
 
 it('treats "NA" as missing rather than printing it', () => {

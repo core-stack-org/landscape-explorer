@@ -19,7 +19,7 @@ function isValid(v) {
   return v !== null && v !== undefined && Number.isFinite(Number(v));
 }
 
-// wbCategory/wbDrainage/wbSizeCategory are enums where only one value each has
+// wbCategory/wbDrainage are enums where only one value each has
 // been seen in a live record (plan §10.2). Known values get their confirmed
 // copy; anything else falls back to a humanized version of the raw value
 // rather than guessing more label text.
@@ -93,6 +93,7 @@ function drainageFromFlag(raw) {
 // Hectares, trimmed: 3.690000057220459 -> "3.69", 0.5 -> "0.5", 1324.47 -> "1,324".
 function formatHectares(value) {
   const number = Number(value);
+  if (number > 0 && number < 0.01) return '< 0.01';
   if (number >= 100) return Math.round(number).toLocaleString('en-IN');
   return number.toFixed(2).replace(/\.?0+$/, '');
 }
@@ -190,9 +191,9 @@ export default function WaterbodyTab({ waterbody, view = 'overview', onSelectVie
   const typeLabel = present(p.waterbody_type) ? titleize(p.waterbody_type) : null;
   const basinLabel = present(p.basin) ? titleize(p.basin) : null;
 
-  const sizeCategory = present(p.wbSizeCategory) ? humanize(p.wbSizeCategory) : null;
-  const sizeBand = present(p.category_sq_m) ? `${String(p.category_sq_m).trim()} m²` : null;
-  const sizeLabel = sizeCategory && sizeBand ? `${sizeCategory} · ${sizeBand}` : (sizeCategory || sizeBand);
+  // area_ored is every pixel that held water in any year, in hectares: the same
+  // figure the waterbody dashboard shows as "Size (ha)".
+  const size = isValid(p.area_ored) && Number(p.area_ored) > 0 ? `${formatHectares(p.area_ored)} ha` : null;
 
   const position = positionLabel(p.wbCategory);
   const drainage = drainageFromFlag(p.on_drainage_line) ?? drainageLabel(p.wbDrainage);
@@ -243,7 +244,7 @@ export default function WaterbodyTab({ waterbody, view = 'overview', onSelectVie
 
         <div>
           {!name && typeLabel && <Row label="Type" value={typeLabel} />}
-          {sizeLabel && <Row label="Size" value={sizeLabel} />}
+          {size && <Row label="Size" value={size} />}
           {position && <Row label="Position" value={position} />}
           {drainage && <Row label="Drainage" value={drainage} />}
           {streamOrder && <Row label="Stream order" value={streamOrder} />}
