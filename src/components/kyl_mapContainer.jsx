@@ -15,7 +15,7 @@ const LayerControls = ({
   const [isMenuOpen, setIsMenuOpen] = useState(false);
 
   return (
-    <div className="absolute top-6 left-6 z-10">
+    <div className="absolute top-6 left-6 z-[11]">
       <button
         onClick={() => setIsMenuOpen(!isMenuOpen)}
         className="bg-white p-2 rounded-lg shadow-md hover:bg-gray-50"
@@ -1072,8 +1072,11 @@ const SoilTexture = [
 
 
   return (
+    // Sized against the map, not the window: as tall as it needs to be, up to
+    // just below the layer menu button (72px) and above the bottom gap (24px).
     <div
-      className={`absolute bottom-6 left-0 z-10 transition-all duration-300 ${isCollapsed ? "translate-x-2" : "translate-x-6"}`}
+      className={`absolute bottom-6 left-0 z-10 flex flex-col transition-all duration-300 ${isCollapsed ? "translate-x-2" : "translate-x-6"}`}
+      style={{ maxHeight: "calc(100% - 104px)" }}
     >
       {/* Collapse toggle button */}
       <button
@@ -1104,11 +1107,10 @@ const SoilTexture = [
 
       {/* Main legend container */}
       <div
-        className={`bg-white rounded-lg shadow-md overflow-hidden transition-opacity duration-300 ${isCollapsed
+        className={`bg-white rounded-lg shadow-md overflow-hidden flex flex-col min-h-0 transition-opacity duration-300 ${isCollapsed
           ? "w-10 h-48 opacity-80 hover:opacity-100"
           : "w-64 opacity-100"
           }`}
-        style={!isCollapsed ? { maxHeight: 'calc(80vh - 220px)' } : {}}
       >
         {/* Collapsed state - vertical "Legend" text */}
         {isCollapsed && (
@@ -1121,9 +1123,9 @@ const SoilTexture = [
 
         {/* Expanded state - full legend content */}
         {!isCollapsed && (
-          <div className="p-4 overflow-y-auto" style={{ maxHeight: 'calc(100vh - 260px)' }}>
-            <h3 className="text-sm font-medium text-gray-700 mb-3">Legend</h3>
-            <div className="space-y-4">
+          <>
+            <h3 className="text-sm font-medium text-gray-700 px-4 pt-3 pb-2 flex-shrink-0">Legend</h3>
+            <div className="space-y-4 px-4 pb-4 min-h-0 overflow-y-auto overscroll-contain">
               {/* MWS Legend Section */}
               {showMWS && (
                 <div className="space-y-2">
@@ -2825,7 +2827,7 @@ const SoilTexture = [
                 </div>
               )}
             </div>
-          </div>
+          </>
         )}
       </div>
     </div>
@@ -2917,8 +2919,11 @@ const KYLMapContainer = ({
 </div>
 
       {/* Year Slider */}
-      <div className="absolute bottom-6 right-16 z-10 w-[420px]">
-        <YearSlider currentLayer={currentLayer} />
+      {/* Keeps clear of the open legend (24px + 256px wide) on a narrow map. */}
+      <div className="absolute bottom-6 left-[296px] right-16 z-10 flex justify-end pointer-events-none">
+        <div className="w-full max-w-[420px] pointer-events-auto">
+          <YearSlider currentLayer={currentLayer} />
+        </div>
       </div>
 
       <div className="h-full" ref={mapElement} />

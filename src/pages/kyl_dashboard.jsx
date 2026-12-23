@@ -77,6 +77,9 @@ const DEFAULT_LOADER = {
   selfStyled: false,
 };
 
+// Shown when a tehsil has no LULC layer for the selected year.
+const LULC_FALLBACK_YEAR = "24_25";
+
 const LAYER_LOADERS = {
   terrain: {
     fetch: 'image',
@@ -172,7 +175,7 @@ const KYLDashboardPage = () => {
   const [filterSelections, setFilterSelections] = useRecoilState(filterSelectionsAtom);
   const [patternSelections, setPatternSelections] = useState({ selectedMWSPatterns: {}, selectedVillagePatterns: {} });
 
-  const lulcYear = useRecoilValue(yearAtom);
+  const [lulcYear, setLulcYear] = useRecoilState(yearAtom);
 
   const [indicatorType, setIndicatorType] = useState(null);
   const [showMWS, setShowMWS] = useState(true);
@@ -2042,6 +2045,13 @@ const KYLDashboardPage = () => {
 
             if (config.errorWatch) {
               layerRef._cancelImageWatch = watchForImageLoadError(layerName, () => {
+                // The newest year is not on GeoServer for every tehsil. Keep the
+                // filter on and step back a year; the lulcYear effect then swaps
+                // the layer. Left alone if the user has already moved the slider.
+                if (loaderKey === "LULC" && lulcYear !== LULC_FALLBACK_YEAR) {
+                  setLulcYear((year) => (year === lulcYear ? LULC_FALLBACK_YEAR : year));
+                  return;
+                }
                 try { mapRef.current.removeLayer(tempLayer); } catch (_) { }
                 try {
                   if (!mapRef.current.getLayers().getArray().includes(mwsLayerRef.current)) {
@@ -2714,7 +2724,7 @@ const KYLDashboardPage = () => {
             mapRef.current.addLayer(tempLayer);
             tempArr[i].layerRef[0] = tempLayer;
           }
-          else {
+          else if (tempArr[i].name.startsWith("lulc_")) {
             mapRef.current.removeLayer(tempArr[i].layerRef[0]);
             const tempLayer = await getImageLayer(
               `LULC_level_3`,
