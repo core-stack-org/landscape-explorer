@@ -42,7 +42,7 @@ export const patternSelectionsAtom = atom({
 
 export const yearAtom = atom({
   key: "yearAtom",
-  default: "24_25"
+  default: "25_26"
   // default: null,
 });
 
