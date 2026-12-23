@@ -1,7 +1,8 @@
 import { useCallback, useRef } from 'react';
 import { useRecoilState } from 'recoil';
 import { analyzeSessionsAtom } from '../atoms';
-import { checkHealth, createSession, getSession, postFollowUps, postDiagnose } from '../../../actions/askCoreStack';
+import { checkHealth, createSession, getSession, postFollowUps, postDiagnose, isLoginError } from '../../../actions/askCoreStack';
+import { getSession as getAuthSession } from '../../../actions/auth';
 
 const POLL_FAST_MS = 4000;
 const POLL_SLOW_MS = 15000;
@@ -184,10 +185,17 @@ export default function useAnalyzeSession({ kind, entityId }, scope) {
     const text = question.trim();
     if (!current?.sessionId || current.chatPending || !text) return;
 
+    // A conversation belongs to whoever is logged in: the next person on a
+    // shared computer starts an empty one.
+    const chatUserId = getAuthSession().user?.id ?? null;
     patch(id, (prev) => ({
       chatPending: true,
       chatError: null,
-      turns: [...(prev.turns || []), { role: 'user', text, at: new Date().toISOString() }],
+      chatUserId,
+      turns: [
+        ...(prev.chatUserId === chatUserId ? prev.turns || [] : []),
+        { role: 'user', text, at: new Date().toISOString() },
+      ],
     }));
 
     try {
@@ -209,9 +217,21 @@ export default function useAnalyzeSession({ kind, entityId }, scope) {
         }],
       }));
     } catch (err) {
+      if (isLoginError(err)) {
+        // The chat is showing the login form by now. Take the question back out
+        // of the thread and hand it to the composer, ready to send again.
+        patch(id, (prev) => ({
+          chatPending: false,
+          turns: (prev.turns || []).slice(0, -1),
+          unsentQuestion: text,
+        }));
+        return;
+      }
       patch(id, { chatPending: false, chatError: err.message });
     }
   }, [key, patch]);
+
+  const clearUnsentQuestion = useCallback(() => patch(key, { unsentQuestion: null }), [key, patch]);
 
   const reset = useCallback(() => {
     const id = key;
@@ -223,5 +243,5 @@ export default function useAnalyzeSession({ kind, entityId }, scope) {
     });
   }, [key, setSessions]);
 
-  return { session, phase: analyzePhase(session), start, retry, submitAnswers, ask, reset };
+  return { session, phase: analyzePhase(session), start, retry, submitAnswers, ask, clearUnsentQuestion, reset };
 }

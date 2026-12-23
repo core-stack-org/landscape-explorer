@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { Loader2, Send, Sparkles, X } from 'lucide-react';
+import { Loader2, LogOut, Send, Sparkles, X } from 'lucide-react';
+import LoginForm from '../../auth/LoginForm';
+import useAuth from '../../../actions/useAuth';
 import Markdown from './Markdown';
 import useAnalyzeSession from './useAnalyzeSession';
 import {
   colorInk, colorMuted, colorBorder, colorBorderSoft, colorSurface, colorPageBg, colorTrack,
-  colorPrimary, colorPrimaryHover, colorPrimaryLight, colorBad,
+  colorPrimaryHover, colorPrimaryLight, colorBad,
 } from '../sidebarTokens';
 
 const MAX_LENGTH = 1000;
@@ -115,11 +117,15 @@ function PatternChips({ patternIds, analysis }) {
 }
 
 export default function AskCoreStackChat({ mwsId, scope, onClose }) {
-  const { session, ask } = useAnalyzeSession({ kind: 'mws', entityId: mwsId }, scope);
+  const { user, isLoggedIn, logout } = useAuth();
+  const { session, ask, clearUnsentQuestion } = useAnalyzeSession({ kind: 'mws', entityId: mwsId }, scope);
   const [draft, setDraft] = useState('');
   const endRef = useRef(null);
 
-  const turns = session?.turns || [];
+  const ownsChat = user != null && session?.chatUserId === user.id;
+  const turns = (ownsChat && session.turns) || [];
+  const unsentQuestion = ownsChat ? session.unsentQuestion : null;
+  const place = [scope?.block, scope?.district].filter(Boolean).join(', ');
   const pending = !!session?.chatPending;
   const ready = session?.phase === 'ready';
   // Once the conversation has started the suggestion list is gone, so the
@@ -128,7 +134,20 @@ export default function AskCoreStackChat({ mwsId, scope, onClose }) {
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ block: 'end' });
-  }, [turns.length, pending]);
+  }, [turns.length, pending, isLoggedIn]);
+
+  // A question the server refused because the login had lapsed. Held until its
+  // author is back, so it never lands in someone else's text box.
+  useEffect(() => {
+    if (!unsentQuestion || !isLoggedIn) return;
+    setDraft(unsentQuestion);
+    clearUnsentQuestion();
+  }, [unsentQuestion, isLoggedIn, clearUnsentQuestion]);
+
+  const handleLogout = () => {
+    setDraft('');
+    logout();
+  };
 
   const send = () => {
     const text = draft.trim();
@@ -143,16 +162,43 @@ export default function AskCoreStackChat({ mwsId, scope, onClose }) {
       style={{ background: colorPageBg, border: `1px solid ${colorBorder}` }}
     >
       <div className="flex items-center gap-2 px-3 py-2.5 flex-shrink-0" style={{ background: colorSurface, borderBottom: `1px solid ${colorBorder}` }}>
-        <Sparkles size={15} style={{ color: colorPrimary }} aria-hidden="true" />
+        <span className="w-[30px] h-[30px] rounded-lg flex items-center justify-center flex-shrink-0" style={{ background: colorPrimaryLight }}>
+          <Sparkles size={15} style={{ color: colorPrimaryHover }} aria-hidden="true" />
+        </span>
         <div className="flex-1 min-w-0">
-          <div className="text-[12px] font-bold" style={{ color: colorInk }}>Ask CoRE Stack</div>
-          <div className="text-[9px] truncate" style={{ color: colorMuted }}>Micro-watershed {mwsId}</div>
+          <div className="text-[13px] font-bold" style={{ color: colorInk }}>Ask CoRE Stack</div>
+          <div className="text-[10px] truncate" style={{ color: colorMuted }}>
+            Micro-watershed {mwsId}{place && ` · ${place}`}
+          </div>
         </div>
-        <button type="button" onClick={onClose} aria-label="Close chat" className="p-1" style={{ color: colorMuted }}>
-          <X size={15} />
+        {isLoggedIn && (
+          <button
+            type="button"
+            onClick={handleLogout}
+            title={`Logged in as ${user.username}`}
+            className="h-7 px-2 rounded-lg text-[10px] font-semibold flex items-center gap-1 flex-shrink-0"
+            style={{ border: `1px solid ${colorBorder}`, color: colorMuted }}
+          >
+            <LogOut size={12} aria-hidden="true" />
+            Log out
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Close chat"
+          className="w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0"
+          style={{ border: `1px solid ${colorBorder}`, color: colorMuted }}
+        >
+          <X size={14} />
         </button>
       </div>
 
+      {!isLoggedIn ? (
+        <div className="flex-1 overflow-y-auto custom-scrollbar" style={{ background: colorSurface }}>
+          <LoginForm title="Log in to use Ask CoRE Stack" />
+        </div>
+      ) : (<>
       <div className="flex-1 overflow-y-auto p-3 space-y-2.5 custom-scrollbar">
         {!ready && (
           <p className="text-[11px]" style={{ color: colorMuted }}>
@@ -239,7 +285,7 @@ export default function AskCoreStackChat({ mwsId, scope, onClose }) {
           </div>
         )}
 
-        {session?.chatError && (
+        {ownsChat && session.chatError && (
           <p className="text-[10px]" style={{ color: colorBad }}>{session.chatError}</p>
         )}
 
@@ -294,6 +340,7 @@ export default function AskCoreStackChat({ mwsId, scope, onClose }) {
           One question at a time. Enter sends, Shift+Enter adds a line.
         </p>
       </div>
+      </>)}
     </div>
   );
 }
