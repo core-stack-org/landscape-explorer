@@ -39,7 +39,8 @@ export const panelViewAtom = atom({
 
 export const askChatAtom = atom({
   key: 'rightSidebar/askChat',
-  default: { mwsId: null, open: false },
+  // `key` is the entity's sessionKey, e.g. "village:404344".
+  default: { key: null, open: false },
 });
 
 export const farmTimeseriesAtom = atom({

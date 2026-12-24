@@ -285,9 +285,9 @@ it('renders a waterbody analysis, whose patterns arrive flat with no stress grou
   expect(screen.getByText('Repairing bunds, sluices and waste weirs')).toBeTruthy();
 });
 
-it('hides the chat for a waterbody, which the service cannot answer questions about', () => {
+it('offers the chat for a waterbody', () => {
   renderPanel({ phase: 'ready', sessionId: 'abc', analysis: waterbodyAnalysis }, asWaterbody);
-  expect(screen.queryByText('Ask CoRE Stack')).toBeNull();
+  expect(screen.getByText('Ask CoRE Stack')).toBeTruthy();
 });
 
 // Trimmed from the live response for village 404344. A village session has no
@@ -399,9 +399,9 @@ it('renders a village analysis from its own fields: development, services and th
   expect(screen.getByText('Goats · 14')).toBeTruthy();
 });
 
-it('shows neither the empty-stress message nor the chat for a village', () => {
+it('offers the chat for a village, without the empty-stress message', () => {
   renderPanel({ phase: 'ready', sessionId: 'abc', analysis: villageAnalysis }, asVillage);
   expect(screen.queryByText(/The rules found no stress here/)).toBeNull();
-  expect(screen.queryByText('Ask CoRE Stack')).toBeNull();
+  expect(screen.getByText('Ask CoRE Stack')).toBeTruthy();
   expect(screen.queryByText('Questions')).toBeNull();
 });

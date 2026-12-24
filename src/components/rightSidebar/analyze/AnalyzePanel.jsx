@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, Check, Loader2, MessageSquare, RefreshCw } from 'lucide-react';
-import useAnalyzeSession, { canAskQuestions } from './useAnalyzeSession';
+import useAnalyzeSession from './useAnalyzeSession';
 import { Section, PrimaryButton, GhostButton } from './analyzeUi';
 import {
   PlaceSummary, StressesSection, QuestionsSection, InterventionsSection,
@@ -94,7 +94,7 @@ function Failed({ error, onRetry }) {
   );
 }
 
-function Result({ kind, session, chatOpen, onOpenChat, onSubmitAnswers, onRunAgain }) {
+function Result({ session, chatOpen, onOpenChat, onSubmitAnswers, onRunAgain }) {
   const { analysis } = session;
 
   const changedPatternIds = useMemo(
@@ -116,18 +116,15 @@ function Result({ kind, session, chatOpen, onOpenChat, onSubmitAnswers, onRunAga
 
   return (
     <div className="space-y-3.5">
-      {/* The service only answers free-text questions about a micro-watershed. */}
-      {canAskQuestions(kind) && (
-        <div className="rounded-xl p-2.5 flex items-center gap-2" style={{ background: colorPrimaryLight }}>
-          <div className="flex-1 min-w-0">
-            <div className="text-[11px] font-semibold" style={{ color: colorInk }}>Questions about this place?</div>
-            <div className="text-[10px]" style={{ color: colorMuted }}>Answers use only this analysis.</div>
-          </div>
-          <GhostButton onClick={onOpenChat} disabled={chatOpen} icon={MessageSquare}>
-            {chatOpen ? 'Chat open' : 'Ask CoRE Stack'}
-          </GhostButton>
+      <div className="rounded-xl p-2.5 flex items-center gap-2" style={{ background: colorPrimaryLight }}>
+        <div className="flex-1 min-w-0">
+          <div className="text-[11px] font-semibold" style={{ color: colorInk }}>Questions about this place?</div>
+          <div className="text-[10px]" style={{ color: colorMuted }}>Answered from its data and analysis.</div>
         </div>
-      )}
+        <GhostButton onClick={onOpenChat} disabled={chatOpen} icon={MessageSquare}>
+          {chatOpen ? 'Chat open' : 'Ask CoRE Stack'}
+        </GhostButton>
+      </div>
 
       <PlaceSummary analysis={analysis} />
 
@@ -174,7 +171,6 @@ export default function AnalyzePanel({ kind = 'mws', entityId, scope, chatOpen, 
   if (phase === 'ready' && session.analysis) {
     return (
       <Result
-        kind={kind}
         session={session}
         chatOpen={chatOpen}
         onOpenChat={onOpenChat}

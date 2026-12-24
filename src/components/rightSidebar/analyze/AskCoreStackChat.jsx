@@ -13,13 +13,43 @@ const MAX_LENGTH = 1000;
 
 // The analysis itself is run without an LLM opinion, which keeps it fast. This
 // is how to get one: an ordinary question, asked of the finished analysis.
-const OPINION_QUESTION = 'Does AI agree with what CoRE Stack found about this microwatershed?';
+const opinionQuestion = (noun) => `Does AI agree with what CoRE Stack found about this ${noun}?`;
 
-const SUGGESTIONS = [
-  'Why is water short here?',
-  'What should we do first, and why?',
-  'Which schemes can fund the work here?',
-];
+// What there is to ask differs by entity: a village's analysis is about its
+// services, development and households, with stresses only by micro-watershed.
+const COPY = {
+  mws: {
+    title: 'Micro-watershed',
+    noun: 'micro-watershed',
+    opinion: opinionQuestion('microwatershed'),
+    topics: 'water, soil, crops, drought or schemes',
+    suggestions: [
+      'What should we do first, and why?',
+      'Which schemes can fund the work here?',
+    ],
+  },
+  waterbody: {
+    title: 'Waterbody',
+    noun: 'waterbody',
+    opinion: opinionQuestion('waterbody'),
+    topics: 'its water, condition, uses, repairs or schemes',
+    suggestions: [
+      'What should be repaired first, and why?',
+      'Which schemes can fund the work here?',
+    ],
+  },
+  village: {
+    title: 'Village',
+    noun: 'village',
+    opinion: opinionQuestion('village'),
+    topics: 'services, development, households, water or land',
+    suggestions: [
+      'What does this village lack the most?',
+      'Which services are too far away?',
+      'What land and water problems does this village face?',
+    ],
+  },
+};
 
 // What the service says an answer leans on. Unknown keys are titleised rather
 // than dropped, so a new one the service adds still reads sensibly.
@@ -104,7 +134,13 @@ function Sources({ sources }) {
 
 function PatternChips({ patternIds, analysis }) {
   if (!patternIds?.length) return null;
-  const labels = patternIds.map((id) => analysis?.patterns?.find((p) => p.id === id)?.label || id);
+  // A village has no patterns of its own: its ids are the stresses of the
+  // micro-watersheds it spans, where one id can appear several times.
+  const known = [
+    ...(analysis?.patterns || []),
+    ...(analysis?.village?.mws || []).flatMap((mws) => mws.triggered_stresses || []),
+  ];
+  const labels = [...new Set(patternIds.map((id) => known.find((item) => item.id === id && item.label)?.label || id))];
   return (
     <div className="flex flex-wrap gap-1 mt-1.5">
       {labels.map((label) => (
@@ -116,9 +152,11 @@ function PatternChips({ patternIds, analysis }) {
   );
 }
 
-export default function AskCoreStackChat({ mwsId, scope, onClose }) {
+// `name` is optional and replaces the id in the header.
+export default function AskCoreStackChat({ kind = 'mws', entityId, name, scope, onClose }) {
+  const copy = COPY[kind];
   const { user, isLoggedIn, logout } = useAuth();
-  const { session, ask, clearUnsentQuestion } = useAnalyzeSession({ kind: 'mws', entityId: mwsId }, scope);
+  const { session, ask, clearUnsentQuestion } = useAnalyzeSession({ kind, entityId }, scope);
   const [draft, setDraft] = useState('');
   const endRef = useRef(null);
 
@@ -130,7 +168,7 @@ export default function AskCoreStackChat({ mwsId, scope, onClose }) {
   const ready = session?.phase === 'ready';
   // Once the conversation has started the suggestion list is gone, so the
   // opinion stays reachable from above the composer until it has been asked.
-  const opinionAsked = turns.some((turn) => turn.role === 'user' && turn.text === OPINION_QUESTION);
+  const opinionAsked = turns.some((turn) => turn.role === 'user' && turn.text === copy.opinion);
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ block: 'end' });
@@ -168,7 +206,7 @@ export default function AskCoreStackChat({ mwsId, scope, onClose }) {
         <div className="flex-1 min-w-0">
           <div className="text-[13px] font-bold" style={{ color: colorInk }}>Ask CoRE Stack</div>
           <div className="text-[10px] truncate" style={{ color: colorMuted }}>
-            Micro-watershed {mwsId}{place && ` · ${place}`}
+            {copy.title} {name || entityId}{place && ` · ${place}`}
           </div>
         </div>
         {isLoggedIn && (
@@ -202,28 +240,28 @@ export default function AskCoreStackChat({ mwsId, scope, onClose }) {
       <div className="flex-1 overflow-y-auto p-3 space-y-2.5 custom-scrollbar">
         {!ready && (
           <p className="text-[11px]" style={{ color: colorMuted }}>
-            Run the analysis for this micro-watershed first — answers are written from it.
+            Run the analysis for this {copy.noun} first — answers are written from it.
           </p>
         )}
 
         {ready && turns.length === 0 && (
           <div className="space-y-2">
             <p className="text-[11px]" style={{ color: colorInk }}>
-              Ask about water, soil, crops, drought or schemes in this micro-watershed. Answers come from its
-              analysis only, so there is nothing here about prices or the weather forecast.
+              Ask about this {copy.noun}: {copy.topics}. Answers come from its data and analysis, and from the
+              web when you ask for reports or news. Prices and weather forecasts are not covered.
             </p>
 
             {/* The second opinion on the rules, which the analysis no longer
                 carries. Deliberately louder than the rest of the list. */}
             <button
               type="button"
-              onClick={() => ask(OPINION_QUESTION)}
+              onClick={() => ask(copy.opinion)}
               className="w-full text-left px-2.5 py-2 rounded-lg flex items-start gap-2"
               style={{ background: colorPrimaryHover, color: '#FFFFFF' }}
             >
               <Sparkles size={13} className="flex-shrink-0 mt-0.5" aria-hidden="true" />
               <span className="min-w-0">
-                <span className="block text-[11px] font-semibold">{OPINION_QUESTION}</span>
+                <span className="block text-[11px] font-semibold">{copy.opinion}</span>
                 <span className="block text-[9px]" style={{ opacity: 0.85 }}>
                   An AI reads the same data and says where it agrees. Takes 10–60 seconds.
                 </span>
@@ -231,7 +269,7 @@ export default function AskCoreStackChat({ mwsId, scope, onClose }) {
             </button>
 
             <div className="space-y-1.5">
-              {SUGGESTIONS.map((suggestion) => (
+              {copy.suggestions.map((suggestion) => (
                 <button
                   key={suggestion}
                   type="button"
@@ -261,7 +299,7 @@ export default function AskCoreStackChat({ mwsId, scope, onClose }) {
                   <Markdown text={turn.text} size={11} />
                   {turn.in_scope === false && (
                     <p className="text-[9px] mt-1.5" style={{ color: colorMuted }}>
-                      Try asking about water, soil, crops or schemes here.
+                      Try asking about {copy.topics}.
                     </p>
                   )}
                   <Sources sources={turn.sources} />
@@ -296,13 +334,13 @@ export default function AskCoreStackChat({ mwsId, scope, onClose }) {
         {ready && turns.length > 0 && !opinionAsked && (
           <button
             type="button"
-            onClick={() => ask(OPINION_QUESTION)}
+            onClick={() => ask(copy.opinion)}
             disabled={pending}
             className="w-full text-left text-[10px] font-semibold px-2.5 py-1.5 rounded-lg mb-2 flex items-center gap-1.5"
             style={{ background: colorPrimaryLight, color: colorPrimaryHover }}
           >
             <Sparkles size={12} className="flex-shrink-0" aria-hidden="true" />
-            {OPINION_QUESTION}
+            {copy.opinion}
           </button>
         )}
 
@@ -318,7 +356,7 @@ export default function AskCoreStackChat({ mwsId, scope, onClose }) {
             }}
             rows={2}
             disabled={!ready || pending}
-            placeholder={pending ? 'Waiting for the answer…' : 'Ask about this micro-watershed'}
+            placeholder={pending ? 'Waiting for the answer…' : `Ask about this ${copy.noun}`}
             className="flex-1 min-w-0 resize-none rounded-lg px-2.5 py-2 text-[11px] outline-none"
             style={{ border: `1px solid ${colorBorder}`, color: colorInk, background: ready && !pending ? colorSurface : colorTrack }}
           />

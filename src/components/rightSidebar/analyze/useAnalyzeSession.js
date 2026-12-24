@@ -25,9 +25,23 @@ export function sessionKey(kind, entityId) {
   return entityId == null ? null : `${kind}:${entityId}`;
 }
 
-// `/diagnose` only works on micro-watershed sessions (API.md §3.4).
-export function canAskQuestions(kind) {
-  return kind === 'mws';
+// A question can be answered from a new session when the old one is gone or
+// belongs to another login (API.md §3.4, §6).
+const SESSION_LOST = new Set(['session_not_found', 'not_session_owner']);
+
+function createFor({ kind, entityId, scope, includeLlmOpinion }) {
+  const { state, district, block } = scope;
+  return createSession({
+    kind,
+    state,
+    district,
+    block,
+    entityId,
+    includeLlmOpinion,
+    // Only the most important questions for a micro-watershed, which has
+    // many; a waterbody's list is short enough to show whole.
+    mustAskOnly: kind === 'mws',
+  });
 }
 
 export default function useAnalyzeSession({ kind, entityId }, scope) {
@@ -95,6 +109,7 @@ export default function useAnalyzeSession({ kind, entityId }, scope) {
       answers: {},
       changed: [],
       turns: [],
+      chatUserId: null,
       chatPending: false,
       chatError: null,
       followUpPending: false,
@@ -104,17 +119,7 @@ export default function useAnalyzeSession({ kind, entityId }, scope) {
     try {
       await checkHealth();
       patch(id, { phase: 'creating' });
-      const created = await createSession({
-        kind,
-        state,
-        district,
-        block,
-        entityId,
-        includeLlmOpinion,
-        // Only the most important questions for a micro-watershed, which has
-        // many; a waterbody's list is short enough to show whole.
-        mustAskOnly: kind === 'mws',
-      });
+      const created = await createFor({ kind, entityId, scope: { state, district, block }, includeLlmOpinion });
       patch(id, { sessionId: created.session_id });
 
       if (created.status === 'ready') {
@@ -188,6 +193,21 @@ export default function useAnalyzeSession({ kind, entityId }, scope) {
     // A conversation belongs to whoever is logged in: the next person on a
     // shared computer starts an empty one.
     const chatUserId = getAuthSession().user?.id ?? null;
+    const ownedByAnother = current.chatUserId != null && current.chatUserId !== chatUserId;
+    const askScope = scopeRef.current || {};
+
+    // The same place again, with the follow-up answers already given, so the
+    // reply matches the analysis on screen.
+    const renewSession = async () => {
+      const created = await createFor({ kind, entityId, scope: askScope });
+      if (created.status !== 'ready') {
+        throw new Error("This place's data is being prepared again. Try again in a few minutes.");
+      }
+      if (Object.keys(current.answers || {}).length) await postFollowUps(created.session_id, current.answers);
+      patch(id, { sessionId: created.session_id });
+      return created.session_id;
+    };
+
     patch(id, (prev) => ({
       chatPending: true,
       chatError: null,
@@ -199,7 +219,13 @@ export default function useAnalyzeSession({ kind, entityId }, scope) {
     }));
 
     try {
-      const response = await postDiagnose(current.sessionId, text);
+      let response;
+      try {
+        response = await postDiagnose(ownedByAnother ? await renewSession() : current.sessionId, text);
+      } catch (err) {
+        if (ownedByAnother || !SESSION_LOST.has(err.code)) throw err;
+        response = await postDiagnose(await renewSession(), text);
+      }
       patch(id, (prev) => ({
         chatPending: false,
         turns: [...(prev.turns || []), {
@@ -229,7 +255,7 @@ export default function useAnalyzeSession({ kind, entityId }, scope) {
       }
       patch(id, { chatPending: false, chatError: err.message });
     }
-  }, [key, patch]);
+  }, [key, kind, entityId, patch]);
 
   const clearUnsentQuestion = useCallback(() => patch(key, { unsentQuestion: null }), [key, patch]);
 

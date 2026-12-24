@@ -11,10 +11,10 @@ const BASE_URL = (process.env.REACT_APP_ASK_CORE_STACK_URL || 'http://127.0.0.1:
 const API_KEY = 'local-dev-key';
 const USER_ID = 'postman-user';
 
-// The AI calls are slow on purpose (API.md §3.4, §3.5): a diagnose answer takes
-// 5-30 s and a follow-up with the opinion on can take a minute.
+// AI answers are slow (API.md §3.4): usually 5-30 s, about a minute with a web
+// search, and the server itself gives up only after 120 s plus retries.
 const DEFAULT_TIMEOUT_MS = 30000;
-const LLM_TIMEOUT_MS = 150000;
+const LLM_TIMEOUT_MS = 180000;
 
 export class AskCoreStackError extends Error {
   constructor({ code, message, status }) {

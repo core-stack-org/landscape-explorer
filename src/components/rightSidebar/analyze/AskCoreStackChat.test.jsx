@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { RecoilRoot } from 'recoil';
 import AskCoreStackChat from './AskCoreStackChat';
 import { analyzeSessionsAtom } from '../atoms';
-import { postDiagnose } from '../../../actions/askCoreStack';
+import { createSession, postDiagnose, postFollowUps } from '../../../actions/askCoreStack';
 import { expireAccessToken } from '../../../actions/auth';
 
 jest.mock('../../../actions/askCoreStack', () => ({
@@ -64,10 +64,10 @@ function answer(extra) {
   };
 }
 
-function renderChat(turns) {
+function renderChat(turns, { kind = 'mws', entityId = MWS_ID, name, session } = {}) {
   return render(
-    <RecoilRoot initializeState={({ set }) => set(analyzeSessionsAtom, { [`mws:${MWS_ID}`]: sessionWith(turns) })}>
-      <AskCoreStackChat mwsId={MWS_ID} scope={{ state: 'JHARKHAND', district: 'DUMKA', tehsil: 'MASALIA' }} onClose={() => {}} />
+    <RecoilRoot initializeState={({ set }) => set(analyzeSessionsAtom, { [`${kind}:${entityId}`]: { ...sessionWith(turns), ...session } })}>
+      <AskCoreStackChat kind={kind} entityId={entityId} name={name} scope={{ state: 'JHARKHAND', district: 'DUMKA', tehsil: 'MASALIA' }} onClose={() => {}} />
     </RecoilRoot>,
   );
 }
@@ -137,7 +137,7 @@ it('keeps the out-of-scope hint and shows no basis chips for a refused question'
     in_scope: false,
     based_on: [],
   })]);
-  expect(screen.getByText(/Try asking about water, soil, crops or schemes here/)).toBeTruthy();
+  expect(screen.getByText(/Try asking about water, soil, crops, drought or schemes/)).toBeTruthy();
   expect(screen.queryByText('CoRE Stack data')).toBeNull();
 });
 
@@ -178,13 +178,13 @@ it('gives the question back after a login that expired mid-chat', async () => {
     throw Object.assign(new Error('expired'), { code: 'invalid_token' });
   });
   renderChat([]);
-  fireEvent.click(screen.getByText('Why is water short here?'));
+  fireEvent.click(screen.getByText('What should we do first, and why?'));
   expect(await screen.findByText(/Your session has expired/)).toBeTruthy();
   expect(screen.getByLabelText('Username').value).toBe('demo_user');
 
   storeLogin();
   act(() => { window.dispatchEvent(new StorageEvent('storage', { key: 'kyl.auth' })); });
-  await waitFor(() => expect(screen.getByRole('textbox').value).toBe('Why is water short here?'));
+  await waitFor(() => expect(screen.getByRole('textbox').value).toBe('What should we do first, and why?'));
 });
 
 it('shows any other failure as an error, without asking for a login', async () => {
@@ -192,7 +192,7 @@ it('shows any other failure as an error, without asking for a login', async () =
     Object.assign(new Error('Bad API key'), { code: 'invalid_api_key', status: 401 }),
   ));
   renderChat([]);
-  fireEvent.click(screen.getByText('Why is water short here?'));
+  fireEvent.click(screen.getByText('What should we do first, and why?'));
   expect(await screen.findByText('Bad API key')).toBeTruthy();
   expect(screen.queryByText('Log in to use Ask CoRE Stack')).toBeNull();
 });
@@ -207,4 +207,53 @@ it('hides the conversation on logout, and from the next person to log in', () =>
   act(() => { window.dispatchEvent(new StorageEvent('storage', { key: 'kyl.auth' })); });
   expect(screen.getByPlaceholderText('Ask about this micro-watershed')).toBeTruthy();
   expect(screen.queryByText('Groundwater is falling here.')).toBeNull();
+});
+
+const reply = (text) => ({ reply: { answer: text, pattern_ids: [], in_scope: true } });
+
+it.each([
+  ['waterbody', '4328051', undefined, 'Waterbody 4328051 · DUMKA', 'What should be repaired first, and why?'],
+  ['village', '404344', 'Goasol', 'Village Goasol · DUMKA', 'What does this village lack the most?'],
+])('chats about a %s in its own words, on its own session', async (kind, entityId, name, header, question) => {
+  postDiagnose.mockResolvedValueOnce(reply('An answer.'));
+  renderChat([], { kind, entityId, name, session: { sessionId: `${kind}-session` } });
+  expect(screen.getByText(header)).toBeTruthy();
+  expect(screen.getByText(`Does AI agree with what CoRE Stack found about this ${kind}?`)).toBeTruthy();
+  expect(screen.queryByText(/micro-?watershed/i)).toBeNull();
+  fireEvent.click(screen.getByText(question));
+  expect(await screen.findByText('An answer.')).toBeTruthy();
+  expect(postDiagnose).toHaveBeenLastCalledWith(`${kind}-session`, question);
+});
+
+it("names a village's stresses from the micro-watersheds it spans", () => {
+  const stress = { id: 'agriculture.land_soil', label: 'Land degradation and soil issues', intensity: 60 };
+  renderChat([answer({ pattern_ids: [stress.id] })], {
+    kind: 'village',
+    entityId: '404344',
+    session: { analysis: { patterns: [], village: { mws: [{ triggered_stresses: [stress] }, { triggered_stresses: [stress] }] } } },
+  });
+  expect(screen.getAllByText('Land degradation and soil issues').length).toBe(1);
+});
+
+it('starts a new session for a different user, keeping the follow-up answers', async () => {
+  createSession.mockResolvedValueOnce({ session_id: 'mine', status: 'ready' });
+  postFollowUps.mockResolvedValueOnce({});
+  postDiagnose.mockClear();
+  postDiagnose.mockResolvedValueOnce(reply('For the new user.'));
+  renderChat([answer()], { session: { chatUserId: 7, answers: { q1: 'yes' } } });
+  expect(screen.queryByText('Groundwater is falling here.')).toBeNull();
+  fireEvent.click(screen.getByText('What should we do first, and why?'));
+  expect(await screen.findByText('For the new user.')).toBeTruthy();
+  expect(postFollowUps).toHaveBeenLastCalledWith('mine', { q1: 'yes' });
+  expect(postDiagnose.mock.calls).toEqual([['mine', 'What should we do first, and why?']]);
+});
+
+it.each(['not_session_owner', 'session_not_found'])('asks again on a new session after %s', async (code) => {
+  createSession.mockResolvedValueOnce({ session_id: 'fresh', status: 'ready' });
+  postDiagnose.mockRejectedValueOnce(Object.assign(new Error('no'), { code }));
+  postDiagnose.mockResolvedValueOnce(reply('Second time lucky.'));
+  renderChat([]);
+  fireEvent.click(screen.getByText('What should we do first, and why?'));
+  expect(await screen.findByText('Second time lucky.')).toBeTruthy();
+  expect(postDiagnose).toHaveBeenLastCalledWith('fresh', 'What should we do first, and why?');
 });
