@@ -204,7 +204,7 @@ function NotFoundNote({ patterns }) {
   );
 }
 
-export function StressesSection({ analysis, changedPatternIds }) {
+export function StressesSection({ analysis, changedPatternIds, highlightPatternIds }) {
   const [openId, setOpenId] = useState(null);
   const patterns = byId(analysis.patterns);
   const interventions = byId(analysis.interventions);
@@ -254,12 +254,14 @@ export function StressesSection({ analysis, changedPatternIds }) {
           const triggered = groupPatterns.filter((p) => p.status === 'triggered');
           const others = groupPatterns.filter((p) => p.status !== 'triggered');
           const changed = (group.pattern_ids || []).some((id) => changedPatternIds?.has(id));
+          const highlighted = (group.pattern_ids || []).some((id) => highlightPatternIds?.has(id));
 
           return (
             <Collapsible
               key={group.id}
               open={openId === group.id}
               onToggle={() => setOpenId(openId === group.id ? null : group.id)}
+              highlight={highlighted}
               header={
                 <span className="block min-w-0">
                   <span className="flex items-center gap-1.5 flex-wrap">

@@ -1,7 +1,8 @@
 import { useCallback, useRef } from 'react';
 import { useRecoilState } from 'recoil';
 import { analyzeSessionsAtom } from '../atoms';
-import { checkHealth, createSession, getSession, postFollowUps } from '../../../actions/askCoreStack';
+import { checkHealth, createSession, getSession, postFollowUps, postDiagnose, isLoginError } from '../../../actions/askCoreStack';
+import { getSession as getAuthSession } from '../../../actions/auth';
 
 const POLL_FAST_MS = 4000;
 const POLL_SLOW_MS = 15000;
@@ -24,11 +25,23 @@ export function sessionKey(kind, entityId) {
   return entityId == null ? null : `${kind}:${entityId}`;
 }
 
-// Ask CoRE Stack is held back from this release; when it returns, `/diagnose`
-// only works on micro-watershed sessions (API.md §3.4), so this still decides
-// where the "coming soon" notice belongs.
-export function canAskQuestions(kind) {
-  return kind === 'mws';
+// A question can be answered from a new session when the old one is gone or
+// belongs to another login (API.md §3.4, §6).
+const SESSION_LOST = new Set(['session_not_found', 'not_session_owner']);
+
+function createFor({ kind, entityId, scope, includeLlmOpinion }) {
+  const { state, district, block } = scope;
+  return createSession({
+    kind,
+    state,
+    district,
+    block,
+    entityId,
+    includeLlmOpinion,
+    // Only the most important questions for a micro-watershed, which has
+    // many; a waterbody's list is short enough to show whole.
+    mustAskOnly: kind === 'mws',
+  });
 }
 
 export default function useAnalyzeSession({ kind, entityId }, scope) {
@@ -63,6 +76,7 @@ export default function useAnalyzeSession({ kind, entityId }, scope) {
           phase: 'ready',
           analysis: view.analysis,
           answers: view.answers || {},
+          turns: view.turns || [],
         });
         return;
       }
@@ -94,6 +108,10 @@ export default function useAnalyzeSession({ kind, entityId }, scope) {
       sessionId: null,
       answers: {},
       changed: [],
+      turns: [],
+      chatUserId: null,
+      chatPending: false,
+      chatError: null,
       followUpPending: false,
       followUpError: null,
     });
@@ -101,17 +119,7 @@ export default function useAnalyzeSession({ kind, entityId }, scope) {
     try {
       await checkHealth();
       patch(id, { phase: 'creating' });
-      const created = await createSession({
-        kind,
-        state,
-        district,
-        block,
-        entityId,
-        includeLlmOpinion,
-        // Only the most important questions for a micro-watershed, which has
-        // many; a waterbody's list is short enough to show whole.
-        mustAskOnly: kind === 'mws',
-      });
+      const created = await createFor({ kind, entityId, scope: { state, district, block }, includeLlmOpinion });
       patch(id, { sessionId: created.session_id });
 
       if (created.status === 'ready') {
@@ -176,6 +184,81 @@ export default function useAnalyzeSession({ kind, entityId }, scope) {
     }
   }, [key, patch]);
 
+  const ask = useCallback(async (question) => {
+    const id = key;
+    const current = sessionsRef.current[id];
+    const text = question.trim();
+    if (!current?.sessionId || current.chatPending || !text) return;
+
+    // A conversation belongs to whoever is logged in: the next person on a
+    // shared computer starts an empty one.
+    const chatUserId = getAuthSession().user?.id ?? null;
+    const ownedByAnother = current.chatUserId != null && current.chatUserId !== chatUserId;
+    const askScope = scopeRef.current || {};
+
+    // The same place again, with the follow-up answers already given, so the
+    // reply matches the analysis on screen.
+    const renewSession = async () => {
+      const created = await createFor({ kind, entityId, scope: askScope });
+      if (created.status !== 'ready') {
+        throw new Error("This place's data is being prepared again. Try again in a few minutes.");
+      }
+      if (Object.keys(current.answers || {}).length) await postFollowUps(created.session_id, current.answers);
+      patch(id, { sessionId: created.session_id });
+      return created.session_id;
+    };
+
+    patch(id, (prev) => ({
+      chatPending: true,
+      chatError: null,
+      chatUserId,
+      turns: [
+        ...(prev.chatUserId === chatUserId ? prev.turns || [] : []),
+        { role: 'user', text, at: new Date().toISOString() },
+      ],
+    }));
+
+    try {
+      let response;
+      try {
+        response = await postDiagnose(ownedByAnother ? await renewSession() : current.sessionId, text);
+      } catch (err) {
+        if (ownedByAnother || !SESSION_LOST.has(err.code)) throw err;
+        response = await postDiagnose(await renewSession(), text);
+      }
+      patch(id, (prev) => ({
+        chatPending: false,
+        turns: [...(prev.turns || []), {
+          role: 'assistant',
+          text: response.reply.answer,
+          at: new Date().toISOString(),
+          pattern_ids: response.reply.pattern_ids || [],
+          in_scope: response.reply.in_scope,
+          // An answer can now quote the web. `sources` is empty unless the
+          // service actually cited something, `based_on` says what the answer
+          // leans on, and `search` carries the daily-quota state.
+          sources: response.reply.sources || [],
+          based_on: response.reply.based_on || [],
+          search: response.reply.search || null,
+        }],
+      }));
+    } catch (err) {
+      if (isLoginError(err)) {
+        // The chat is showing the login form by now. Take the question back out
+        // of the thread and hand it to the composer, ready to send again.
+        patch(id, (prev) => ({
+          chatPending: false,
+          turns: (prev.turns || []).slice(0, -1),
+          unsentQuestion: text,
+        }));
+        return;
+      }
+      patch(id, { chatPending: false, chatError: err.message });
+    }
+  }, [key, kind, entityId, patch]);
+
+  const clearUnsentQuestion = useCallback(() => patch(key, { unsentQuestion: null }), [key, patch]);
+
   const reset = useCallback(() => {
     const id = key;
     if (!id || running.has(id)) return;
@@ -186,5 +269,5 @@ export default function useAnalyzeSession({ kind, entityId }, scope) {
     });
   }, [key, setSessions]);
 
-  return { session, phase: analyzePhase(session), start, retry, submitAnswers, reset };
+  return { session, phase: analyzePhase(session), start, retry, submitAnswers, ask, clearUnsentQuestion, reset };
 }

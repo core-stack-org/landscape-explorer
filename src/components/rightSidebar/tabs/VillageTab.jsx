@@ -86,6 +86,8 @@ export default function VillageTab({
   view = 'overview',
   onSelectView,
   analyzeScope,
+  chatOpen,
+  onOpenChat,
 }) {
   const r = record ?? {};
   // vill_name comes off the clicked vector-tile feature (confirmed real key);
@@ -156,7 +158,7 @@ export default function VillageTab({
       <div className="space-y-3">
         {backToList}
         <ViewPills view={view} onSelectView={onSelectView} />
-        <AnalyzePanel kind="village" entityId={id} scope={analyzeScope} />
+        <AnalyzePanel kind="village" entityId={id} scope={analyzeScope} chatOpen={chatOpen} onOpenChat={onOpenChat} />
       </div>
     );
   }

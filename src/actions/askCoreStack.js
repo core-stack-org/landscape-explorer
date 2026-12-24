@@ -2,16 +2,19 @@
 // Micro-watershed, waterbody and village sessions; blocks (kind "tehsil") are
 // not used by the sidebar.
 
+import { expireAccessToken, getAccessToken } from './auth';
+
 const BASE_URL = (process.env.REACT_APP_ASK_CORE_STACK_URL || 'http://127.0.0.1:8000').replace(/\/+$/, '');
 
-// Hardcoded until KYL has auth; the server treats X-User-Id as the session owner.
+// Hardcoded until the whole service moves to user tokens (only /diagnose has);
+// the server treats X-User-Id as the session owner.
 const API_KEY = 'local-dev-key';
 const USER_ID = 'postman-user';
 
-// The AI calls are slow on purpose (API.md §3.4, §3.5): a diagnose answer takes
-// 5-30 s and a follow-up with the opinion on can take a minute.
+// AI answers are slow (API.md §3.4): usually 5-30 s, about a minute with a web
+// search, and the server itself gives up only after 120 s plus retries.
 const DEFAULT_TIMEOUT_MS = 30000;
-const LLM_TIMEOUT_MS = 150000;
+const LLM_TIMEOUT_MS = 180000;
 
 export class AskCoreStackError extends Error {
   constructor({ code, message, status }) {
@@ -37,7 +40,7 @@ function timeoutSignal(timeoutMs, external) {
   return { signal: controller.signal, cleanup };
 }
 
-async function request(path, { method = 'GET', body, signal, timeoutMs = DEFAULT_TIMEOUT_MS, headers = true } = {}) {
+async function request(path, { method = 'GET', body, signal, timeoutMs = DEFAULT_TIMEOUT_MS, headers = true, accessToken } = {}) {
   const { signal: combined, cleanup } = timeoutSignal(timeoutMs, signal);
   let response;
   try {
@@ -45,7 +48,12 @@ async function request(path, { method = 'GET', body, signal, timeoutMs = DEFAULT
       method,
       signal: combined,
       headers: headers
-        ? { 'Content-Type': 'application/json', 'X-API-Key': API_KEY, 'X-User-Id': USER_ID }
+        ? {
+          'Content-Type': 'application/json',
+          'X-API-Key': API_KEY,
+          'X-User-Id': USER_ID,
+          ...(accessToken && { Authorization: `Bearer ${accessToken}` }),
+        }
         : undefined,
       body: body === undefined ? undefined : JSON.stringify(body),
     });
@@ -139,4 +147,31 @@ export function postFollowUps(sessionId, answers, { signal } = {}) {
       answers: Object.entries(answers).map(([question_id, option_id]) => ({ question_id, option_id })),
     },
   });
+}
+
+// A wrong X-API-Key is a 401 too ("invalid_api_key"), and logging in again
+// cannot fix that one, so this goes by the code and never by the status.
+export function isLoginError(err) {
+  return err?.code === 'login_required' || err?.code === 'invalid_token';
+}
+
+// The only call that needs a logged-in user. An expired token is not refreshed
+// here: the chat asks the user to log in again instead.
+export async function postDiagnose(sessionId, question, { signal } = {}) {
+  const accessToken = await getAccessToken({ refresh: false });
+  if (!accessToken) {
+    throw new AskCoreStackError({ code: 'login_required', message: 'Log in to ask a question.', status: 401 });
+  }
+  try {
+    return await request(`/v1/sessions/${encodeURIComponent(sessionId)}/diagnose`, {
+      method: 'POST',
+      signal,
+      timeoutMs: LLM_TIMEOUT_MS,
+      accessToken,
+      body: { question, include_commons_connect: false, provider: "claude" },
+    });
+  } catch (err) {
+    if (isLoginError(err)) expireAccessToken(accessToken);
+    throw err;
+  }
 }

@@ -12,6 +12,7 @@ jest.mock('../../../actions/askCoreStack', () => ({
   createSession: jest.fn(() => new Promise(() => {})),
   getSession: jest.fn(() => new Promise(() => {})),
   postFollowUps: jest.fn(() => new Promise(() => {})),
+  postDiagnose: jest.fn(() => new Promise(() => {})),
 }));
 
 beforeEach(() => jest.clearAllMocks());
@@ -105,7 +106,7 @@ const scope = { state: 'Jharkhand', district: 'Godda', block: 'Basantrai' };
 function renderPanel(session, { kind = 'mws', entityId = '12_313813' } = {}) {
   return render(
     <RecoilRoot initializeState={({ set }) => session && set(analyzeSessionsAtom, { [`${kind}:${entityId}`]: session })}>
-      <AnalyzePanel kind={kind} entityId={entityId} scope={scope} />
+      <AnalyzePanel kind={kind} entityId={entityId} scope={scope} chatOpen={false} onOpenChat={() => {}} />
     </RecoilRoot>,
   );
 }
@@ -125,7 +126,7 @@ it('never asks for an LLM opinion, which the chat now covers instead', () => {
 it('asks for a tehsil rather than running without one', () => {
   render(
     <RecoilRoot>
-      <AnalyzePanel kind="mws" entityId="12_313813" scope={{}} />
+      <AnalyzePanel kind="mws" entityId="12_313813" scope={{}} chatOpen={false} onOpenChat={() => {}} />
     </RecoilRoot>,
   );
   expect(screen.getByText(/Pick a state, district and tehsil first/)).toBeTruthy();
@@ -153,9 +154,7 @@ it('renders the analysis: stresses, questions, interventions and schemes', () =>
   expect(screen.getByText(/Where does most of the water for rabi/)).toBeTruthy();
   expect(screen.getByText('Village crop-water budgeting and water security plans')).toBeTruthy();
   expect(screen.getByText('VB-G RAM G - natural resource management works')).toBeTruthy();
-  // Ask CoRE Stack is held back: the bar names it but offers no way in.
   expect(screen.getByText('Ask CoRE Stack')).toBeTruthy();
-  expect(screen.getByText('Coming soon.')).toBeTruthy();
   // Nothing is submittable until an answer is picked.
   expect(screen.getByText('Pick an answer to re-run')).toBeTruthy();
   expect(screen.getByText('Run again')).toBeTruthy();
@@ -286,9 +285,9 @@ it('renders a waterbody analysis, whose patterns arrive flat with no stress grou
   expect(screen.getByText('Repairing bunds, sluices and waste weirs')).toBeTruthy();
 });
 
-it('offers no Ask CoRE Stack for a waterbody, which it could never answer questions about', () => {
+it('offers the chat for a waterbody', () => {
   renderPanel({ phase: 'ready', sessionId: 'abc', analysis: waterbodyAnalysis }, asWaterbody);
-  expect(screen.queryByText('Ask CoRE Stack')).toBeNull();
+  expect(screen.getByText('Ask CoRE Stack')).toBeTruthy();
 });
 
 // Trimmed from the live response for village 404344. A village session has no
@@ -400,9 +399,9 @@ it('renders a village analysis from its own fields: development, services and th
   expect(screen.getByText('Goats · 14')).toBeTruthy();
 });
 
-it('shows neither the empty-stress message nor the chat for a village', () => {
+it('offers the chat for a village, without the empty-stress message', () => {
   renderPanel({ phase: 'ready', sessionId: 'abc', analysis: villageAnalysis }, asVillage);
   expect(screen.queryByText(/The rules found no stress here/)).toBeNull();
-  expect(screen.queryByText('Ask CoRE Stack')).toBeNull();
+  expect(screen.getByText('Ask CoRE Stack')).toBeTruthy();
   expect(screen.queryByText('Questions')).toBeNull();
 });

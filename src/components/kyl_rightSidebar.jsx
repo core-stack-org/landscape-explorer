@@ -17,6 +17,9 @@ import ScopePanel from "./rightSidebar/ScopePanel.jsx";
 import RightSidebar from "./rightSidebar/RightSidebar.jsx";
 import { mapHitsAtom, activeTabAtom, panelViewAtom, analyzeSessionsAtom } from "./rightSidebar/atoms.js";
 import { panelMwsUid } from "./rightSidebar/useMapHits";
+import AskCoreStackChat from "./rightSidebar/analyze/AskCoreStackChat.jsx";
+import useAskChat from "./rightSidebar/analyze/useAskChat";
+import { deriveTabs, nextActiveTab } from "./rightSidebar/tabRules";
 import { trackEvent } from "../services/analytics.js";
 import { useRecoilState, useRecoilValue, useSetRecoilState } from "recoil";
 import jsPDF from 'jspdf';
@@ -2294,9 +2297,21 @@ const sheet5Count =
     id != null && String(panelView[tab]?.id) === String(id) ? panelView[tab].view : 'overview'
   );
   const selectView = (tab, id) => (view) => setPanelView((prev) => ({ ...prev, [tab]: { id, view } }));
+  const villageUid = mapHits.village?.id ?? null;
+
+  // The place on screen, resolved the way DetailHost picks its tab. The farm tab
+  // has no chat, and neither does the MWS tab with several selected.
+  const visibleTab = nextActiveTab(activeTab, deriveTabs(mapHits));
+  const shownEntity = {
+    mws: { kind: 'mws', entityId: singleMwsSelected ? mwsUid : null },
+    waterbody: { kind: 'waterbody', entityId: waterbodyUid },
+    village: { kind: 'village', entityId: villageUid, name: mapHits.village?.properties?.vill_name },
+  }[visibleTab] ?? null;
+  const { isOpen: chatOpen, chatKey, openChat, closeChat } = useAskChat(shownEntity);
+  const chatProps = { chatOpen, onOpenChat: openChat };
 
   // Going into multi-select ends the Analyze episode outright: the pill goes
-  // back to Overview, the chat closes and every stored MWS run is dropped, so
+  // back to Overview, the chat closes (useAskChat) and every stored MWS run is dropped, so
   // coming back to a single selection can never show the previous MWS's
   // analysis. Keyed on the transition, so it runs once per episode.
   const multiMwsSelected = selectedMwsIds.length > 1;
@@ -2328,7 +2343,8 @@ const sheet5Count =
     view: viewFor('mws', mwsUid),
     onSelectView: selectView('mws', mwsUid),
     analyzeScope,
-      appliedStressPatterns,
+    ...chatProps,
+    appliedStressPatterns,
     selectedMws: manualSelectedMWS ?? [],
     intersectingVillages: displayVillages,
     onRemoveMws: handleRemoveMWS,
@@ -2346,6 +2362,7 @@ const sheet5Count =
     view: viewFor('waterbody', waterbodyUid),
     onSelectView: selectView('waterbody', waterbodyUid),
     analyzeScope,
+    ...chatProps,
   };
 
   const farmBundle = {
@@ -2367,16 +2384,28 @@ const sheet5Count =
     buildVillageReportUrl,
     onBackToList: handleBackToVillageList,
     selectedMwsCount: allSelectedMWSIds.length,
-    view: viewFor('village', mapHits.village?.id ?? null),
-    onSelectView: selectView('village', mapHits.village?.id ?? null),
+    view: viewFor('village', villageUid),
+    onSelectView: selectView('village', villageUid),
     analyzeScope,
+    ...chatProps,
   };
 
   const layersOn = { mws: true, village: true, farm: showFarmBoundaries, waterbody: showWB, plan: showPlans, steward: showStewards };
 
 
+  // Opening the chat widens the whole sidebar area and puts the chat beside the
+  // panel, rather than covering it — the answers are meant to be read against
+  // the analysis they came from.
   return (
-    <div className="w-[360px] ui-scaled shrink-0 h-full flex gap-2">
+    <div className={`${chatOpen ? 'w-[720px]' : 'w-[360px]'} ui-scaled shrink-0 h-full flex gap-2`}>
+      {chatOpen && (
+        <AskCoreStackChat
+          key={chatKey}
+          {...shownEntity}
+          scope={analyzeScope}
+          onClose={closeChat}
+        />
+      )}
       <div className="w-[360px] shrink-0 h-full flex flex-col gap-2 overflow-y-auto pr-1 custom-scrollbar">
       <SelectionPopup />
       <RightSidebar

@@ -37,6 +37,12 @@ export const panelViewAtom = atom({
   default: {},
 });
 
+export const askChatAtom = atom({
+  key: 'rightSidebar/askChat',
+  // `key` is the entity's sessionKey, e.g. "village:404344".
+  default: { key: null, open: false },
+});
+
 export const farmTimeseriesAtom = atom({
   key: 'rightSidebar/farmTimeseries',
   default: { clickId: 0, annual: null, monthly: null, loading: false, error: null },
