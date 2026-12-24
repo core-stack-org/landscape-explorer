@@ -164,7 +164,7 @@ export function LegendChip({ color, label }) {
   );
 }
 
-export default function WaterbodyTab({ waterbody, view = 'overview', onSelectView, analyzeScope }) {
+export default function WaterbodyTab({ waterbody, view = 'overview', onSelectView, analyzeScope, chatOpen, onOpenChat }) {
   const [seasonModalOpen, setSeasonModalOpen] = useState(false);
   const p = waterbody?.properties ?? {};
   const uid = p.UID ?? waterbody?.id;
@@ -218,7 +218,7 @@ export default function WaterbodyTab({ waterbody, view = 'overview', onSelectVie
     return (
       <div className="space-y-3.5">
         <ViewPills view={view} onSelectView={onSelectView} />
-        <AnalyzePanel kind="waterbody" entityId={uid} scope={analyzeScope} />
+        <AnalyzePanel kind="waterbody" entityId={uid} scope={analyzeScope} chatOpen={chatOpen} onOpenChat={onOpenChat} />
       </div>
     );
   }

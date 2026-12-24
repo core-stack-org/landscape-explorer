@@ -9,6 +9,7 @@ jest.mock('../../actions/askCoreStack', () => ({
   createSession: jest.fn(() => new Promise(() => {})),
   getSession: jest.fn(() => new Promise(() => {})),
   postFollowUps: jest.fn(() => new Promise(() => {})),
+  postDiagnose: jest.fn(() => new Promise(() => {})),
 }));
 
 // After selecting x then y and clicking x again to drop it, the map hit still
@@ -49,6 +50,8 @@ const bundle = {
   view: 'overview',
   onSelectView: () => {},
   analyzeScope: { state: 'Jharkhand', district: 'Godda', block: 'Basantrai' },
+  chatOpen: false,
+  onOpenChat: () => {},
   onRemoveMws: () => {},
   onClearSelection: () => {},
   onReport: () => {},
