@@ -23,7 +23,7 @@ function isValid(v) {
 function Tile({ label, value }) {
   return (
     <div className="rounded-xl px-3 py-2.5 flex-1" style={{ background: colorSurface, border: `1px solid ${colorBorder}` }}>
-      <div className="text-[11px]" style={{ color: colorMuted }}>{label}</div>
+      <div className="text-[12px]" style={{ color: colorMuted }}>{label}</div>
       <div className="text-[15px] font-bold mt-0.5" style={{ color: colorInk }}>{value}</div>
     </div>
   );
@@ -32,7 +32,7 @@ function Tile({ label, value }) {
 function Section({ title, children }) {
   return (
     <section className="rounded-xl p-3.5 space-y-2.5" style={{ background: colorSurface, border: `1px solid ${colorBorder}` }}>
-      <h3 className="text-[11px] font-semibold uppercase tracking-wide" style={{ color: colorMuted }}>{title}</h3>
+      <h3 className="text-[12px] font-semibold uppercase tracking-wide" style={{ color: colorMuted }}>{title}</h3>
       {children}
     </section>
   );
@@ -50,8 +50,8 @@ function distanceColor(km) {
 function DistanceRow({ label, km }) {
   return (
     <div className="flex items-center justify-between gap-3 py-1.5" style={{ borderTop: `1px solid ${colorBorderSoft}` }}>
-      <span className="text-[12px]" style={{ color: colorMuted }}>{label}</span>
-      <span className="text-[12px] font-semibold" style={{ color: isValid(km) ? distanceColor(km) : colorInk }}>
+      <span className="text-[13px]" style={{ color: colorMuted }}>{label}</span>
+      <span className="text-[13px] font-semibold" style={{ color: isValid(km) ? distanceColor(km) : colorInk }}>
         {isValid(km) ? `${Number(km).toFixed(1)} km` : '--'}
       </span>
     </div>
@@ -70,7 +70,7 @@ function DistanceGroup({ rows }) {
 
 function Chip({ children }) {
   return (
-    <span className="text-[11px] font-semibold px-2.5 py-1 rounded-full" style={{ background: colorPageBg, color: colorInk }}>
+    <span className="text-[12px] font-semibold px-2.5 py-1 rounded-full" style={{ background: colorPageBg, color: colorInk }}>
       {children}
     </span>
   );
@@ -145,7 +145,7 @@ export default function VillageTab({
     <button
       type="button"
       onClick={onBackToList}
-      className="flex items-center gap-1 text-[12px] font-semibold"
+      className="flex items-center gap-1 text-[13px] font-semibold"
       style={{ color: colorPrimaryHover }}
     >
       <ChevronLeft size={14} />
@@ -175,8 +175,8 @@ export default function VillageTab({
           </svg>
         </div>
         <div className="min-w-0">
-          <div className="text-[13px] font-bold truncate" style={{ color: colorInk }}>{name}</div>
-          <div className="text-[11px]" style={{ color: colorMuted }}>Village {id}</div>
+          <div className="text-[14px] font-bold truncate" style={{ color: colorInk }}>{name}</div>
+          <div className="text-[12px]" style={{ color: colorMuted }}>Village {id}</div>
         </div>
       </div>
 
@@ -192,13 +192,13 @@ export default function VillageTab({
                 {otherPct > 0 && <div style={{ width: `${otherPct}%`, background: OTHER_COLOR }} />}
               </div>
               <div className="flex flex-wrap gap-x-3 gap-y-1 mt-1.5">
-                <span className="flex items-center gap-1 text-[10px]" style={{ color: colorMuted }}>
+                <span className="flex items-center gap-1 text-[11px]" style={{ color: colorMuted }}>
                   <span className="w-2 h-2 rounded-sm" style={{ background: SC_COLOR }} /> SC {scPct.toFixed(1)}%
                 </span>
-                <span className="flex items-center gap-1 text-[10px]" style={{ color: colorMuted }}>
+                <span className="flex items-center gap-1 text-[11px]" style={{ color: colorMuted }}>
                   <span className="w-2 h-2 rounded-sm" style={{ background: ST_COLOR }} /> ST {stPct.toFixed(1)}%
                 </span>
-                <span className="flex items-center gap-1 text-[10px]" style={{ color: colorMuted }}>
+                <span className="flex items-center gap-1 text-[11px]" style={{ color: colorMuted }}>
                   <span className="w-2 h-2 rounded-sm" style={{ background: OTHER_COLOR }} /> Other {otherPct.toFixed(1)}%
                 </span>
               </div>
@@ -207,12 +207,12 @@ export default function VillageTab({
 
           {literacyPct !== null && (
             <div className="flex items-center justify-between py-1.5" style={{ borderTop: `1px solid ${colorBorderSoft}` }}>
-              <span className="text-[12px]" style={{ color: colorMuted }}>Literacy</span>
-              <span className="text-[12px] font-semibold" style={{ color: colorInk }}>{literacyPct.toFixed(1)}%</span>
+              <span className="text-[13px]" style={{ color: colorMuted }}>Literacy</span>
+              <span className="text-[13px] font-semibold" style={{ color: colorInk }}>{literacyPct.toFixed(1)}%</span>
             </div>
           )}
 
-          <p className="text-[10px]" style={{ color: colorMuted}}>
+          <p className="text-[11px]" style={{ color: colorMuted}}>
             Population and social data: Census 2011.
           </p>
         </Section>
@@ -228,13 +228,13 @@ export default function VillageTab({
         <Section title="Land & water">
           {hasHeadline && (
             <div>
-              <p className="text-[12px]" style={{ color: colorInk }}>
+              <p className="text-[13px]" style={{ color: colorInk }}>
                 <strong>{netSown.toLocaleString()} ha</strong> sown in Kharif, of <strong>{cultivable.toLocaleString()} ha</strong> cultivable.
               </p>
               <div className="w-full h-2 rounded-full overflow-hidden mt-2" style={{ background: colorBorderSoft }}>
                 <div className="h-full rounded-full" style={{ width: `${sownRatio}%`, background: colorWater }} />
               </div>
-              <div className="flex justify-between text-[10px] mt-1" style={{ color: colorMuted }}>
+              <div className="flex justify-between text-[11px] mt-1" style={{ color: colorMuted }}>
                 <span>Kharif sown {netSown.toLocaleString()} ha</span>
                 <span>Cultivable {cultivable.toLocaleString()} ha</span>
               </div>
@@ -246,7 +246,7 @@ export default function VillageTab({
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={colorWater} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="M12 2.5C8 8 5 11.5 5 15a7 7 0 0 0 14 0c0-3.5-3-7-7-12.5Z" />
               </svg>
-              <span className="text-[12px]" style={{ color: colorInk }}>
+              <span className="text-[13px]" style={{ color: colorInk }}>
                 <strong>{irrigated.toLocaleString()} ha</strong> irrigated{irrigatedPctOfSown !== null ? ` — ${irrigatedPctOfSown}% of sown land` : ''}
               </span>
             </div>
@@ -268,13 +268,13 @@ export default function VillageTab({
             <Tile label="Sheep / goat / pig" value={isValid(sheepGoatPig) ? Number(sheepGoatPig).toLocaleString() : '--'} />
           </div>
           <div className="flex items-center justify-between py-1.5" style={{ borderTop: `1px solid ${colorBorderSoft}` }}>
-            <span className="text-[12px]" style={{ color: colorMuted }}>All livestock</span>
-            <span className="text-[12px] font-semibold" style={{ color: colorInk }}>{livestockTotal.toLocaleString()}</span>
+            <span className="text-[13px]" style={{ color: colorMuted }}>All livestock</span>
+            <span className="text-[13px] font-semibold" style={{ color: colorInk }}>{livestockTotal.toLocaleString()}</span>
           </div>
           {isValid(r.livestock_management_centers) && (
             <div className="flex items-center justify-between py-1.5" style={{ borderTop: `1px solid ${colorBorderSoft}` }}>
-              <span className="text-[12px]" style={{ color: colorMuted }}>Nearest veterinary & husbandry service</span>
-              <span className="text-[12px] font-semibold" style={{ color: colorInk }}>{Number(r.livestock_management_centers).toFixed(1)} km</span>
+              <span className="text-[13px]" style={{ color: colorMuted }}>Nearest veterinary & husbandry service</span>
+              <span className="text-[13px] font-semibold" style={{ color: colorInk }}>{Number(r.livestock_management_centers).toFixed(1)} km</span>
             </div>
           )}
         </Section>
@@ -284,27 +284,27 @@ export default function VillageTab({
         <Section title="Institutions & public works">
           {nregaAssets !== null && (
             <div>
-              <div className="text-[10px] font-semibold uppercase tracking-wide mb-1" style={{ color: colorMuted }}>NREGA · 2016–2025</div>
+              <div className="text-[11px] font-semibold uppercase tracking-wide mb-1" style={{ color: colorMuted }}>NREGA · 2016–2025</div>
               <div className="flex items-center justify-between py-1.5" style={{ borderTop: `1px solid ${colorBorderSoft}` }}>
-                <span className="text-[12px]" style={{ color: colorMuted }}>Assets built</span>
-                <span className="text-[12px] font-semibold" style={{ color: colorInk }}>{nregaAssets.toLocaleString()}</span>
+                <span className="text-[13px]" style={{ color: colorMuted }}>Assets built</span>
+                <span className="text-[13px] font-semibold" style={{ color: colorInk }}>{nregaAssets.toLocaleString()}</span>
               </div>
             </div>
           )}
 
           {(totalShg !== null || shgWithLoan !== null) && (
             <div>
-              <div className="text-[10px] font-semibold uppercase tracking-wide mb-1" style={{ color: colorMuted }}>Collectives</div>
+              <div className="text-[11px] font-semibold uppercase tracking-wide mb-1" style={{ color: colorMuted }}>Collectives</div>
               {totalShg !== null && (
                 <div className="flex items-center justify-between py-1.5" style={{ borderTop: `1px solid ${colorBorderSoft}` }}>
-                  <span className="text-[12px]" style={{ color: colorMuted }}>Self-help groups</span>
-                  <span className="text-[12px] font-semibold" style={{ color: colorInk }}>{totalShg.toLocaleString()}</span>
+                  <span className="text-[13px]" style={{ color: colorMuted }}>Self-help groups</span>
+                  <span className="text-[13px] font-semibold" style={{ color: colorInk }}>{totalShg.toLocaleString()}</span>
                 </div>
               )}
               {shgWithLoan !== null && (
                 <div className="flex items-center justify-between py-1.5" style={{ borderTop: `1px solid ${colorBorderSoft}` }}>
-                  <span className="text-[12px]" style={{ color: colorMuted }}>SHGs with a bank loan</span>
-                  <span className="text-[12px] font-semibold" style={{ color: colorInk }}>{shgWithLoan.toLocaleString()}</span>
+                  <span className="text-[13px]" style={{ color: colorMuted }}>SHGs with a bank loan</span>
+                  <span className="text-[13px] font-semibold" style={{ color: colorInk }}>{shgWithLoan.toLocaleString()}</span>
                 </div>
               )}
             </div>
@@ -317,7 +317,7 @@ export default function VillageTab({
           href={buildVillageReportUrl(villageId)}
           target="_blank"
           rel="noopener noreferrer"
-          className="w-full flex items-center justify-center gap-2 py-2 rounded-lg text-[12px] font-semibold"
+          className="w-full flex items-center justify-center gap-2 py-2 rounded-lg text-[13px] font-semibold"
           style={{ border: `1px solid ${colorBorder}`, color: colorPrimaryHover }}
         >
           <ExternalLink size={14} />

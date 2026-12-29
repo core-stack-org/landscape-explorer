@@ -42,11 +42,11 @@ export default function SearchableList({
             onChange={(e) => setQuery(e.target.value)}
             placeholder={searchPlaceholder}
             aria-label={searchPlaceholder}
-            className="w-full text-[12px] rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2"
+            className="w-full text-[13px] rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2"
             style={{ border: `1px solid ${colorBorder}`, color: colorInk }}
           />
           {debounced.trim() && (
-            <p className="text-[11px] mt-1" style={{ color: colorMuted }} aria-live="polite">
+            <p className="text-[12px] mt-1" style={{ color: colorMuted }} aria-live="polite">
               {matches.length} of {total} match
             </p>
           )}
@@ -55,7 +55,7 @@ export default function SearchableList({
 
       <div className="overflow-y-auto pr-1" style={{ maxHeight }}>
         {matches.length === 0 ? (
-          <p className="text-[12px] py-4 text-center" style={{ color: colorMuted }}>
+          <p className="text-[13px] py-4 text-center" style={{ color: colorMuted }}>
             {debounced.trim() ? `No matches for "${debounced.trim()}".` : emptyText}
           </p>
         ) : (
@@ -63,7 +63,7 @@ export default function SearchableList({
             <div key={group.letter ?? 'all'}>
               {group.letter && (
                 <div
-                  className="sticky top-0 text-[10px] font-bold px-1 py-0.5"
+                  className="sticky top-0 text-[11px] font-bold px-1 py-0.5"
                   style={{ background: colorRowAlt, color: colorPrimary }}
                 >
                   {group.letter}

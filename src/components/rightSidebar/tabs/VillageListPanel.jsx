@@ -19,10 +19,10 @@ export default function VillageListPanel({ villages = [], onSelectVillage, selec
 
   return (
     <section className="rounded-xl p-3.5" style={{ background: colorSurface, border: `1px solid ${colorBorder}` }}>
-      <h3 className="text-[11px] font-semibold uppercase tracking-wide mb-1" style={{ color: colorMuted }}>
+      <h3 className="text-[12px] font-semibold uppercase tracking-wide mb-1" style={{ color: colorMuted }}>
         {heading}{villages.length > 0 ? ` · ${villages.length}` : ''}
       </h3>
-      <p className="text-[12px] mb-2.5" style={{ color: colorMuted }}>
+      <p className="text-[13px] mb-2.5" style={{ color: colorMuted }}>
         {subtitle}
       </p>
 
@@ -38,7 +38,7 @@ export default function VillageListPanel({ villages = [], onSelectVillage, selec
           <button
             type="button"
             onClick={() => onSelectVillage?.(v.villageId)}
-            className="w-full flex items-center justify-between gap-2 py-1.5 text-[12px] text-left hover:bg-gray-50"
+            className="w-full flex items-center justify-between gap-2 py-1.5 text-[13px] text-left hover:bg-gray-50"
             style={{ color: colorInk, borderBottom: `1px solid ${colorBorderSoft}` }}
           >
             <span className="flex items-center gap-2 min-w-0">
@@ -47,7 +47,7 @@ export default function VillageListPanel({ villages = [], onSelectVillage, selec
                   <span key={i} style={s.match ? { background: colorPrimaryLight, fontWeight: 700 } : undefined}>{s.text}</span>
                 ))}
               </span>
-              <span className="text-[10px] flex-shrink-0" style={{ color: colorMuted }}>{v.villageId}</span>
+              <span className="text-[11px] flex-shrink-0" style={{ color: colorMuted }}>{v.villageId}</span>
             </span>
             <ChevronRight size={14} style={{ color: colorMuted, flexShrink: 0 }} aria-hidden="true" />
           </button>

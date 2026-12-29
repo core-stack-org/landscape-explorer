@@ -29,7 +29,7 @@ function RatingPill({ rating }) {
   const style = RATINGS[String(rating || '').toLowerCase()];
   if (!style) return null;
   return (
-    <span className="text-[9px] font-semibold uppercase px-1.5 py-0.5 rounded-full flex-shrink-0" style={{ background: style.bg, color: style.fg }}>
+    <span className="text-[11px] font-semibold uppercase px-1.5 py-0.5 rounded-full flex-shrink-0" style={{ background: style.bg, color: style.fg }}>
       {style.label}
     </span>
   );
@@ -50,7 +50,7 @@ export function VillageDevelopmentSection({ development }) {
 
   return (
     <Section title="Development" count={development?.n_themes}>
-      <p className="text-[11px] mb-2.5" style={{ color: colorMuted }}>
+      <p className="text-[13px] mb-2.5" style={{ color: colorMuted }}>
         Mission Antyodaya's ratings for this village.
         {gaps.length > 0 && ` ${gaps.length} of ${development?.n_themes ?? groups.reduce((n, g) => n + g.themes.length, 0)} themes are rated low.`}
       </p>
@@ -63,8 +63,8 @@ export function VillageDevelopmentSection({ development }) {
             onToggle={() => setOpenGroup(openGroup === group.label ? null : group.label)}
             header={
               <span className="block min-w-0">
-                <span className="text-[11px] font-semibold" style={{ color: colorInk }}>{group.label}</span>
-                <span className="block text-[10px]" style={{ color: colorMuted }}>{groupRatingSummary(group.themes)}</span>
+                <span className="text-[13px] font-semibold" style={{ color: colorInk }}>{group.label}</span>
+                <span className="block text-[12px]" style={{ color: colorMuted }}>{groupRatingSummary(group.themes)}</span>
               </span>
             }
           >
@@ -75,7 +75,7 @@ export function VillageDevelopmentSection({ development }) {
                   className="flex items-center justify-between gap-2 py-1"
                   style={{ borderBottom: `1px solid ${colorBorderSoft}` }}
                 >
-                  <span className="text-[10px] min-w-0" style={{ color: colorInk }}>{theme.label}</span>
+                  <span className="text-[12px] min-w-0" style={{ color: colorInk }}>{theme.label}</span>
                   <RatingPill rating={theme.rating} />
                 </div>
               ))}
@@ -105,8 +105,8 @@ export function VillageHouseholdsSection({ development, livestock }) {
               className="flex items-baseline justify-between gap-2 py-1"
               style={{ borderBottom: `1px solid ${colorBorderSoft}` }}
             >
-              <span className="text-[10px] min-w-0" style={{ color: colorInk }}>{row.label}</span>
-              <span className="text-[10px] font-semibold flex-shrink-0" style={{ color: colorInk }}>
+              <span className="text-[12px] min-w-0" style={{ color: colorInk }}>{row.label}</span>
+              <span className="text-[12px] font-semibold flex-shrink-0" style={{ color: colorInk }}>
                 {row.value != null ? Number(row.value) : '--'}
               </span>
             </div>
@@ -119,7 +119,7 @@ export function VillageHouseholdsSection({ development, livestock }) {
           <MiniLabel>Livestock</MiniLabel>
           <div className="flex flex-wrap gap-1.5">
             {animals.map((animal) => (
-              <span key={animal.label} className="text-[9px] px-2 py-1 rounded-full" style={{ background: colorBorderSoft, color: colorInk }}>
+              <span key={animal.label} className="text-[11px] px-2 py-1 rounded-full" style={{ background: colorBorderSoft, color: colorInk }}>
                 {animal.label} · {animal.value}
               </span>
             ))}
@@ -137,7 +137,7 @@ export function VillageAccessSection({ development }) {
 
   return (
     <Section title="Distance to services" count={access.length}>
-      <p className="text-[11px] mb-2.5" style={{ color: colorMuted }}>
+      <p className="text-[13px] mb-2.5" style={{ color: colorMuted }}>
         {farCount === 0
           ? 'Everything checked is within reach.'
           : `${farCount} of ${access.length} are further away than they should be.`}
@@ -149,8 +149,8 @@ export function VillageAccessSection({ development }) {
             className="flex items-baseline justify-between gap-2 py-1"
             style={{ borderBottom: `1px solid ${colorBorderSoft}` }}
           >
-            <span className="text-[10px] min-w-0" style={{ color: colorInk }}>{service.label}</span>
-            <span className="text-[10px] font-semibold flex-shrink-0" style={{ color: service.far ? colorBad : colorInk }}>
+            <span className="text-[12px] min-w-0" style={{ color: colorInk }}>{service.label}</span>
+            <span className="text-[12px] font-semibold flex-shrink-0" style={{ color: service.far ? colorBad : colorInk }}>
               {service.km != null ? `${Number(service.km).toFixed(1)} km` : '--'}
             </span>
           </div>
@@ -182,7 +182,7 @@ export function VillageMicrowatershedsSection({ villageMws = [] }) {
         <div className="rounded-lg p-2.5 mb-2.5 space-y-1.5" style={{ background: colorPrimaryLight }}>
           <MiniLabel>Stresses flagged across them</MiniLabel>
           {stresses.map((stress) => (
-            <p key={stress.label} className="text-[10px]" style={{ color: colorInk }}>
+            <p key={stress.label} className="text-[12px]" style={{ color: colorInk }}>
               <span className="font-semibold">{stress.label}</span>
               <span style={{ color: colorMuted }}> · in {stress.count} of {villageMws.length}</span>
             </p>
@@ -199,14 +199,14 @@ export function VillageMicrowatershedsSection({ villageMws = [] }) {
             header={
               <span className="block min-w-0">
                 <span className="flex items-center gap-1.5 flex-wrap">
-                  <span className="text-[11px] font-semibold" style={{ color: colorInk }}>{mws.uid}</span>
+                  <span className="text-[13px] font-semibold" style={{ color: colorInk }}>{mws.uid}</span>
                   {mws.largest && (
-                    <span className="text-[9px] font-semibold uppercase px-1.5 rounded-full" style={{ background: colorPrimaryHover, color: '#FFFFFF' }}>
+                    <span className="text-[11px] font-semibold uppercase px-1.5 rounded-full" style={{ background: colorPrimaryHover, color: '#FFFFFF' }}>
                       Most of the village
                     </span>
                   )}
                 </span>
-                <span className="block text-[10px]" style={{ color: colorMuted }}>
+                <span className="block text-[12px]" style={{ color: colorMuted }}>
                   {mws.share != null && `${Math.round(Number(mws.share) * 100)}% of the village`}
                   {mws.area_ha != null && ` · ${Number(mws.area_ha).toFixed(0)} ha`}
                 </span>
@@ -214,21 +214,21 @@ export function VillageMicrowatershedsSection({ villageMws = [] }) {
             }
           >
             {mws.error ? (
-              <div className="flex items-start gap-1.5 text-[10px] rounded-md p-2" style={{ background: '#FEF3C7', color: '#92400E' }}>
+              <div className="flex items-start gap-1.5 text-[12px] rounded-md p-2" style={{ background: '#FEF3C7', color: '#92400E' }}>
                 <AlertTriangle size={12} className="flex-shrink-0 mt-0.5" aria-hidden="true" />
                 <span>{mws.error}</span>
               </div>
             ) : (
               <>
                 {mws.intro_note && (
-                  <p className="text-[10px]" style={{ color: colorInk, lineHeight: 1.5 }}>{mws.intro_note}</p>
+                  <p className="text-[12px]" style={{ color: colorInk, lineHeight: 1.5 }}>{mws.intro_note}</p>
                 )}
                 {(mws.triggered_stresses || []).length > 0 && (
                   <div className="space-y-1">
                     <MiniLabel>Stresses here</MiniLabel>
                     <div className="flex flex-wrap gap-1.5">
                       {mws.triggered_stresses.map((stress) => (
-                        <span key={stress.id} className="text-[9px] px-2 py-1 rounded-full" style={{ background: colorTrack, color: colorInk }}>
+                        <span key={stress.id} className="text-[11px] px-2 py-1 rounded-full" style={{ background: colorTrack, color: colorInk }}>
                           {stress.label}
                         </span>
                       ))}

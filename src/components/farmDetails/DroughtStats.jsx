@@ -7,9 +7,9 @@ function StatCard({ label, value, caption }) {
   const isTextValue = typeof value === 'string' && !/^-?[\d.]+$/.test(value.trim()) && value !== '--';
   return (
     <div className="flex-1 rounded-2xl px-4 py-3" style={{ background: colorSurface, border: `1px solid ${colorBorder}` }}>
-      <div className="text-[11px]" style={{ color: colorMuted }}>{label}</div>
+      <div className="text-[12px]" style={{ color: colorMuted }}>{label}</div>
       <div className={`font-bold leading-snug mt-1 ${isTextValue ? 'text-[14px]' : 'text-[22px]'}`} style={{ color: colorInk }}>{value}</div>
-      <div className="text-[10px] mt-0.5" style={{ color: colorMuted }}>{caption}</div>
+      <div className="text-[11px] mt-0.5" style={{ color: colorMuted }}>{caption}</div>
     </div>
   );
 }
@@ -23,7 +23,7 @@ export default function DroughtStats({ frequency, intensity }) {
 
   return (
     <section>
-      <div className="text-[10px] font-semibold uppercase tracking-wide mb-2" style={{ color: colorMuted }}>
+      <div className="text-[11px] font-semibold uppercase tracking-wide mb-2" style={{ color: colorMuted }}>
         Drought
       </div>
       <div className="flex gap-3">

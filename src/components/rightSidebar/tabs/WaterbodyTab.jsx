@@ -101,15 +101,15 @@ function formatHectares(value) {
 function Row({ label, value }) {
   return (
     <div className="flex items-start justify-between gap-3 py-2" style={{ borderTop: `1px solid ${colorBorderSoft}` }}>
-      <span className="text-[12px]" style={{ color: colorMuted }}>{label}</span>
-      <span className="text-[12px] font-semibold text-right" style={{ color: colorInk }}>{value}</span>
+      <span className="text-[13px]" style={{ color: colorMuted }}>{label}</span>
+      <span className="text-[13px] font-semibold text-right" style={{ color: colorInk }}>{value}</span>
     </div>
   );
 }
 
 function SectionHeading({ children }) {
   return (
-    <div className="text-[11px] font-semibold uppercase tracking-wide mb-2" style={{ color: colorMuted }}>
+    <div className="text-[12px] font-semibold uppercase tracking-wide mb-2" style={{ color: colorMuted }}>
       {children}
     </div>
   );
@@ -122,7 +122,7 @@ function SectionHeading({ children }) {
 export function SeasonGroupedBarChart({ rows }) {
   return (
     <div className="flex">
-      <div className="flex flex-col justify-between text-[10px] pr-1.5 h-[140px] pb-5" style={{ color: colorMuted }}>
+      <div className="flex flex-col justify-between text-[11px] pr-1.5 h-[140px] pb-5" style={{ color: colorMuted }}>
         <span>100%</span>
         <span>50%</span>
         <span>0%</span>
@@ -147,7 +147,7 @@ export function SeasonGroupedBarChart({ rows }) {
                 />
               ))}
             </div>
-            <span className="text-[10px] mt-1" style={{ color: colorMuted }}>{r.suffix.replace('-', '–')}</span>
+            <span className="text-[11px] mt-1" style={{ color: colorMuted }}>{r.suffix.replace('-', '–')}</span>
           </div>
         ))}
       </div>
@@ -157,7 +157,7 @@ export function SeasonGroupedBarChart({ rows }) {
 
 export function LegendChip({ color, label }) {
   return (
-    <span className="flex items-center gap-1 text-[10px]" style={{ color: colorMuted }}>
+    <span className="flex items-center gap-1 text-[11px]" style={{ color: colorMuted }}>
       <span className="w-2.5 h-2.5 rounded-sm flex-shrink-0" style={{ background: color }} />
       {label}
     </span>
@@ -235,8 +235,8 @@ export default function WaterbodyTab({ waterbody, view = 'overview', onSelectVie
             </svg>
           </div>
           <div className="min-w-0">
-            <div className="text-[13px] font-bold break-words" style={{ color: colorInk }}>{name || 'Waterbody'}</div>
-            <div className="text-[11px] truncate break-words" style={{ color: colorMuted }}>
+            <div className="text-[14px] font-bold break-words" style={{ color: colorInk }}>{name || 'Waterbody'}</div>
+            <div className="text-[12px] truncate break-words" style={{ color: colorMuted }}>
               {name && typeLabel ? `${typeLabel} · ${uid || '--'}` : (uid || '--')}
             </div>
           </div>
@@ -259,7 +259,7 @@ export default function WaterbodyTab({ waterbody, view = 'overview', onSelectVie
           <button
             type="button"
             onClick={() => window.open(dashboardUrl, '_blank')}
-            className="w-full flex items-center justify-center gap-2 py-2 rounded-lg text-[12px] font-semibold"
+            className="w-full flex items-center justify-center gap-2 py-2 rounded-lg text-[13px] font-semibold"
             style={{ border: `1px solid ${colorBorder}`, color: colorPrimaryHover }}
           >
             <ExternalLink size={14} />
@@ -273,7 +273,7 @@ export default function WaterbodyTab({ waterbody, view = 'overview', onSelectVie
           <SectionHeading>Seasonal water availability</SectionHeading>
           <div className="rounded-xl p-3.5" style={{ background: colorSurface, border: `1px solid ${colorBorder}` }}>
             <div className="flex items-start justify-between gap-3 mb-2.5">
-              <p className="text-[12px]" style={{ color: colorMuted }}>
+              <p className="text-[13px]" style={{ color: colorMuted }}>
                 Percentage of water availability · {recentSeasonRows[0].suffix.replace('-', '–')} to {recentSeasonRows[recentSeasonRows.length - 1].suffix.replace('-', '–')}
               </p>
               <button
@@ -294,7 +294,7 @@ export default function WaterbodyTab({ waterbody, view = 'overview', onSelectVie
 
             <SeasonGroupedBarChart rows={recentSeasonRows} />
 
-            <p className="text-[11px] mt-2.5 pt-2.5 leading-snug" style={{ color: colorMuted, borderTop: `1px solid ${colorBorderSoft}` }}>
+            <p className="text-[12px] mt-2.5 pt-2.5 leading-snug" style={{ color: colorMuted, borderTop: `1px solid ${colorBorderSoft}` }}>
               Each bar is the share of water available through that season group, so Kharif + Rabi + Zaid can never exceed Kharif + Rabi.
               {zeroZaidYears.length > 0 && ` Held nothing through Zaid in ${zeroZaidYears.join(', ')}.`}
             </p>
@@ -311,7 +311,7 @@ export default function WaterbodyTab({ waterbody, view = 'overview', onSelectVie
       />
 
       {mwsUids.length > 0 && (
-        <p className="text-[11px] px-1" style={{ color: colorMuted }}>
+        <p className="text-[12px] px-1" style={{ color: colorMuted }}>
           In micro-watershed{mwsUids.length === 1 ? '' : 's'} {mwsUids.join(', ')}.
         </p>
       )}

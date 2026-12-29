@@ -36,7 +36,7 @@ function Edge({ side, open, markerDirection }) {
   const isLeft = side === 'left';
   return (
     <span
-      className="absolute top-1/2 -translate-y-1/2 text-[7px] leading-none pointer-events-none"
+      className="absolute top-1/2 -translate-y-1/2 text-[8px] leading-none pointer-events-none"
       style={{ [isLeft ? 'left' : 'right']: 2, color: 'rgba(255,255,255,0.9)' }}
       aria-hidden="true"
     >
@@ -128,7 +128,7 @@ export default function CroppingHistory({ annual }) {
 
   return (
     <section>
-      <div className="text-[10px] font-semibold uppercase tracking-wide mb-2" style={{ color: colorMuted }}>
+      <div className="text-[11px] font-semibold uppercase tracking-wide mb-2" style={{ color: colorMuted }}>
         Cropping history
       </div>
       <div className="rounded-2xl px-3 py-3" style={{ background: colorSurface, border: `1px solid ${colorBorder}` }}>
@@ -136,7 +136,7 @@ export default function CroppingHistory({ annual }) {
           <div className="w-[44px]" />
           <div className="flex-1 relative flex">
             {MONTH_INITIALS.map((m, i) => (
-              <div key={i} className="flex-1 text-center text-[9px] font-semibold" style={{ color: colorMuted }}>{m}</div>
+              <div key={i} className="flex-1 text-center text-[10px] font-semibold" style={{ color: colorMuted }}>{m}</div>
             ))}
           </div>
         </div>
@@ -237,17 +237,17 @@ export default function CroppingHistory({ annual }) {
           {cropsPresent.map((crop) => (
             <div key={crop} className="flex items-center gap-1.5">
               <span className="w-3 h-1.5 rounded-full" style={{ background: cropColor(crop) }} />
-              <span className="text-[10px]" style={{ color: colorMuted }}>{crop}</span>
+              <span className="text-[11px]" style={{ color: colorMuted }}>{crop}</span>
             </div>
           ))}
           {hasGap && (
             <div className="flex items-center gap-1.5">
               <span className="w-3 border-t border-dashed" style={{ borderColor: colorInactive }} />
-              <span className="text-[10px]" style={{ color: colorMuted }}>no crop</span>
+              <span className="text-[11px]" style={{ color: colorMuted }}>no crop</span>
             </div>
           )}
         </div>
-        <p className="text-[10px] mt-2 leading-snug" style={{ color: colorMuted }}>
+        <p className="text-[11px] mt-2 leading-snug" style={{ color: colorMuted }}>
           Each bar is one crop cycle, placed by its sowing and harvest dates across July to June. Bar length shows how long the crop was in the ground.
           A flat edge with a ▲ or ▼ mark means the cycle continues into the row above or below — hover either piece for the real dates.
         </p>

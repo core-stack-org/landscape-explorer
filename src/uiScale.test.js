@@ -1,4 +1,4 @@
-import { uiScaleFor, applyUiScale, FULL_WIDTH, MIN_WIDTH, MIN_SCALE } from './uiScale';
+import { uiScaleFor, applyUiScale, FULL_WIDTH, MIN_WIDTH, MIN_SCALE, MIN_PANEL_SCALE } from './uiScale';
 
 it('leaves the chrome alone when there is width to spare', () => {
   expect(uiScaleFor(1920)).toBe(1);
@@ -18,13 +18,20 @@ it('scales the common mid widths that used to fall outside the ramp', () => {
   expect(uiScaleFor(1280)).toBeLessThan(1);
 });
 
-it('leaves the map at least 54% of the window at every width it scales', () => {
-  // The two sidebars are 360 CSS px each before scaling, plus 64 of gaps and
-  // padding that never scale.
+it('leaves the map nearly half the window at every width it scales', () => {
+  // Each sidebar is 360 CSS px before scaling, plus 64 of gaps and padding
+  // that never scale.
   [1920, 1536, 1440, 1280, 1097, 1024].forEach((width) => {
-    const mapWidth = width - (720 * uiScaleFor(width) + 64);
-    expect(mapWidth / width).toBeGreaterThan(0.54);
+    const mapWidth = width - 64 - 360 * uiScaleFor(width) - 360 * uiScaleFor(width, MIN_PANEL_SCALE);
+    expect(mapWidth / width).toBeGreaterThan(0.46);
   });
+});
+
+it('shrinks the right panel less than the rest', () => {
+  [1536, 1280, 1097].forEach((width) => {
+    expect(uiScaleFor(width, MIN_PANEL_SCALE)).toBeGreaterThan(uiScaleFor(width));
+  });
+  expect(uiScaleFor(800, MIN_PANEL_SCALE)).toBe(MIN_PANEL_SCALE);
 });
 
 it('scales in between, so 150% and 175% display scaling land apart', () => {
@@ -53,10 +60,20 @@ it('ignores a width it cannot measure rather than shrinking everything', () => {
   expect(uiScaleFor(undefined)).toBe(1);
 });
 
-it('writes the scale onto the document root', () => {
-  const root = { style: { setProperty: jest.fn() } };
-  const win = { innerWidth: 1280, document: { documentElement: root } };
+function applied(size) {
+  const setProperty = jest.fn();
+  applyUiScale({ ...size, document: { documentElement: { style: { setProperty } } } });
+  return Object.fromEntries(setProperty.mock.calls);
+}
 
-  expect(applyUiScale(win)).toBe(uiScaleFor(1280));
-  expect(root.style.setProperty).toHaveBeenCalledWith('--ui-scale', String(uiScaleFor(1280)));
+it('writes both scales onto the document root', () => {
+  expect(applied({ innerWidth: 1280 })).toEqual({
+    '--ui-scale': String(uiScaleFor(1280)),
+    '--ui-panel-scale': String(uiScaleFor(1280, MIN_PANEL_SCALE)),
+  });
+});
+
+it('does not shrink the chrome when the user zooms in', () => {
+  // The same window at 100% and at 150% browser zoom.
+  expect(applied({ outerWidth: 1920, innerWidth: 1280 })).toEqual(applied({ outerWidth: 1920, innerWidth: 1920 }));
 });

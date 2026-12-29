@@ -16,7 +16,7 @@ export default function DetailHeader({ placeName, mwsId, onBack }) {
       </button>
       <div className="min-w-0 flex-1">
         <div className="text-[15px] font-bold leading-tight truncate" style={{ color: colorInk }}>{placeName}</div>
-        <div className="flex items-center gap-1.5 text-[11px] mt-0.5" style={{ color: colorMuted }}>
+        <div className="flex items-center gap-1.5 text-[12px] mt-0.5" style={{ color: colorMuted }}>
           <span
             className="inline-block w-2.5 h-2.5 rounded-sm"
             style={{ background: colorSelected, border: `1px solid ${colorSelectedBorder}` }}

@@ -33,16 +33,16 @@ export default function FarmDetailsPanel({ farmId, annual, monthly, loading, err
 
   return (
     <div className="space-y-3.5" style={{ background: colorPageBg }}>
-      <div className="text-[11px]" style={{ color: colorMuted }}>
+      <div className="text-[12px]" style={{ color: colorMuted }}>
         Farm ID <span style={{ color: colorMuted }}>{farmId || '--'}</span>
       </div>
 
       {loading ? (
         <Skeleton />
       ) : error ? (
-        <p className="text-[12px] text-center py-8" style={{ color: colorBad }}>{error}</p>
+        <p className="text-[13px] text-center py-8" style={{ color: colorBad }}>{error}</p>
       ) : !hasHistory ? (
-        <p className="text-[12px] text-center py-8" style={{ color: colorMuted }}>No farm data is available yet.</p>
+        <p className="text-[13px] text-center py-8" style={{ color: colorMuted }}>No farm data is available yet.</p>
       ) : (
         <>
           <AetPetSparkline series={series} onOpen={() => setTrendsOpen(true)} />

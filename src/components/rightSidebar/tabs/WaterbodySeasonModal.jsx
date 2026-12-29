@@ -41,7 +41,7 @@ export default function WaterbodySeasonModal({ open, onClose, rows, uid, zeroZai
         <div className="flex items-start justify-between gap-3 px-5 py-4" style={{ background: colorSurface, borderBottom: `1px solid ${colorBorder}` }}>
           <div className="min-w-0">
             <h2 id="waterbody-season-title" className="text-[20px] font-bold" style={{ color: colorInk }}>Seasonal water availability</h2>
-            <p className="text-[12px] mt-0.5" style={{ color: colorMuted }}>Waterbody {uid || '--'}</p>
+            <p className="text-[13px] mt-0.5" style={{ color: colorMuted }}>Waterbody {uid || '--'}</p>
           </div>
           <button
             type="button"
@@ -56,7 +56,7 @@ export default function WaterbodySeasonModal({ open, onClose, rows, uid, zeroZai
 
         <div className="overflow-y-auto p-4">
           <section className="rounded-2xl p-4" style={{ background: colorSurface, border: `1px solid ${colorBorder}` }}>
-            <p className="text-[12px] mb-2.5" style={{ color: colorMuted }}>
+            <p className="text-[13px] mb-2.5" style={{ color: colorMuted }}>
               Percentage of water availability · {rows[0]?.suffix.replace('-', '–')} to {rows[rows.length - 1]?.suffix.replace('-', '–')}
             </p>
             <div className="flex items-center gap-4 mb-2.5 flex-wrap">
@@ -67,7 +67,7 @@ export default function WaterbodySeasonModal({ open, onClose, rows, uid, zeroZai
 
             <SeasonGroupedBarChart rows={rows} />
 
-            <p className="text-[11px] mt-2.5 pt-2.5 leading-snug" style={{ color: colorMuted, borderTop: `1px solid ${colorBorderSoft}` }}>
+            <p className="text-[12px] mt-2.5 pt-2.5 leading-snug" style={{ color: colorMuted, borderTop: `1px solid ${colorBorderSoft}` }}>
               Each bar is the share of water available through that season group, so Kharif + Rabi + Zaid can never exceed Kharif + Rabi.
               {zeroZaidYears.length > 0 && ` Held nothing through Zaid in ${zeroZaidYears.join(', ')}.`}
             </p>
