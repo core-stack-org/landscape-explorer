@@ -9,12 +9,12 @@ function IntensityChip({ year, value }) {
   return (
     <div className="flex flex-col items-center gap-1">
       <div
-        className="w-full aspect-square rounded-xl flex items-center justify-center text-[12px] font-bold"
+        className="w-full aspect-square rounded-xl flex items-center justify-center text-[13px] font-bold"
         style={{ background: hasValue && !isZero ? colorBorder : colorTrack, color: colorInk }}
       >
         {hasValue ? Number(value).toFixed(1) : '--'}
       </div>
-      <div className="text-[10px]" style={{ color: colorMuted }}>{String(year).slice(-2)}</div>
+      <div className="text-[11px]" style={{ color: colorMuted }}>{String(year).slice(-2)}</div>
     </div>
   );
 }
@@ -30,12 +30,12 @@ export default function CroppingIntensity({ annual }) {
 
   return (
     <section>
-      <div className="text-[10px] font-semibold uppercase tracking-wide mb-2" style={{ color: colorMuted }}>
+      <div className="text-[11px] font-semibold uppercase tracking-wide mb-2" style={{ color: colorMuted }}>
         Cropping intensity
       </div>
       <div className="rounded-2xl px-4 py-3" style={{ background: colorSurface, border: `1px solid ${colorBorder}` }}>
         <div className="flex items-baseline justify-between mb-3">
-          <span className="text-[13px]" style={{ color: colorMuted }}>{agriYearLabel(latest.year)}</span>
+          <span className="text-[14px]" style={{ color: colorMuted }}>{agriYearLabel(latest.year)}</span>
           <span className="text-[26px] font-bold" style={{ color: colorInk }}>
             {hasLatest ? Number(latest.cropIntensity).toFixed(1) : '--'}
           </span>

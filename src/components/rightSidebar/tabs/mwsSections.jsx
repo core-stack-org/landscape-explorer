@@ -12,7 +12,7 @@ const OTHER_COLOR = '#C9C3B8';
 function Card({ title, suffix, children }) {
   return (
     <section className="rounded-xl p-3.5 space-y-2.5" style={{ background: colorSurface, border: `1px solid ${colorBorder}` }}>
-      <h3 className="text-[11px] font-semibold uppercase tracking-wide" style={{ color: colorMuted }}>
+      <h3 className="text-[12px] font-semibold uppercase tracking-wide" style={{ color: colorMuted }}>
         {title}{suffix && <span className="normal-case font-medium"> · {suffix}</span>}
       </h3>
       {children}
@@ -23,9 +23,9 @@ function Card({ title, suffix, children }) {
 function Tile({ label, value, band }) {
   return (
     <div className="rounded-xl px-3 py-2 flex-1" style={{ background: colorPageBg }}>
-      <div className="text-[11px]" style={{ color: colorMuted }}>{label}</div>
+      <div className="text-[12px]" style={{ color: colorMuted }}>{label}</div>
       <div className="text-[15px] font-bold mt-0.5" style={{ color: colorInk }}>{value}</div>
-      {band && <div className="text-[10px] mt-0.5" style={{ color: colorMuted }}>{band}</div>}
+      {band && <div className="text-[11px] mt-0.5" style={{ color: colorMuted }}>{band}</div>}
     </div>
   );
 }
@@ -33,8 +33,8 @@ function Tile({ label, value, band }) {
 function Row({ label, value, dotColor }) {
   return (
     <div className="flex items-start justify-between gap-3 py-1.5" style={{ borderTop: `1px solid ${colorBorderSoft}` }}>
-      <span className="text-[12px]" style={{ color: colorMuted }}>{label}</span>
-      <span className="text-[12px] font-semibold text-right flex items-center gap-1.5 justify-end" style={{ color: colorInk }}>
+      <span className="text-[13px]" style={{ color: colorMuted }}>{label}</span>
+      <span className="text-[13px] font-semibold text-right flex items-center gap-1.5 justify-end" style={{ color: colorInk }}>
         {dotColor && <span className="w-1.5 h-1.5 rounded-full flex-shrink-0" style={{ background: dotColor }} />}
         {value}
       </span>
@@ -54,7 +54,7 @@ function StackedBar({ segments }) {
       </div>
       <div className="flex flex-wrap gap-x-3 gap-y-1 mt-1.5">
         {shown.map((s) => (
-          <span key={s.label} className="flex items-center gap-1 text-[10px]" style={{ color: colorMuted }}>
+          <span key={s.label} className="flex items-center gap-1 text-[11px]" style={{ color: colorMuted }}>
             <span className="w-2 h-2 rounded-sm flex-shrink-0" style={{ background: s.color }} />
             {s.label} {s.value.toFixed(0)}%
           </span>
@@ -70,8 +70,8 @@ function PercentBar({ label, value, band }) {
   return (
     <div>
       <div className="flex items-baseline justify-between mb-1">
-        <span className="text-[11px]" style={{ color: colorMuted }}>{label}</span>
-        <span className="text-[11px] font-semibold" style={{ color: colorInk }}>
+        <span className="text-[12px]" style={{ color: colorMuted }}>{label}</span>
+        <span className="text-[12px] font-semibold" style={{ color: colorInk }}>
           {pct !== null ? `${pct.toFixed(0)}%` : '--'}{band ? ` · ${band}` : ''}
         </span>
       </div>
@@ -168,7 +168,7 @@ export function WaterSection({ record }) {
 
       {hasSurfaceWater && (
         <div className="pt-1.5">
-          <div className="text-[10px] font-semibold uppercase tracking-wide mb-2" style={{ color: colorMuted }}>
+          <div className="text-[11px] font-semibold uppercase tracking-wide mb-2" style={{ color: colorMuted }}>
             Surface water held through year · 2017–24
           </div>
           <div className="space-y-2">
@@ -182,7 +182,7 @@ export function WaterSection({ record }) {
       <div style={{ borderTop: `1px solid ${colorBorderSoft}` }} />
 
       <div>
-        <div className="text-[10px] font-semibold uppercase tracking-wide mb-1" style={{ color: colorMuted }}>
+        <div className="text-[11px] font-semibold uppercase tracking-wide mb-1" style={{ color: colorMuted }}>
           Water balance (2017–24)
         </div>
         <div className="text-[18px] font-bold flex items-center gap-1.5" style={{ color: colorInk }}>
@@ -251,7 +251,7 @@ export function SoilSection({ record }) {
       )}
 
       {hasPhLine && (
-        <p className="text-[12px] pt-1.5" style={{ color: colorInk, borderTop: `1px solid ${colorBorderSoft}` }}>
+        <p className="text-[13px] pt-1.5" style={{ color: colorInk, borderTop: `1px solid ${colorBorderSoft}` }}>
           {isValid(record.soil_ph) && `pH ` }
           <span className='font-bold'>{fmt(record.soil_ph, 1)}</span>
           {` , ${phBand?.toLowerCase()} · `}
@@ -262,7 +262,7 @@ export function SoilSection({ record }) {
       )}
 
       {uniformBand && (
-        <p className="text-[11px]" style={{ color: colorMuted }}>
+        <p className="text-[12px]" style={{ color: colorMuted }}>
           All four nutrients sit in the {uniformBand.toLowerCase()} band.
         </p>
       )}
@@ -292,8 +292,8 @@ export function TreeCoverSection({ record }) {
         <div className="space-y-2">
           <div>
             <div className="flex items-baseline justify-between mb-1">
-              <span className="text-[11px]" style={{ color: colorMuted }}>Gained</span>
-              <span className="text-[11px] font-semibold" style={{ color: colorInk }}>{isValid(record.increase_in_tree_cover) ? `+${fmt(record.increase_in_tree_cover)} ha` : '--'}</span>
+              <span className="text-[12px]" style={{ color: colorMuted }}>Gained</span>
+              <span className="text-[12px] font-semibold" style={{ color: colorInk }}>{isValid(record.increase_in_tree_cover) ? `+${fmt(record.increase_in_tree_cover)} ha` : '--'}</span>
             </div>
             <div className="w-full h-2 rounded-full overflow-hidden" style={{ background: colorBorderSoft }}>
               <div className="h-full rounded-full" style={{ width: `${(gain / gainLossMax) * 100}%`, background: colorDataCool }} />
@@ -301,8 +301,8 @@ export function TreeCoverSection({ record }) {
           </div>
           <div>
             <div className="flex items-baseline justify-between mb-1">
-              <span className="text-[11px]" style={{ color: colorMuted }}>Lost</span>
-              <span className="text-[11px] font-semibold" style={{ color: colorInk }}>{isValid(record.decrease_in_tree_cover) ? `−${fmt(record.decrease_in_tree_cover)} ha` : '--'}</span>
+              <span className="text-[12px]" style={{ color: colorMuted }}>Lost</span>
+              <span className="text-[12px] font-semibold" style={{ color: colorInk }}>{isValid(record.decrease_in_tree_cover) ? `−${fmt(record.decrease_in_tree_cover)} ha` : '--'}</span>
             </div>
             <div className="w-full h-2 rounded-full overflow-hidden" style={{ background: colorBorderSoft }}>
               <div className="h-full rounded-full" style={{ width: `${(loss / gainLossMax) * 100}%`, background: colorDataWarm }} />
@@ -329,7 +329,7 @@ export function TreeCoverSection({ record }) {
 function Chip({ label, present }) {
   return (
     <span
-      className="text-[11px] font-semibold px-2.5 py-1 rounded-full"
+      className="text-[12px] font-semibold px-2.5 py-1 rounded-full"
       style={{
         background: present ? '#DCFCE7' : colorTrack,
         color: present ? '#166534' : colorMuted,

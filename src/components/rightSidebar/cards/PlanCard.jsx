@@ -24,8 +24,8 @@ export default function PlanCard({ plan, ctx }) {
       <div className="mt-3 rounded-lg" style={{ background: colorPageBg, border: `1px solid ${colorBorder}` }}>
         {rows.map(([label, value], i) => (
           <div key={label} className="flex justify-between items-center px-3 py-2.5" style={{ borderTop: i ? `1px solid ${colorBorderSoft}` : 'none' }}>
-            <span className="text-[12px]" style={{ color: colorMuted }}>{label}</span>
-            <span className="text-[12px] font-semibold" style={{ color: colorInk }}>{value || '--'}</span>
+            <span className="text-[13px]" style={{ color: colorMuted }}>{label}</span>
+            <span className="text-[13px] font-semibold" style={{ color: colorInk }}>{value || '--'}</span>
           </div>
         ))}
       </div>
@@ -33,7 +33,7 @@ export default function PlanCard({ plan, ctx }) {
         <button
           type="button"
           onClick={() => window.open(planViewUrl(plan, ctx), '_blank')}
-          className="mt-3 flex items-center gap-2 text-[12px] font-semibold"
+          className="mt-3 flex items-center gap-2 text-[13px] font-semibold"
           style={{ color: colorPrimaryHover }}
         >
           <ExternalLink size={14} aria-hidden="true" />

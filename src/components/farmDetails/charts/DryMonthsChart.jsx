@@ -34,7 +34,7 @@ export function DryMonthsChartLegend({ visibleSeasons, onToggle }) {
               className="w-2.5 h-2.5 rounded-sm flex-shrink-0"
               style={{ background: active ? '#FFFFFF' : SEASON_COLORS[season], opacity: active ? 1 : 0.5 }}
             />
-            <span className="text-[10px] font-medium" style={{ color: active ? '#FFFFFF' : colorMuted }}>{season}</span>
+            <span className="text-[11px] font-medium" style={{ color: active ? '#FFFFFF' : colorMuted }}>{season}</span>
           </button>
         );
       })}

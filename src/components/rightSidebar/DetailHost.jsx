@@ -33,7 +33,7 @@ export default function DetailHost({ hits, activeTab, onSelectTab, onBack, layer
 
         {missing.length > 0 && (
           <section>
-            <h3 className="text-[11px] font-semibold uppercase tracking-wide mb-2" style={{ color: colorMuted }}>More for this location</h3>
+            <h3 className="text-[12px] font-semibold uppercase tracking-wide mb-2" style={{ color: colorMuted }}>More for this location</h3>
             <div className="rounded-xl overflow-hidden" style={{ background: colorSurface, border: `1px solid ${colorBorder}` }}>
               {missing.map((type, i) => (
                 <div key={type} className="flex items-center gap-3 px-3.5 py-3" style={{ borderTop: i ? `1px solid ${colorBorderSoft}` : 'none' }}>
@@ -41,13 +41,13 @@ export default function DetailHost({ hits, activeTab, onSelectTab, onBack, layer
                     <span className="text-[14px]" aria-hidden="true">{MISSING_ICON[type]}</span>
                   </div>
                   <div className="flex-1 min-w-0">
-                    <div className="text-[13px] font-bold" style={{ color: colorInk }}>{TAB_LABELS[type]} {type === 'farm' ? 'boundaries are' : 'layer is'} off</div>
-                    <div className="text-[11px]" style={{ color: colorMuted }}>{MISSING_COPY[type]}</div>
+                    <div className="text-[14px] font-bold" style={{ color: colorInk }}>{TAB_LABELS[type]} {type === 'farm' ? 'boundaries are' : 'layer is'} off</div>
+                    <div className="text-[12px]" style={{ color: colorMuted }}>{MISSING_COPY[type]}</div>
                   </div>
                   <button
                     type="button"
                     onClick={() => onEnableLayer(type)}
-                    className="text-[12px] font-semibold px-3 py-1.5 rounded-lg flex-shrink-0"
+                    className="text-[13px] font-semibold px-3 py-1.5 rounded-lg flex-shrink-0"
                     style={{ border: `1px solid ${colorPrimaryHover}`, color: colorPrimaryHover }}
                   >
                     Turn on

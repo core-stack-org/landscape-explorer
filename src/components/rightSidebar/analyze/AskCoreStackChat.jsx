@@ -79,7 +79,7 @@ function BasedOnChips({ basedOn }) {
   return (
     <div className="flex flex-wrap gap-1 mt-1.5">
       {basedOn.map((key) => (
-        <span key={key} className="text-[9px] px-1.5 py-0.5 rounded-full" style={{ background: colorTrack, color: colorMuted }}>
+        <span key={key} className="text-[11px] px-1.5 py-0.5 rounded-full" style={{ background: colorTrack, color: colorMuted }}>
           {basedOnLabel(key)}
         </span>
       ))}
@@ -95,7 +95,7 @@ function Sources({ sources }) {
   if (!sources?.length) return null;
   return (
     <div className="mt-2 pt-1.5" style={{ borderTop: `1px solid ${colorBorderSoft}` }}>
-      <div className="text-[9px] font-semibold uppercase tracking-wide mb-1" style={{ color: colorMuted }}>
+      <div className="text-[11px] font-semibold uppercase tracking-wide mb-1" style={{ color: colorMuted }}>
         Sources
       </div>
       <ol className="space-y-1">
@@ -106,7 +106,7 @@ function Sources({ sources }) {
           const origin = source?.site || (url ? hostOf(url) : null);
           const meta = [origin, source?.date].filter(Boolean).join(' · ');
           return (
-            <li key={url || `${title}-${index}`} className="text-[10px] flex gap-1.5">
+            <li key={url || `${title}-${index}`} className="text-[12px] flex gap-1.5">
               <span className="flex-shrink-0 tabular-nums" style={{ color: colorMuted }}>[{marker}]</span>
               <span className="min-w-0">
                 {url ? (
@@ -122,7 +122,7 @@ function Sources({ sources }) {
                 ) : (
                   <span className="break-words" style={{ color: colorInk }}>{title}</span>
                 )}
-                {meta && <span className="block text-[9px]" style={{ color: colorMuted }}>{meta}</span>}
+                {meta && <span className="block text-[11px]" style={{ color: colorMuted }}>{meta}</span>}
               </span>
             </li>
           );
@@ -144,7 +144,7 @@ function PatternChips({ patternIds, analysis }) {
   return (
     <div className="flex flex-wrap gap-1 mt-1.5">
       {labels.map((label) => (
-        <span key={label} className="text-[9px] px-1.5 py-0.5 rounded-full" style={{ background: colorPrimaryLight, color: colorPrimaryHover }}>
+        <span key={label} className="text-[11px] px-1.5 py-0.5 rounded-full" style={{ background: colorPrimaryLight, color: colorPrimaryHover }}>
           {label}
         </span>
       ))}
@@ -204,8 +204,8 @@ export default function AskCoreStackChat({ kind = 'mws', entityId, name, scope, 
           <Sparkles size={15} style={{ color: colorPrimaryHover }} aria-hidden="true" />
         </span>
         <div className="flex-1 min-w-0">
-          <div className="text-[13px] font-bold" style={{ color: colorInk }}>Ask CoRE Stack</div>
-          <div className="text-[10px] truncate" style={{ color: colorMuted }}>
+          <div className="text-[15px] font-bold" style={{ color: colorInk }}>Ask CoRE Stack</div>
+          <div className="text-[12px] leading-snug break-words" style={{ color: colorMuted }}>
             {copy.title} {name || entityId}{place && ` · ${place}`}
           </div>
         </div>
@@ -214,7 +214,7 @@ export default function AskCoreStackChat({ kind = 'mws', entityId, name, scope, 
             type="button"
             onClick={handleLogout}
             title={`Logged in as ${user.username}`}
-            className="h-7 px-2 rounded-lg text-[10px] font-semibold flex items-center gap-1 flex-shrink-0"
+            className="h-7 px-2 rounded-lg text-[12px] font-semibold flex items-center gap-1 flex-shrink-0"
             style={{ border: `1px solid ${colorBorder}`, color: colorMuted }}
           >
             <LogOut size={12} aria-hidden="true" />
@@ -239,14 +239,14 @@ export default function AskCoreStackChat({ kind = 'mws', entityId, name, scope, 
       ) : (<>
       <div className="flex-1 overflow-y-auto p-3 space-y-2.5 custom-scrollbar">
         {!ready && (
-          <p className="text-[11px]" style={{ color: colorMuted }}>
+          <p className="text-[13px]" style={{ color: colorMuted }}>
             Run the analysis for this {copy.noun} first — answers are written from it.
           </p>
         )}
 
         {ready && turns.length === 0 && (
           <div className="space-y-2">
-            <p className="text-[11px]" style={{ color: colorInk }}>
+            <p className="text-[13px]" style={{ color: colorInk }}>
               Ask about this {copy.noun}: {copy.topics}. Answers come from its data and analysis, and from the
               web when you ask for reports or news. Prices and weather forecasts are not covered.
             </p>
@@ -261,8 +261,8 @@ export default function AskCoreStackChat({ kind = 'mws', entityId, name, scope, 
             >
               <Sparkles size={13} className="flex-shrink-0 mt-0.5" aria-hidden="true" />
               <span className="min-w-0">
-                <span className="block text-[11px] font-semibold">{copy.opinion}</span>
-                <span className="block text-[9px]" style={{ opacity: 0.85 }}>
+                <span className="block text-[13px] font-semibold">{copy.opinion}</span>
+                <span className="block text-[11px]" style={{ opacity: 0.85 }}>
                   An AI reads the same data and says where it agrees. Takes 10–60 seconds.
                 </span>
               </span>
@@ -274,7 +274,7 @@ export default function AskCoreStackChat({ kind = 'mws', entityId, name, scope, 
                   key={suggestion}
                   type="button"
                   onClick={() => ask(suggestion)}
-                  className="w-full text-left text-[11px] px-2.5 py-2 rounded-lg"
+                  className="w-full text-left text-[13px] px-2.5 py-2 rounded-lg"
                   style={{ background: colorSurface, border: `1px solid ${colorBorderSoft}`, color: colorPrimaryHover }}
                 >
                   {suggestion}
@@ -293,18 +293,18 @@ export default function AskCoreStackChat({ kind = 'mws', entityId, name, scope, 
                 : { background: colorSurface, border: `1px solid ${colorBorderSoft}` }}
             >
               {turn.role === 'user' ? (
-                <p className="text-[11px]" style={{ lineHeight: 1.5 }}>{turn.text}</p>
+                <p className="text-[13px]" style={{ lineHeight: 1.5 }}>{turn.text}</p>
               ) : (
                 <>
-                  <Markdown text={turn.text} size={11} />
+                  <Markdown text={turn.text} size={13} />
                   {turn.in_scope === false && (
-                    <p className="text-[9px] mt-1.5" style={{ color: colorMuted }}>
+                    <p className="text-[11px] mt-1.5" style={{ color: colorMuted }}>
                       Try asking about {copy.topics}.
                     </p>
                   )}
                   <Sources sources={turn.sources} />
                   {turn.search?.limit_reached && (
-                    <p className="text-[9px] mt-1.5" style={{ color: colorMuted }}>
+                    <p className="text-[11px] mt-1.5" style={{ color: colorMuted }}>
                       Today's web search limit is used up — ask again tomorrow for answers with links.
                     </p>
                   )}
@@ -317,14 +317,14 @@ export default function AskCoreStackChat({ kind = 'mws', entityId, name, scope, 
         ))}
 
         {pending && (
-          <div className="flex items-center gap-2 text-[11px] px-2.5 py-2 rounded-xl" style={{ background: colorSurface, border: `1px solid ${colorBorderSoft}`, color: colorMuted }}>
+          <div className="flex items-center gap-2 text-[13px] px-2.5 py-2 rounded-xl" style={{ background: colorSurface, border: `1px solid ${colorBorderSoft}`, color: colorMuted }}>
             <Loader2 size={13} className="animate-spin" style={{ color: colorPrimaryHover }} aria-hidden="true" />
             Reading the analysis and writing an answer…
           </div>
         )}
 
         {ownsChat && session.chatError && (
-          <p className="text-[10px]" style={{ color: colorBad }}>{session.chatError}</p>
+          <p className="text-[12px]" style={{ color: colorBad }}>{session.chatError}</p>
         )}
 
         <div ref={endRef} />
@@ -336,7 +336,7 @@ export default function AskCoreStackChat({ kind = 'mws', entityId, name, scope, 
             type="button"
             onClick={() => ask(copy.opinion)}
             disabled={pending}
-            className="w-full text-left text-[10px] font-semibold px-2.5 py-1.5 rounded-lg mb-2 flex items-center gap-1.5"
+            className="w-full text-left text-[12px] font-semibold px-2.5 py-1.5 rounded-lg mb-2 flex items-center gap-1.5"
             style={{ background: colorPrimaryLight, color: colorPrimaryHover }}
           >
             <Sparkles size={12} className="flex-shrink-0" aria-hidden="true" />
@@ -357,7 +357,7 @@ export default function AskCoreStackChat({ kind = 'mws', entityId, name, scope, 
             rows={2}
             disabled={!ready || pending}
             placeholder={pending ? 'Waiting for the answer…' : `Ask about this ${copy.noun}`}
-            className="flex-1 min-w-0 resize-none rounded-lg px-2.5 py-2 text-[11px] outline-none"
+            className="flex-1 min-w-0 resize-none rounded-lg px-2.5 py-2 text-[13px] outline-none"
             style={{ border: `1px solid ${colorBorder}`, color: colorInk, background: ready && !pending ? colorSurface : colorTrack }}
           />
           <button
@@ -374,7 +374,7 @@ export default function AskCoreStackChat({ kind = 'mws', entityId, name, scope, 
             <Send size={14} />
           </button>
         </div>
-        <p className="text-[9px] mt-1.5" style={{ color: colorMuted }}>
+        <p className="text-[11px] mt-1.5" style={{ color: colorMuted }}>
           One question at a time. Enter sends, Shift+Enter adds a line.
         </p>
       </div>

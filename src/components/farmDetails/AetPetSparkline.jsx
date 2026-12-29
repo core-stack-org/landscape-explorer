@@ -40,7 +40,7 @@ export default function AetPetSparkline({ series, onOpen }) {
   return (
     <section className="rounded-2xl p-3.5" style={{ background: colorSurface, border: `1px solid ${colorBorder}` }}>
       <div className="flex items-center justify-between mb-2">
-        <div className="text-[10px] font-semibold uppercase tracking-wide" style={{ color: colorMuted }}>AET</div>
+        <div className="text-[11px] font-semibold uppercase tracking-wide" style={{ color: colorMuted }}>AET</div>
         <button
           type="button"
           onClick={onOpen}
@@ -68,13 +68,13 @@ export default function AetPetSparkline({ series, onOpen }) {
         ))}
       </svg>
 
-      <div className="flex justify-between mt-1 text-[9px]" style={{ color: colorMuted }}>
+      <div className="flex justify-between mt-1 text-[10px]" style={{ color: colorMuted }}>
         <span>{series[0].yearLabel}</span>
         <span>{series[series.length - 1].yearLabel}</span>
       </div>
 
       <div className="flex items-center gap-4 mt-2">
-        <div className="flex items-center gap-1.5"><span className="w-3 h-0.5" style={{ background: colorPrimary }} /><span className="text-[10px]" style={{ color: colorMuted }}>AET</span></div>
+        <div className="flex items-center gap-1.5"><span className="w-3 h-0.5" style={{ background: colorPrimary }} /><span className="text-[11px]" style={{ color: colorMuted }}>AET</span></div>
       </div>
     </section>
   );

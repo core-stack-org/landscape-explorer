@@ -28,7 +28,7 @@ function Section({ title, count, action, children }) {
   return (
     <section className="rounded-xl p-3.5" style={{ background: colorSurface, border: `1px solid ${colorBorder}` }}>
       <div className="flex items-center justify-between mb-2">
-        <h3 className="text-[11px] font-semibold uppercase tracking-wide" style={{ color: colorMuted }}>
+        <h3 className="text-[12px] font-semibold uppercase tracking-wide" style={{ color: colorMuted }}>
           {title}{count !== undefined && <span> · {count}</span>}
         </h3>
         {action}
@@ -40,7 +40,7 @@ function Section({ title, count, action, children }) {
 
 function ActionLink({ onClick, children }) {
   return (
-    <button type="button" onClick={onClick} className="text-[12px] font-semibold" style={{ color: colorPrimaryHover }}>
+    <button type="button" onClick={onClick} className="text-[13px] font-semibold" style={{ color: colorPrimaryHover }}>
       {children}
     </button>
   );
@@ -98,7 +98,7 @@ export default function MwsTab({
           <button
             type="button"
             onClick={() => onReport(uid)}
-            className="w-full flex items-center justify-center gap-2 py-2 rounded-lg text-[12px] font-semibold"
+            className="w-full flex items-center justify-center gap-2 py-2 rounded-lg text-[13px] font-semibold"
             style={{ border: `1px solid ${colorBorder}`, color: colorPrimaryHover }}
           >
             <ExternalLink size={14} />
@@ -114,12 +114,12 @@ export default function MwsTab({
         >
           {collapse ? (
             <div className="rounded-xl p-3 space-y-2" style={{ background: colorSurface, border: `1px solid ${colorBorder}` }}>
-              <p className="text-[12px]" style={{ color: colorInk }}>{selectedCount} selected, shown green on the map</p>
+              <p className="text-[13px]" style={{ color: colorInk }}>{selectedCount} selected, shown green on the map</p>
               <div className="flex gap-2">
-                <button type="button" onClick={() => setShowAllSelected(true)} className="text-[11px] font-semibold px-2.5 py-1 rounded-md" style={{ border: `1px solid ${colorBorder}`, color: colorPrimaryHover }}>
+                <button type="button" onClick={() => setShowAllSelected(true)} className="text-[12px] font-semibold px-2.5 py-1 rounded-md" style={{ border: `1px solid ${colorBorder}`, color: colorPrimaryHover }}>
                   Show the list
                 </button>
-                <button type="button" onClick={onClearSelection} className="text-[11px] font-semibold px-2.5 py-1 rounded-md" style={{ border: `1px solid ${colorBorder}`, color: colorInk }}>
+                <button type="button" onClick={onClearSelection} className="text-[12px] font-semibold px-2.5 py-1 rounded-md" style={{ border: `1px solid ${colorBorder}`, color: colorInk }}>
                   Clear selection
                 </button>
               </div>
@@ -137,13 +137,13 @@ export default function MwsTab({
                 <div className="flex items-center justify-between gap-2 py-1.5">
                   <span className="flex items-center gap-2 min-w-0">
                     <Swatch selected />
-                    <span className="text-[12px] truncate" style={{ color: colorInk }}>{String(id)}</span>
+                    <span className="text-[13px] truncate" style={{ color: colorInk }}>{String(id)}</span>
                     {showOverview && String(id) === String(uid) && (
-                      <span className="text-[10px] font-semibold uppercase px-1.5 rounded-full" style={{ background: colorPrimaryLight, color: colorPrimaryHover }}>Showing</span>
+                      <span className="text-[11px] font-semibold uppercase px-1.5 rounded-full" style={{ background: colorPrimaryLight, color: colorPrimaryHover }}>Showing</span>
                     )}
                   </span>
                   <span className="flex items-center gap-2 flex-shrink-0">
-                    <button type="button" onClick={() => onReport(id)} className="text-[11px] font-semibold" style={{ color: colorPrimaryHover }}>Profile</button>
+                    <button type="button" onClick={() => onReport(id)} className="text-[12px] font-semibold" style={{ color: colorPrimaryHover }}>Profile</button>
                     <button type="button" onClick={() => onRemoveMws(id)} aria-label={`Remove ${id}`} className="p-0.5" style={{ color: colorMuted }}>
                       <X size={12} />
                     </button>
@@ -173,7 +173,7 @@ export default function MwsTab({
               href={buildVillageReportUrl(v.villageId)}
               target="_blank"
               rel="noopener noreferrer"
-              className="flex items-center justify-between gap-2 py-1.5 text-[12px]"
+              className="flex items-center justify-between gap-2 py-1.5 text-[13px]"
               style={{ color: colorInk, borderBottom: `1px solid ${colorBorderSoft}` }}
             >
               <span className="truncate">
@@ -185,7 +185,7 @@ export default function MwsTab({
             </a>
           )}
         />
-        <p className="text-[11px] mt-2" style={{ color: colorMuted }}>
+        <p className="text-[12px] mt-2" style={{ color: colorMuted }}>
           Sorted A–Z, scrolls inside this card. Each opens its village report in a new tab.
         </p>
       </Section>

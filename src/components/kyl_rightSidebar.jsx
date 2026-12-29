@@ -1776,7 +1776,7 @@ const sheet5Count =
       }))
     : mwsData;
 
-    // Portalled to the body: the sidebar is zoomed (ui-scaled) and
+    // Portalled to the body: the sidebar is zoomed (ui-scaled-panel) and
     // scrolls, and a full-screen overlay cannot size itself to the viewport
     // from inside either.
     return ReactDOM.createPortal(
@@ -2397,7 +2397,7 @@ const sheet5Count =
   // panel, rather than covering it — the answers are meant to be read against
   // the analysis they came from.
   return (
-    <div className={`${chatOpen ? 'w-[720px]' : 'w-[360px]'} ui-scaled shrink-0 h-full flex gap-2`}>
+    <div className={`${chatOpen ? 'w-[720px]' : 'w-[360px]'} ui-scaled-panel shrink-0 h-full flex gap-2`}>
       {chatOpen && (
         <AskCoreStackChat
           key={chatKey}

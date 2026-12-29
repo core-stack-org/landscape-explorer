@@ -24,10 +24,10 @@ function ChartCard({ title, subtitle, legend, children, takeaway }) {
         <h3 className="text-[15px] font-bold" style={{ color: colorInk }}>{title}</h3>
         {legend}
       </div>
-      {subtitle && <p className="text-[12px] mb-3" style={{ color: colorMuted }}>{subtitle}</p>}
+      {subtitle && <p className="text-[13px] mb-3" style={{ color: colorMuted }}>{subtitle}</p>}
       {children}
       {takeaway && (
-        <p className="text-[12px] mt-3 p-3 rounded-xl leading-snug" style={{ color: colorMuted, background: colorPageBg }}>
+        <p className="text-[13px] mt-3 p-3 rounded-xl leading-snug" style={{ color: colorMuted, background: colorPageBg }}>
           {takeaway}
         </p>
       )}
@@ -86,7 +86,7 @@ export default function FarmTrendsModal({ open, onClose, annual, monthly, farmId
         <div className="flex items-start justify-between gap-3 px-5 py-4" style={{ background: colorSurface, borderBottom: `1px solid ${colorBorder}` }}>
           <div className="min-w-0">
             <h2 id="farm-trends-title" className="text-[20px] font-bold" style={{ color: colorInk }}>Year-by-year trends</h2>
-            <p className="text-[12px] mt-0.5" style={{ color: colorMuted }}>
+            <p className="text-[13px] mt-0.5" style={{ color: colorMuted }}>
               Farm {farmId || '--'} · agricultural years run July to June
             </p>
           </div>
@@ -111,7 +111,7 @@ export default function FarmTrendsModal({ open, onClose, annual, monthly, farmId
             {series.length > 0 ? (
               <WaterChart series={series} />
             ) : (
-              <p className="text-[12px] py-10 text-center" style={{ color: colorMuted }}>No monthly water data for this farm.</p>
+              <p className="text-[13px] py-10 text-center" style={{ color: colorMuted }}>No monthly water data for this farm.</p>
             )}
           </ChartCard>
 
@@ -123,7 +123,7 @@ export default function FarmTrendsModal({ open, onClose, annual, monthly, farmId
             {counts.length > 0 ? (
               <DryMonthsChart counts={counts} visibleSeasons={visibleSeasons} />
             ) : (
-              <p className="text-[12px] py-10 text-center" style={{ color: colorMuted }}>No monthly data for this farm.</p>
+              <p className="text-[13px] py-10 text-center" style={{ color: colorMuted }}>No monthly data for this farm.</p>
             )}
           </ChartCard>
         </div>

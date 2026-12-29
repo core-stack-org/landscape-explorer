@@ -36,7 +36,7 @@ const yearBoundaryPlugin = {
 export function WaterChartLegend() {
   return (
     <div className="flex items-center gap-4 flex-wrap flex-shrink-0">
-      <div className="flex items-center gap-1.5"><span className="w-3 h-0.5" style={{ background: colorPrimary }} /><span className="text-[10px]" style={{ color: colorMuted }}>AET</span></div>
+      <div className="flex items-center gap-1.5"><span className="w-3 h-0.5" style={{ background: colorPrimary }} /><span className="text-[11px]" style={{ color: colorMuted }}>AET</span></div>
     </div>
   );
 }

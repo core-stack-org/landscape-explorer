@@ -35,6 +35,11 @@
   zoom: var(--ui-scale, 1);
 }
 
+/* The right panel is mostly text, so it shrinks less than the rest. */
+.ui-scaled-panel {
+  zoom: var(--ui-panel-scale, 1);
+}
+
 .legend-container {
   transform: scale(var(--inv-zoom));
   transform-origin: top left;

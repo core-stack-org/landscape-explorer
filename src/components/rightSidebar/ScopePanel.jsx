@@ -9,7 +9,7 @@ function SectionHeader({ title, count, action }) {
       <div className="flex items-center gap-2">
         <span className="text-xs font-semibold text-gray-700">{title}</span>
         {count !== undefined && (
-          <span className="text-[10px] font-bold bg-indigo-100 text-indigo-600 px-1.5 py-0.5 rounded-full">{count}</span>
+          <span className="text-[11px] font-bold bg-indigo-100 text-indigo-600 px-1.5 py-0.5 rounded-full">{count}</span>
         )}
       </div>
       {action}
@@ -37,7 +37,7 @@ export default function ScopePanel({
     <div className="flex flex-col gap-2">
 
       <div className="bg-indigo-50 border border-indigo-100 rounded-xl px-3 py-2">
-        <p className="text-[11px] text-indigo-600 font-medium">
+        <p className="text-[12px] text-indigo-600 font-medium">
           Click on a micro-watershed (blue outline) to view its report.
         </p>
       </div>
@@ -211,11 +211,11 @@ export default function ScopePanel({
         <div className="flex gap-2">
           <div className="flex-1 bg-blue-50 border border-blue-100 rounded-lg px-3 py-2 text-center">
             <p className="text-lg font-bold text-blue-600 leading-none">{selectedMWS?.length ?? 0}</p>
-            <p className="text-[10px] text-blue-400 font-medium mt-0.5">Micro-Watershed</p>
+            <p className="text-[11px] text-blue-400 font-medium mt-0.5">Micro-Watershed</p>
           </div>
           <div className="flex-1 bg-emerald-50 border border-emerald-100 rounded-lg px-3 py-2 text-center">
             <p className="text-lg font-bold text-emerald-600 leading-none">{selectedVillages?.size ?? 0}</p>
-            <p className="text-[10px] text-emerald-400 font-medium mt-0.5">Villages</p>
+            <p className="text-[11px] text-emerald-400 font-medium mt-0.5">Villages</p>
           </div>
         </div>
       )}
@@ -228,7 +228,7 @@ export default function ScopePanel({
             filters.length > 0 && (
               <button
                 onClick={() => setShowSelectionPopup(true)}
-                className="flex items-center gap-1 px-2 py-1 text-[11px] font-semibold text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors border border-indigo-100"
+                className="flex items-center gap-1 px-2 py-1 text-[12px] font-semibold text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors border border-indigo-100"
               >
                 <Table className="w-3 h-3" />
                 View Selection
@@ -244,10 +244,10 @@ export default function ScopePanel({
               {filters.map((filter, index) => (
                 <div key={index} className="flex items-start gap-2 bg-gray-50 rounded-lg px-3 py-2 group">
                   <div className="flex-1 min-w-0">
-                    <p className="text-[11px] font-semibold text-gray-700 truncate">{filter.filterName}</p>
+                    <p className="text-[12px] font-semibold text-gray-700 truncate">{filter.filterName}</p>
                     <div className="flex flex-wrap gap-1 mt-1">
                       {filter.values.map((value, vi) => (
-                        <span key={vi} className="text-[10px] bg-indigo-100 text-indigo-700 px-1.5 py-0.5 rounded-full font-medium">{value}</span>
+                        <span key={vi} className="text-[11px] bg-indigo-100 text-indigo-700 px-1.5 py-0.5 rounded-full font-medium">{value}</span>
                       ))}
                     </div>
                   </div>
@@ -264,25 +264,25 @@ export default function ScopePanel({
 
             {/* <div className="mt-3 pt-3 border-t border-gray-100">
               {selectedMWS !== null && selectedMWS.length === 0 && selectedVillages !== null && selectedVillages.size === 0 ? (
-                <p className="text-[11px] text-amber-600 bg-amber-50 px-3 py-2 rounded-lg border border-amber-100">
+                <p className="text-[12px] text-amber-600 bg-amber-50 px-3 py-2 rounded-lg border border-amber-100">
                   No micro-watersheds or villages match the selected filters.
                 </p>
               ) : (
                 <div className="flex gap-2">
                   <div className="flex-1 bg-blue-50 border border-blue-100 rounded-lg px-3 py-2 text-center">
                     <p className="text-lg font-bold text-blue-600 leading-none">{selectedMWS?.length ?? 0}</p>
-                    <p className="text-[10px] text-blue-400 font-medium mt-0.5">Micro-Watershed</p>
+                    <p className="text-[11px] text-blue-400 font-medium mt-0.5">Micro-Watershed</p>
                   </div>
                   <div className="flex-1 bg-emerald-50 border border-emerald-100 rounded-lg px-3 py-2 text-center">
                     <p className="text-lg font-bold text-emerald-600 leading-none">{selectedVillages?.size ?? 0}</p>
-                    <p className="text-[10px] text-emerald-400 font-medium mt-0.5">Villages</p>
+                    <p className="text-[11px] text-emerald-400 font-medium mt-0.5">Villages</p>
                   </div>
                 </div>
               )}
             </div> */}
           </>
         ) : (
-          <p className="text-[11px] text-gray-400 italic text-center py-3">
+          <p className="text-[12px] text-gray-400 italic text-center py-3">
             No indicators selected. Use the left panel to apply filters.
           </p>
         )}
@@ -295,7 +295,7 @@ export default function ScopePanel({
             {patterns.map((pattern, index) => (
               <div key={index} className="flex items-start gap-2 bg-gray-50 rounded-lg px-3 py-2">
                 <div className="flex-1 min-w-0">
-                  <p className="text-[11px] font-semibold text-gray-700 break-words">
+                  <p className="text-[12px] font-semibold text-gray-700 break-words">
                     {pattern.category} › {pattern.subcategory} › {pattern.patternCategory}
                   </p>
                 </div>
@@ -329,7 +329,7 @@ export default function ScopePanel({
                 type="button"
                 title={`Open report for ${village.villageName}`}
                 onClick={() => window.open(buildVillageReportUrl(village.villageId), '_blank', 'noopener,noreferrer')}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[9px] font-medium bg-emerald-50 border border-emerald-100 text-emerald-700 hover:bg-emerald-100 hover:border-emerald-300 max-w-full transition-colors"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-medium bg-emerald-50 border border-emerald-100 text-emerald-700 hover:bg-emerald-100 hover:border-emerald-300 max-w-full transition-colors"
               >
                 <span className="truncate">{village.villageName}</span>
               </button>

@@ -19,7 +19,7 @@ const NOUNS = { mws: 'micro-watershed', waterbody: 'waterbody', village: 'villag
 function NeedsScope({ kind }) {
   return (
     <Section title="Analyze">
-      <p className="text-[11px]" style={{ color: colorInk, lineHeight: 1.55 }}>
+      <p className="text-[13px]" style={{ color: colorInk, lineHeight: 1.55 }}>
         Pick a state, district and tehsil first — the rules are run over this {NOUNS[kind]}'s block.
       </p>
     </Section>
@@ -59,7 +59,7 @@ function Running({ kind, phase, startedAt }) {
                 )}
               </span>
               <span
-                className="text-[11px]"
+                className="text-[13px]"
                 style={{ color: active ? colorInk : colorMuted, fontWeight: active ? 600 : 400 }}
               >
                 {step.label}
@@ -70,7 +70,7 @@ function Running({ kind, phase, startedAt }) {
       </div>
 
       <div className="mt-3 rounded-lg p-2.5" style={{ background: colorTrack }}>
-        <p className="text-[10px]" style={{ color: colorMuted }}>
+        <p className="text-[12px]" style={{ color: colorMuted }}>
           {elapsed}s elapsed. The first analysis in a block has to download its data, which can take a few minutes.
           You can keep using the map — this keeps running.
         </p>
@@ -84,9 +84,9 @@ function Failed({ error, onRetry }) {
     <Section title="Analyze">
       <div className="flex items-start gap-2 rounded-lg p-2.5 mb-3" style={{ background: '#FEE2E2' }}>
         <AlertTriangle size={14} className="flex-shrink-0 mt-0.5" style={{ color: colorBad }} aria-hidden="true" />
-        <p className="text-[11px]" style={{ color: colorBad }}>{error || 'The analysis could not be run.'}</p>
+        <p className="text-[13px]" style={{ color: colorBad }}>{error || 'The analysis could not be run.'}</p>
       </div>
-      <p className="text-[10px] mb-3" style={{ color: colorMuted }}>
+      <p className="text-[12px] mb-3" style={{ color: colorMuted }}>
         A failed download is retried only after about five minutes, so if this happens again, try once more in a few minutes.
       </p>
       <PrimaryButton onClick={onRetry} icon={RefreshCw}>Try again</PrimaryButton>
@@ -118,8 +118,8 @@ function Result({ session, chatOpen, onOpenChat, onSubmitAnswers, onRunAgain }) 
     <div className="space-y-3.5">
       <div className="rounded-xl p-2.5 flex items-center gap-2" style={{ background: colorPrimaryLight }}>
         <div className="flex-1 min-w-0">
-          <div className="text-[11px] font-semibold" style={{ color: colorInk }}>Questions about this place?</div>
-          <div className="text-[10px]" style={{ color: colorMuted }}>Answered from its data and analysis.</div>
+          <div className="text-[13px] font-semibold" style={{ color: colorInk }}>Questions about this place?</div>
+          <div className="text-[12px]" style={{ color: colorMuted }}>Answered from its data and analysis.</div>
         </div>
         <GhostButton onClick={onOpenChat} disabled={chatOpen} icon={MessageSquare}>
           {chatOpen ? 'Chat open' : 'Ask CoRE Stack'}

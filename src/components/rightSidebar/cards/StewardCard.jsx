@@ -30,32 +30,32 @@ export default function StewardCard({ steward, ctx }) {
         >
           {steward.facilitator_name}
         </button>
-        <span className="text-[11px] font-medium px-2 py-0.5 rounded-full flex-shrink-0" style={{ background: colorPrimaryLight, color: colorPrimaryHover }}>
+        <span className="text-[12px] font-medium px-2 py-0.5 rounded-full flex-shrink-0" style={{ background: colorPrimaryLight, color: colorPrimaryHover }}>
           {steward.organization?.name || '--'}
         </span>
       </div>
 
       <div className="mt-3 rounded-lg" style={{ background: colorPageBg, border: `1px solid ${colorBorder}` }}>
         <div className="flex justify-between items-center px-3 py-2.5">
-          <span className="text-[12px]" style={{ color: colorMuted }}>Project</span>
-          <span className="text-[12px] font-semibold" style={{ color: colorInk }}>{steward.projects?.[0]?.name || '--'}</span>
+          <span className="text-[13px]" style={{ color: colorMuted }}>Project</span>
+          <span className="text-[13px] font-semibold" style={{ color: colorInk }}>{steward.projects?.[0]?.name || '--'}</span>
         </div>
         <div className="flex justify-between items-center px-3 py-2.5" style={{ borderTop: `1px solid ${colorBorderSoft}` }}>
-          <span className="text-[12px]" style={{ color: colorMuted }}>Total plans</span>
-          <span className="text-[12px] font-semibold" style={{ color: colorInk }}>{steward.plan_count ?? '--'}</span>
+          <span className="text-[13px]" style={{ color: colorMuted }}>Total plans</span>
+          <span className="text-[13px] font-semibold" style={{ color: colorInk }}>{steward.plan_count ?? '--'}</span>
         </div>
       </div>
 
-      <h3 className="text-[10px] font-semibold uppercase tracking-wide mt-3 mb-2" style={{ color: colorMuted }}>Assigned plans</h3>
+      <h3 className="text-[11px] font-semibold uppercase tracking-wide mt-3 mb-2" style={{ color: colorMuted }}>Assigned plans</h3>
       <ul className="space-y-2 list-none p-0 m-0">
         {(steward.plans ?? []).map((plan) => (
           <li key={plan.id} className="rounded-lg px-3 py-2.5" style={{ border: `1px solid ${colorBorder}`, background: colorSurface }}>
             <div className="flex justify-between items-start gap-2">
               <div className="min-w-0">
-                <p className="text-[12px] font-semibold truncate" style={{ color: colorInk }}>{plan.plan}</p>
-                <p className="text-[11px] mt-0.5" style={{ color: colorMuted }}>Village: {plan.village_name || '--'}</p>
+                <p className="text-[13px] font-semibold truncate" style={{ color: colorInk }}>{plan.plan}</p>
+                <p className="text-[12px] mt-0.5" style={{ color: colorMuted }}>Village: {plan.village_name || '--'}</p>
               </div>
-              <span className="text-[11px] font-semibold flex-shrink-0" style={{ color: colorMuted }}>
+              <span className="text-[12px] font-semibold flex-shrink-0" style={{ color: colorMuted }}>
                 {plan.is_completed ? 'Completed' : 'Pending'}
               </span>
             </div>
@@ -63,7 +63,7 @@ export default function StewardCard({ steward, ctx }) {
               <button
                 type="button"
                 onClick={() => window.open(planViewUrl(plan, ctx), '_blank')}
-                className="mt-1.5 flex items-center gap-1 text-[11px] font-semibold"
+                className="mt-1.5 flex items-center gap-1 text-[12px] font-semibold"
                 style={{ color: colorPrimaryHover }}
               >
                 View DPR
