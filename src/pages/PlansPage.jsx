@@ -510,6 +510,22 @@ const PlansPage = () => {
     const [planDotsVisible, setPlanDotsVisible] = useState(false);
     const [dprStatus,       setDprStatus]       = useState(null);
     const [statusTracking,  setStatusTracking]  = useState(null);
+    const DEMAND_YEARS = [2023, 2024, 2025, 2026];
+    const [selectedDemandYears, setSelectedDemandYears] = useState([2023, 2024, 2025, 2026]);
+    const toggleDemandYear = (yr) => {
+      if (yr === "all") {
+        setSelectedDemandYears(DEMAND_YEARS);
+        return;
+      }
+      setSelectedDemandYears((prev) => {
+        if (prev.length === DEMAND_YEARS.length) return [yr];
+        if (prev.includes(yr)) {
+          const next = prev.filter((y) => y !== yr);
+          return next.length === 0 ? DEMAND_YEARS : next;
+        }
+        return [...prev, yr].sort((a, b) => a - b);
+      });
+    };
     const [searchParams, setSearchParams] = useSearchParams();
     const [selectedVillage, setSelectedVillage] = useState(null);
     const [villageOptions, setVillageOptions] = useState([]);
@@ -803,7 +819,7 @@ const handleVillageSuggestionSelect = (placeId, description) => {
       setStatsLoading(true);
       setStatsError(false);
       try {
-        if (viewMode === "plans") {
+        if (viewMode === "plans" || viewMode === "demands") {
           const [data, dprData, trackingData] = await Promise.all([
             fetchMetaStats(orgId, stateId),
             fetchDprReportStatus({ organizationId: orgId, stateId }),
@@ -820,7 +836,7 @@ const handleVillageSuggestionSelect = (placeId, description) => {
               }))
             );
           }
-          if (!stateId) addStateBubbles(data, "plans");
+          if (!stateId) addStateBubbles(data, viewMode);
         } else {
           const [data, dprData] = await Promise.all([
             fetchStewardStats(orgId, stateId),
@@ -900,7 +916,9 @@ const handleVillageSuggestionSelect = (placeId, description) => {
     };
 
     useEffect(() => {
-      if (viewMode === "plans"    && metaStats    && isStateView) addStateBubbles(metaStats,    "plans");
+      if ((viewMode === "plans" || viewMode === "demands") && metaStats && isStateView) {
+        addStateBubbles(metaStats, viewMode);
+      }
       if (viewMode === "stewards" && stewardStats && isStateView) addStateBubbles(stewardStats, "stewards");
     }, [metaStats, stewardStats, isStateView, viewMode]);
 
@@ -1214,7 +1232,7 @@ const STEWARD_DOT_HOVERED = () =>
       }
 
       try {
-        if (viewModeRef.current === "plans") {
+        if (viewModeRef.current === "plans" || viewModeRef.current === "demands") {
           const [stateStats, dprData, trackingData] = await Promise.all([
             fetchMetaStats(orgRef.current?.value ?? null, stateData.state_id),
             fetchDprReportStatus({ organizationId: orgRef.current?.value ?? null, stateId: stateData.state_id }),
@@ -1265,7 +1283,7 @@ console.log("viewMode:", viewMode);
     return params;
   }, { replace: true });
 
-      if (viewModeRef.current === "plans") {
+      if (viewModeRef.current === "plans" || viewModeRef.current === "demands") {
         setMapLoading(true);
         currentDistrictRef.current = districtData;
 
@@ -1373,7 +1391,7 @@ setStatusTracking(trackingData);
 
       setStatsLoading(true);
       try {
-        if (viewModeRef.current === "plans") {
+        if (viewModeRef.current === "plans" || viewModeRef.current === "demands") {
           const [globalStats, dprData, trackingData] = await Promise.all([
             fetchMetaStats(orgRef.current?.value ?? null),
             fetchDprReportStatus({ organizationId: orgRef.current?.value ?? null }),
@@ -1390,7 +1408,7 @@ setStatusTracking(trackingData);
               }))
             );
           }
-          addStateBubbles(globalStats, "plans");
+          addStateBubbles(globalStats, viewModeRef.current);
         } else {
           const [stewardData, orgMeta, globalMeta, dprData] = await Promise.all([
             fetchStewardStats(orgRef.current?.value ?? null),
@@ -1426,7 +1444,7 @@ setStatusTracking(trackingData);
       }, { replace: true });
       currentDistrictRef.current = null;
 
-      if (viewModeRef.current === "plans") {
+      if (viewModeRef.current === "plans" || viewModeRef.current === "demands") {
         // Remove plan dots, reset selection
         if (planLayerRef.current) {
           map.removeLayer(planLayerRef.current);
@@ -1593,7 +1611,7 @@ setStatusTracking(trackingData);
       if (!isStateView && currentStateRef.current) {
         setMapLoading(true);
         try {
-          if (viewModeRef.current === "plans") {
+          if (viewModeRef.current === "plans" || viewModeRef.current === "demands") {
             if (districtLayerRef.current) {
               mapRef.current.removeLayer(districtLayerRef.current);
               districtLayerRef.current = null;
@@ -1642,7 +1660,7 @@ setStatusTracking(trackingData);
       } else {
         setStatsLoading(true);
         try {
-          if (viewModeRef.current === "plans") {
+          if (viewModeRef.current === "plans" || viewModeRef.current === "demands") {
             const [data, dprData, trackingData] = await Promise.all([
               fetchMetaStats(selected?.value ?? null),
               fetchDprReportStatus({ organizationId: selected?.value ?? null }),
@@ -1659,7 +1677,7 @@ setStatusTracking(trackingData);
                 }))
               );
             }
-            addStateBubbles(data, "plans");
+            addStateBubbles(data, viewModeRef.current);
           } else {
             const [stewardData, orgMeta, globalMeta, dprData] = await Promise.all([
               fetchStewardStats(selected?.value ?? null),
@@ -2160,8 +2178,11 @@ setStatusTracking(trackingData);
             ) : (
 
               <>
-                <div className="rounded-xl p-1 flex" style={{ background: P.light }}>
-                  {["plans", "stewards"].map((mode) => (
+                <div
+                  className="grid grid-cols-3 gap-[3px] p-[3px] rounded-[10px]"
+                  style={{ background: "#F7F7FA", border: "1px solid #EDE9FE" }}
+                >
+                  {["plans", "stewards", "demands"].map((mode) => (
                     <button key={mode}
                       onClick={async () => {
                         if (mode === viewMode) return;
@@ -2210,7 +2231,7 @@ setStatusTracking(trackingData);
                               setDprStatus(dprData);
                               setStatusTracking(trackingData);
                               await addPlanDistrictPinsFromBreakdown(stateStats.district_breakdown ?? []);
-                            } else {
+                            } else if (mode === "stewards") {
                               statePlansRef.current = [];
                               const [stewardData, stateMetaStats, dprData] = await Promise.all([
                                 fetchStewardStats(orgRef.current?.value ?? null, currentStateRef.current.state_id),
@@ -2221,6 +2242,14 @@ setStatusTracking(trackingData);
                               setMetaStats(stateMetaStats);
                               setDprStatus(dprData);
                               await addDistrictPins(stewardData.district_level ?? []);
+                            } else if (mode === "demands") {
+                              const [stateStats, trackingData] = await Promise.all([
+                                fetchMetaStats(orgRef.current?.value ?? null, currentStateRef.current.state_id),
+                                fetchStatusTracking({ organizationId: orgRef.current?.value ?? null, stateId: currentStateRef.current.state_id }),
+                              ]);
+                              setMetaStats(stateStats);
+                              setStatusTracking(trackingData);
+                              await addPlanDistrictPinsFromBreakdown(stateStats.district_breakdown ?? []);
                             }
                           } else {
                             // ── Global state view ─────────────────────────
@@ -2234,7 +2263,7 @@ setStatusTracking(trackingData);
                               setDprStatus(dprData);
                               setStatusTracking(trackingData);
                               addStateBubbles(data, "plans");
-                            } else {
+                            } else if (mode === "stewards") {
                               const [stewardData, plansMeta, dprData] = await Promise.all([
                                 fetchStewardStats(orgRef.current?.value ?? null),
                                 fetchMetaStats(null),
@@ -2245,6 +2274,14 @@ setStatusTracking(trackingData);
                               setStewardStats(stewardData);
                               setDprStatus(dprData);
                               addStateBubbles(stewardData, "stewards");
+                            } else if (mode === "demands") {
+                              const [data, trackingData] = await Promise.all([
+                                fetchMetaStats(orgRef.current?.value ?? null),
+                                fetchStatusTracking({ organizationId: orgRef.current?.value ?? null }),
+                              ]);
+                              setMetaStats(data);
+                              setStatusTracking(trackingData);
+                              addStateBubbles(data, "demands");
                             }
                           }
                         } catch (err) {
@@ -2254,11 +2291,20 @@ setStatusTracking(trackingData);
                           setStatsLoading(false);
                         }
                       }}
-                      className="flex-1 py-2 text-sm font-semibold rounded-lg transition-all duration-200"
+                      className="py-[7px] px-2 text-[12.5px] rounded-[7px] transition-all duration-150 cursor-pointer"
                       style={viewMode === mode
-                        ? { background: P.base, color: "#fff", boxShadow: "0 1px 4px rgba(0,0,0,0.15)" }
-                        : { color: P.muted }}>
-                      {mode === "plans" ? "Plans" : "Stewards"}
+                        ? {
+                            background: "#FFFFFF",
+                            color: "#6D28D9",
+                            fontWeight: 700,
+                            boxShadow: "0 1px 4px rgba(51, 46, 74, 0.10)",
+                          }
+                        : {
+                            background: "transparent",
+                            color: "#645E75",
+                            fontWeight: 600,
+                          }}>
+                      {mode === "plans" ? "Plans" : mode === "stewards" ? "Stewards" : "Demands"}
                     </button>
                   ))}
                 </div>
@@ -2479,28 +2525,354 @@ setStatusTracking(trackingData);
                     </div> */}
                   </>
 
+                ) : viewMode === "demands" ? (
+
+                  (() => {
+                    const commDemands = metaStats?.demand_overview?.community_demands ?? 0;
+                    const indivDemands = metaStats?.demand_overview?.individual_demands ?? 0;
+                    const totalDemands = commDemands + indivDemands;
+                    const submittedDemands = statusTracking?.totals?.SUBMITTED?.demands ?? 0;
+                    const approvedDemands = statusTracking?.totals?.APPROVED?.demands ?? 0;
+                    const approvalPct = submittedDemands > 0
+                      ? Math.min(100, Math.round((approvedDemands / submittedDemands) * 100))
+                      : 0;
+
+                    const newDemands = metaStats?.demand_overview?.new_demands ?? null;
+                    const maintDemands = metaStats?.demand_overview?.maintenance_demands ?? null;
+                    const hasDemandType = newDemands !== null || maintDemands !== null;
+                    const typeTotal = (newDemands ?? 0) + (maintDemands ?? 0);
+                    const newPct = typeTotal > 0 ? Math.round(((newDemands ?? 0) / typeTotal) * 100) : 0;
+
+                    const scopeLabel = (
+                      currentDistrictRef.current?.district_name ||
+                      currentStateRef.current?.state_name ||
+                      "All India"
+                    ).toUpperCase();
+
+                    const allYearsActive = selectedDemandYears.length === DEMAND_YEARS.length;
+                    const yearModeLabel = allYearsActive
+                      ? "All years"
+                      : selectedDemandYears.length === 1
+                        ? "Single year"
+                        : `Cumulative (${selectedDemandYears.length} yrs)`;
+
+                    const categoryApiMap = metaStats?.demand_by_category || {};
+                    const DEMAND_SECTORS = [
+                      {
+                        id: "groundwater_recharge",
+                        name: "Groundwater Recharge",
+                        bg: "#EFF6FF",
+                        color: "#077BAB",
+                        icon: (
+                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+                            <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z" />
+                          </svg>
+                        ),
+                      },
+                      {
+                        id: "irrigation",
+                        name: "Irrigation",
+                        bg: "#F0FDFA",
+                        color: "#0D9488",
+                        icon: (
+                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round">
+                            <path d="M2 12c2-2 4-2 6 0s4 2 6 0 4-2 6 0M2 17c2-2 4-2 6 0s4 2 6 0 4-2 6 0M12 3v5" />
+                          </svg>
+                        ),
+                      },
+                      {
+                        id: "surface_water_maintenance",
+                        name: "Surface Water Maint.",
+                        bg: "#EEF2FF",
+                        color: "#4F46E5",
+                        icon: (
+                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+                            <path d="M3 18h18M5 14l2-6h10l2 6M9 14v-3M15 14v-3" />
+                          </svg>
+                        ),
+                      },
+                      {
+                        id: "agrohorticulture",
+                        name: "Agrohorticulture",
+                        bg: "#ECFDF5",
+                        color: "#15803D",
+                        icon: (
+                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+                            <path d="M12 20V10M12 10C12 6 15 4 19 4c0 4-2 7-7 6zM12 13C12 9.5 9.5 7.5 5 7.5c0 3.5 2 6 7 5.5z" />
+                          </svg>
+                        ),
+                      },
+                      {
+                        id: "livelihood",
+                        name: "Livelihood",
+                        bg: "#F5F3FF",
+                        color: "#7C3AED",
+                        icon: (
+                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+                            <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+                            <circle cx="9" cy="7" r="4" />
+                            <path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" />
+                          </svg>
+                        ),
+                      },
+                    ];
+
+                    return (
+                      <>
+                        {/* ── INLINE YEAR TIMELINE STRIP ───────────────── */}
+                        <div
+                          className="rounded-xl px-2.5 py-2 flex items-center justify-between gap-2"
+                          style={{ background: "#FAF9FE", border: "1px solid #EDE9FE" }}
+                        >
+                          <div className="flex items-center gap-1 flex-wrap">
+                            <button
+                              type="button"
+                              onClick={() => toggleDemandYear("all")}
+                              className="px-2.5 py-1 rounded-full text-[11.5px] font-semibold transition-all cursor-pointer"
+                              style={allYearsActive
+                                ? { background: "#6D28D9", border: "1px solid #6D28D9", color: "#FFFFFF" }
+                                : { background: "#FFFFFF", border: "1px solid #DDD6FE", color: "#332E4A" }}
+                            >
+                              All
+                            </button>
+                            {DEMAND_YEARS.map((yr) => {
+                              const isActive = !allYearsActive && selectedDemandYears.includes(yr);
+                              return (
+                                <button
+                                  key={yr}
+                                  type="button"
+                                  onClick={() => toggleDemandYear(yr)}
+                                  className="px-2.5 py-1 rounded-full text-[11.5px] font-semibold transition-all cursor-pointer"
+                                  style={isActive
+                                    ? { background: "#6D28D9", border: "1px solid #6D28D9", color: "#FFFFFF" }
+                                    : { background: "#FFFFFF", border: "1px solid #DDD6FE", color: "#332E4A" }}
+                                >
+                                  {yr}
+                                </button>
+                              );
+                            })}
+                          </div>
+                          <span className="text-[10.5px] font-semibold whitespace-nowrap" style={{ color: "#6D28D9" }}>
+                            {yearModeLabel}
+                          </span>
+                        </div>
+
+                        {/* ── DEMANDS OVERVIEW CARD ────────────────────── */}
+                        <div
+                          className="bg-white rounded-xl px-3.5 py-3 shadow-sm"
+                          style={{ border: "1px solid #EDE9FE" }}
+                        >
+                          <div className="flex items-center justify-between mb-2">
+                            <span className="text-[10.5px] font-bold uppercase tracking-[0.06em]" style={{ color: "#645E75" }}>
+                              Demands Overview
+                            </span>
+                            <span className="text-[10.5px] font-bold uppercase tracking-[0.05em]" style={{ color: "#645E75" }}>
+                              {scopeLabel}
+                            </span>
+                          </div>
+
+                          <div
+                            className="flex items-end justify-between gap-2 pb-2.5"
+                            style={{ borderBottom: "1px solid #F1EEF9" }}
+                          >
+                            <div>
+                              <p className="text-[26px] font-bold leading-none tracking-tight" style={{ color: "#332E4A" }}>
+                                {totalDemands.toLocaleString()}
+                              </p>
+                              <p className="text-[11.5px] mt-1" style={{ color: "#645E75" }}>
+                                Total Demands Raised
+                              </p>
+                            </div>
+                            <div className="flex items-center gap-1.5 flex-wrap justify-end">
+                              <span
+                                className="text-[11px] font-semibold px-2 py-1 rounded-[7px]"
+                                style={{ background: "#FAF9FE", border: "1px solid #F1EEF9", color: "#332E4A" }}
+                              >
+                                Comm. {commDemands.toLocaleString()}
+                              </span>
+                              <span
+                                className="text-[11px] font-semibold px-2 py-1 rounded-[7px]"
+                                style={{ background: "#FAF9FE", border: "1px solid #F1EEF9", color: "#332E4A" }}
+                              >
+                                Indiv. {indivDemands.toLocaleString()}
+                              </span>
+                            </div>
+                          </div>
+
+                          <div className="grid grid-cols-2 gap-2.5 mt-2.5">
+                            {/* Approval Status */}
+                            <div
+                              className="rounded-[9px] px-2.5 py-2"
+                              style={{ background: "#FAF9FE", border: "1px solid #F1EEF9" }}
+                            >
+                              <p className="text-[10px] font-bold uppercase tracking-[0.05em] mb-1.5" style={{ color: "#645E75" }}>
+                                Approval Status
+                              </p>
+                              <div className="flex items-baseline justify-between text-xs mt-1">
+                                <span className="font-medium" style={{ color: "#645E75" }}>Submitted</span>
+                                <strong className="font-bold tabular-nums" style={{ color: "#332E4A" }}>
+                                  {submittedDemands.toLocaleString()}
+                                </strong>
+                              </div>
+                              <div className="flex items-baseline justify-between text-xs mt-1">
+                                <span className="font-medium" style={{ color: "#645E75" }}>Approved</span>
+                                <strong className="font-bold tabular-nums" style={{ color: "#15803D" }}>
+                                  {approvedDemands.toLocaleString()}
+                                </strong>
+                              </div>
+                              <div className="h-[5px] rounded-full overflow-hidden flex mt-2" style={{ background: "#E8ECF0" }}>
+                                <div style={{ width: `${approvalPct}%`, background: "#15803D" }} />
+                              </div>
+                            </div>
+
+                            {/* Demand Type */}
+                            <div
+                              className="rounded-[9px] px-2.5 py-2"
+                              style={{ background: "#FAF9FE", border: "1px solid #F1EEF9" }}
+                            >
+                              <p className="text-[10px] font-bold uppercase tracking-[0.05em] mb-1.5" style={{ color: "#645E75" }}>
+                                Demand Type
+                              </p>
+                              <div className="flex items-baseline justify-between text-xs mt-1">
+                                <span className="font-medium" style={{ color: "#645E75" }}>New</span>
+                                <strong className="font-bold tabular-nums" style={{ color: "#332E4A" }}>
+                                  {hasDemandType ? (newDemands ?? 0).toLocaleString() : "—"}
+                                </strong>
+                              </div>
+                              <div className="flex items-baseline justify-between text-xs mt-1">
+                                <span className="font-medium" style={{ color: "#645E75" }}>Maintenance</span>
+                                <strong className="font-bold tabular-nums" style={{ color: "#332E4A" }}>
+                                  {hasDemandType ? (maintDemands ?? 0).toLocaleString() : "—"}
+                                </strong>
+                              </div>
+                              <div className="h-[5px] rounded-full overflow-hidden flex mt-2" style={{ background: "#E8ECF0" }}>
+                                {hasDemandType && (
+                                  <>
+                                    <div style={{ width: `${newPct}%`, background: "#6D28D9" }} />
+                                    <div style={{ width: `${100 - newPct}%`, background: "#93C5FD" }} />
+                                  </>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* ── DEMANDS BY CATEGORY CARD ─────────────────── */}
+                        <div
+                          className="bg-white rounded-xl px-3.5 py-3 shadow-sm"
+                          style={{ border: "1px solid #EDE9FE" }}
+                        >
+                          <div className="flex items-center justify-between mb-2">
+                            <span className="text-[10.5px] font-bold uppercase tracking-[0.06em]" style={{ color: "#645E75" }}>
+                              Demands by Category
+                            </span>
+                            <span className="text-[11px] font-medium" style={{ color: "#645E75" }}>
+                              5 Sectors
+                            </span>
+                          </div>
+
+                          <div
+                            className="grid items-center px-1.5 pb-1.5 text-[10px] font-bold uppercase tracking-[0.05em]"
+                            style={{
+                              gridTemplateColumns: "1fr 64px 64px",
+                              borderBottom: "1px solid #EDE9FE",
+                              color: "#645E75",
+                            }}
+                          >
+                            <span>Category</span>
+                            <span className="text-right">Submitted</span>
+                            <span className="text-right">Approved</span>
+                          </div>
+
+                          <div className="flex flex-col gap-1.5 mt-2">
+                            {DEMAND_SECTORS.map((sector) => {
+                              const data = categoryApiMap[sector.id];
+                              const sub = data?.submitted ?? null;
+                              const app = data?.approved ?? null;
+                              const womenPct = data?.women_pct ?? null;
+                              const rate = sub && sub > 0 && app !== null ? Math.round((app / sub) * 100) : 0;
+
+                              return (
+                                <div
+                                  key={sector.id}
+                                  className="grid items-center px-2 py-2 rounded-[10px] transition-colors hover:bg-white"
+                                  style={{
+                                    gridTemplateColumns: "1fr 64px 64px",
+                                    background: "#FAF9FE",
+                                    border: "1px solid #F1EEF9",
+                                  }}
+                                >
+                                  <div className="flex items-center gap-2 min-w-0">
+                                    <div
+                                      className="w-7 h-7 rounded-lg grid place-items-center shrink-0"
+                                      style={{ background: sector.bg, color: sector.color }}
+                                    >
+                                      {sector.icon}
+                                    </div>
+                                    <div className="min-w-0 flex-1">
+                                      <div className="flex items-center gap-1.5 flex-wrap">
+                                        <span className="text-xs font-semibold leading-tight" style={{ color: "#332E4A" }}>
+                                          {sector.name}
+                                        </span>
+                                        {womenPct !== null && (
+                                          <span
+                                            className="inline-flex items-center text-[10px] font-semibold px-1.5 py-[1px] rounded-full whitespace-nowrap"
+                                            style={{
+                                              color: "#6D28D9",
+                                              background: "#F5F3FF",
+                                              border: "1px solid #E9D5FF",
+                                            }}
+                                          >
+                                            ♀ {womenPct}%
+                                          </span>
+                                        )}
+                                      </div>
+                                      <div className="flex items-center gap-1.5 mt-1">
+                                        <div className="flex-1 max-w-[100px] h-1 rounded-full overflow-hidden" style={{ background: "#E8ECF0" }}>
+                                          <div className="h-full rounded-full" style={{ width: `${rate}%`, background: sector.color }} />
+                                        </div>
+                                        <span className="text-[10px] font-semibold" style={{ color: "#645E75" }}>
+                                          {sub !== null ? `${rate}% appr.` : "—"}
+                                        </span>
+                                      </div>
+                                    </div>
+                                  </div>
+
+                                  <div className="text-right text-[13px] font-bold tabular-nums" style={{ color: "#332E4A" }}>
+                                    {sub !== null ? sub.toLocaleString() : "—"}
+                                  </div>
+
+                                  <div className="flex justify-end">
+                                    <span
+                                      className="inline-block min-w-[44px] text-right text-[12.5px] font-bold tabular-nums px-1.5 py-0.5 rounded-[7px]"
+                                      style={{
+                                        color: "#15803D",
+                                        background: "#F0FDF4",
+                                        border: "1px solid #BBF7D0",
+                                      }}
+                                    >
+                                      {app !== null ? app.toLocaleString() : "—"}
+                                    </span>
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      </>
+                    );
+                  })()
+
                 ) : (
 
                   <>
                     <div className="rounded-2xl p-5 text-white shadow-lg"
                       style={{ background: `linear-gradient(135deg, ${P.base}, ${P.dark})` }}>
-                      <div className="flex items-start justify-between gap-4">
-                        <div>
-                          <p className="text-xs font-semibold uppercase tracking-widest mb-1"
-                            style={{ color: "oklch(90% 0.08 301.924)" }}>Total Plans</p>
-                          <p className="text-5xl font-bold tracking-tight">
-                            {(summary.total_plans ?? 0).toLocaleString()}
-                          </p>
-                        </div>
-                        <div className="w-px self-stretch" style={{ background: "oklch(70% 0.12 301.924)" }} />
-                        <div>
-                          <p className="text-xs font-semibold uppercase tracking-widest mb-1"
-                            style={{ color: "oklch(90% 0.08 301.924)" }}>Total Demands</p>
-                          <p className="text-5xl font-bold tracking-tight">
-                            {((metaStats?.demand_overview?.community_demands ?? 0) + (metaStats?.demand_overview?.individual_demands ?? 0)).toLocaleString()}
-                          </p>
-                        </div>
-                      </div>
+                      <p className="text-xs font-semibold uppercase tracking-widest mb-1"
+                        style={{ color: "oklch(90% 0.08 301.924)" }}>Total Plans</p>
+                      <p className="text-5xl font-bold tracking-tight">
+                        {(summary.total_plans ?? 0).toLocaleString()}
+                      </p>
                     </div>
 
                     <div className="bg-white rounded-2xl p-4 shadow-sm"
@@ -2548,47 +2920,6 @@ setStatusTracking(trackingData);
                       </div>
                     </div>
                   </div>
-
-                    <div className="bg-white rounded-2xl p-4 shadow-sm"
-                    style={{ border: `1px solid ${P.border}` }}>
-                    <p className="text-xs font-semibold uppercase tracking-widest mb-3"
-                      style={{ color: P.muted }}>NRM and Livelihood Demands</p>
-                    <div className="rounded-xl p-3"
-                      style={{ background: P.lighter, border: `1px solid ${P.border}` }}>
-                      <div className="flex items-center justify-between mb-3">
-                        <p className="text-xs font-semibold" style={{ color: P.text }}>Demands Submitted</p>
-                        <p className="text-xl font-bold" style={{ color: P.base }}>
-                          {(statusTracking?.totals?.SUBMITTED?.demands ?? 0).toLocaleString()}
-                        </p>
-                      </div>
-                      <div className="rounded-lg p-3 flex items-center justify-between"
-                        style={{ background: "white", border: `1px solid ${P.border}` }}>
-                        <p className="text-xs font-semibold" style={{ color: P.text }}>Demands Approved</p>
-                        <p className="text-lg font-bold" style={{ color: P.base }}>
-                          {(statusTracking?.totals?.APPROVED?.demands ?? 0).toLocaleString()}
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-
-                    <div className="rounded-xl p-3"
-                        style={{ background: P.lighter, border: `1px solid ${P.border}` }}>
-                        <p className="text-xs font-medium mb-3" style={{ color: P.muted }}>Demands Generated</p>
-
-                        <div className="flex flex-col gap-2">
-                          <div className="rounded-lg p-3 flex items-center justify-between"
-                            style={{ background: "white", border: `1px solid ${P.border}` }}>
-                            <p className="text-xs font-semibold" style={{ color: P.text }}>Community</p>
-                            <p className="text-sm font-bold" style={{ color: P.base }}>{metaStats?.demand_overview?.community_demands}</p>
-                          </div>
-
-                          <div className="rounded-lg p-3 flex items-center justify-between"
-                            style={{ background: "white", border: `1px solid ${P.border}` }}>
-                            <p className="text-xs font-semibold" style={{ color: P.text }}>Individual</p>
-                            <p className="text-sm font-bold" style={{ color: P.base }}>{metaStats?.demand_overview?.individual_demands}</p>
-                          </div>
-                        </div>
-                      </div>
 
                     {(filteredOrgOptions?.length > 0) && (
                       <div className="bg-white rounded-2xl p-4 shadow-sm"
